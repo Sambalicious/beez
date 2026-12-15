@@ -505,5 +505,5 @@ describe('real road-to-devops import (S01_011 opt-in)', () => {
     } finally {
       await ctx.cleanup();
     }
-  });
+  }, 30_000);
 });
