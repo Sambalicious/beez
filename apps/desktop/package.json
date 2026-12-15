@@ -1,0 +1,49 @@
+{
+  "name": "@beez/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Beez desktop shell (Electron main process, preload bridge, packaging)",
+  "author": "Beez",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev-electron.mjs",
+    "typecheck": "tsc --noEmit",
+    "package": "pnpm build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir --publish never"
+  },
+  "build": {
+    "appId": "com.beez.app",
+    "productName": "Beez",
+    "buildDependenciesFromSource": false,
+    "npmRebuild": false,
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web"
+      }
+    ],
+    "mac": {
+      "target": "dir",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "category": "public.app-category.education",
+      "artifactName": "Beez-${version}-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3"
+  }
+}
