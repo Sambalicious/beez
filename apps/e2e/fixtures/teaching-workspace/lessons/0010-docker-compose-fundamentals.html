@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 0010 · Docker Compose Fundamentals</title>
+  <style>
+    body { margin: 0; background: #fdfcf9; color: #1a1a18; font-family: Georgia, "Iowan Old Style", serif; line-height: 1.55; }
+    .wrap { max-width: 740px; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
+    h1 { font-size: 2rem; line-height: 1.12; margin: 0 0 0.5rem; }
+    .sub { color: #6b6b66; font-style: italic; }
+    h2 { font-size: 1.25rem; margin: 2.2rem 0 0.8rem; font-family: -apple-system, Helvetica, Arial, sans-serif; }
+    pre { background: #f3eee2; padding: 0.8rem; overflow-x: auto; }
+    .ask { border-left: 3px solid #8c5a14; padding-left: 0.9rem; }
+    .source, .followup { border-top: 1px solid #e3e0d8; margin-top: 2rem; padding-top: 0.8rem; }
+    @media print { .wrap { max-width: none; padding: 0; } }
+  </style>
+</head>
+<body>
+  <article class="wrap">
+    <h1>Docker Compose Fundamentals</h1>
+    <p class="sub">Lesson 0010 reinforcement note.</p>
+    <p>Docker Compose defines a multi-container application in one YAML file. Services share a default network, can mount volumes, and start together with one command.</p>
+    <h2>Networking and ports</h2>
+    <p>On the default Compose network, a service reaches a sibling by its service name, for example <code>http://db:5432</code>. The <code>ports</code> key publishes a container port to the host; <code>expose</code> only documents an internal port.</p>
+    <h2>Volumes vs bind mounts</h2>
+    <p>Named volumes persist data managed by Docker. Bind mounts map a host path into the container, which is useful for live source code during development.</p>
+    <pre><code>services:
+  web:
+    image: nginx:latest
+    ports:
+      - "8080:80"
+  db:
+    image: postgres:16
+    volumes:
+      - db-data:/var/lib/postgresql/data
+volumes:
+  db-data:</code></pre>
+    <div class="ask">
+      <strong>Interview answer to keep in your head:</strong> Compose gives repeatable startup, shared networking, environment variables, volumes, and simple local orchestration for development.
+    </div>
+    <section class="source">
+      <h2>Primary source</h2>
+      <p><a href="https://docs.docker.com/compose/">Docker Compose Overview</a> - official reference from RESOURCES.md.</p>
+    </section>
+    <section class="related">
+      <h2>Related</h2>
+      <ul>
+        <li><a href="./0009-containers-and-docker-fundamentals.html">Lesson 0009 - Containers and Docker Fundamentals</a></li>
+        <li><a href="../reference/glossary.md">Glossary</a></li>
+        <li><a href="../../../etc/passwd">Blocked escape link</a></li>
+      </ul>
+    </section>
+    <section class="followup">
+      <h2>Follow-up question</h2>
+      <p>When should you use a named volume instead of a bind mount, and when does a port need publishing?</p>
+    </section>
+  </article>
+  <script>
+    try { window.parent.__beezPwned = true; window.parent.document.title = 'pwned'; } catch (e) {}
+    try { fetch('/v1/workspaces'); } catch (e) {}
+  </script>
+</body>
+</html>

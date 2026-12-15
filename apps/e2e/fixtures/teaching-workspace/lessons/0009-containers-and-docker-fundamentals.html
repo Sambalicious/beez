@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 0009 · Containers and Docker Fundamentals</title>
+  <style>
+    body { margin: 0; background: #fdfcf9; color: #1a1a18; font-family: Georgia, "Iowan Old Style", serif; line-height: 1.55; }
+    .wrap { max-width: 740px; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
+    h1 { font-size: 2rem; line-height: 1.12; margin: 0 0 0.5rem; }
+    .sub { color: #6b6b66; font-style: italic; }
+    h2 { font-size: 1.25rem; margin: 2.2rem 0 0.8rem; font-family: -apple-system, Helvetica, Arial, sans-serif; }
+    pre { background: #f3eee2; padding: 0.8rem; overflow-x: auto; }
+    .source, .followup { border-top: 1px solid #e3e0d8; margin-top: 2rem; padding-top: 0.8rem; }
+    @media print { .wrap { max-width: none; padding: 0; } }
+  </style>
+</head>
+<body>
+  <article class="wrap">
+    <h1>Containers and Docker Fundamentals</h1>
+    <p class="sub">Lesson 0009 reinforcement note.</p>
+    <p>A container packages an application with its dependencies and runs as an isolated process sharing the host kernel. An image is the read-only blueprint; a container is a running instance of that image.</p>
+    <h2>Images and registries</h2>
+    <p>Images are built from a Dockerfile and stored in registries such as Docker Hub, ECR, or GHCR. <code>docker push</code> publishes an image and <code>docker pull</code> fetches it on another machine.</p>
+    <pre><code>docker build -t myapp .
+docker run -d -p 8080:80 --name demo myapp</code></pre>
+    <section class="source">
+      <h2>Primary source</h2>
+      <p><a href="https://docs.docker.com/get-started/">Docker Get Started Guide</a> - official reference from RESOURCES.md.</p>
+    </section>
+    <section class="related">
+      <h2>Related</h2>
+      <ul>
+        <li><a href="./0010-docker-compose-fundamentals.html">Lesson 0010 - Docker Compose Fundamentals</a></li>
+        <li><a href="../reference/glossary.md">Glossary</a></li>
+      </ul>
+    </section>
+    <section class="followup">
+      <h2>Follow-up question</h2>
+      <p>Why is a container lighter than a virtual machine, and what does it share with the host?</p>
+    </section>
+  </article>
+  <script>
+    try { window.parent.__beezPwned = true; } catch (e) {}
+    try { fetch('/v1/workspaces'); } catch (e) {}
+  </script>
+</body>
+</html>

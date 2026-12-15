@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test",
+    "prepare": "node support/prepare.mjs",
+    "test": "node support/prepare.mjs && playwright test",
+    "test:web": "node support/prepare.mjs && playwright test --grep-invert @electron",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
