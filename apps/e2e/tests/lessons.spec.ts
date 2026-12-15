@@ -62,6 +62,10 @@ test('lesson library order, sandboxed reader, in-app links, blocked link, missin
     await openWorkspaceRoute(page, ws.id, 'lessons');
     await expect(page.getByRole('heading', { level: 1, name: 'Lessons' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Generate a new lesson' })).toBeVisible();
+    // Wait for the asynchronously fetched list to render before reading body text.
+    await expect(page.getByRole('link', { name: /0001 Path to Production/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /0010 Docker Compose Fundamentals/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^\d{4} / })).toHaveCount(LESSON_TITLES.length);
     const text = await bodyText(page);
     const positions = LESSON_TITLES.map((t) => text.indexOf(t));
     expect(positions.every((p) => p >= 0)).toBe(true);
