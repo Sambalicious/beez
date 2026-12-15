@@ -2,14 +2,16 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import {
   createWorkspace,
+  createWorkspaceOk,
   deleteWorkspace,
   getFileContent,
   getFiles,
   getReviews,
+  importFixture,
   listLessons,
   listWorkspaces,
 } from '../support/api';
-import { gotoHub, openCreateDialog, submitImportPath } from '../support/app';
+import { clickNav, gotoHub, openCreateDialog, submitImportPath } from '../support/app';
 import {
   listFilesRecursive,
   managedWorkspaceDir,
@@ -26,6 +28,10 @@ test.afterEach(async () => {
 
 async function workspaceIds(): Promise<Set<string>> {
   return new Set((await listWorkspaces()).map((w) => w.id));
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 async function waitForNewWorkspace(knownIds: Set<string>, importedFromPath: string): Promise<any> {
@@ -67,6 +73,130 @@ test('first launch with zero workspaces shows guided empty state [S01_010]', asy
     await expect(page.getByRole('link', { name: 'Workspaces', exact: true }).or(page.getByRole('button', { name: 'Workspaces', exact: true })).first()).toBeVisible();
     await expect(page.getByText('AI ready').first()).toBeVisible();
   });
+});
+
+test('switching workspaces from the hub updates Today, Lessons, Progress, and Files in both directions [S01_008]', async ({ page }) => {
+  const populatedWhy = 'I have 7 years as a senior frontend engineer';
+  const targetWhy = 'Ship a Rust CLI log parser for on-call triage.';
+  let populated: any = null;
+  let target: any = null;
+
+  try {
+    populated = await importFixture('previous-day');
+    target = await createWorkspaceOk({
+      name: `Rust CLI Switch ${Date.now()}`,
+      why: targetWhy,
+    });
+
+    await test.step('activating the populated workspace shows its hub indicator and Today session', async () => {
+      await gotoHub(page);
+      await page.getByRole('button', { name: `Open ${populated.displayName}`, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/w/${populated.id}/today/?$`));
+      await expect(page.getByLabel('Active workspace', { exact: true })).toHaveValue(populated.id);
+      await expect(page.getByText('2 due', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText(/Walk through the RunInstances error chain/)).toBeVisible();
+
+      await page.getByRole('link', { name: 'Workspaces', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
+      await expect(
+        page.getByRole('article', { name: populated.displayName }).getByText('Active', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('article', { name: target.displayName }).getByText('Active', { exact: true }),
+      ).toHaveCount(0);
+    });
+
+    await test.step('selecting the second workspace switches the indicator and Today session', async () => {
+      await page.getByRole('button', { name: `Open ${target.displayName}`, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/w/${target.id}/today/?$`));
+      await expect(page.getByLabel('Active workspace', { exact: true })).toHaveValue(target.id);
+      await expect(page.getByRole('heading', { level: 1, name: "Today's session" })).toBeVisible();
+      await expect(page.getByText('No prior session to recall yet.')).toBeVisible();
+      await expect(page.getByText('No reviews due today.')).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: 'Generate first lesson', exact: true }).or(page.getByRole('button', { name: 'Generate first lesson', exact: true })).first(),
+      ).toBeVisible();
+      await expect(page.getByText(/Walk through the RunInstances error chain/)).toHaveCount(0);
+      await expect(page.getByText('2 due', { exact: true })).toHaveCount(0);
+    });
+
+    await test.step('Lesson library shows the empty state for the second workspace', async () => {
+      await clickNav(page, 'Lessons');
+      await expect(page).toHaveURL(new RegExp(`/w/${target.id}/lessons/?$`));
+      await expect(page.getByRole('heading', { level: 1, name: 'Lessons' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'No lessons in this workspace yet' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Generate first lesson', exact: true })).toBeVisible();
+      await expect(page.getByText('Docker Compose Fundamentals')).toHaveCount(0);
+      await expect(page.getByText('Path to Production')).toHaveCount(0);
+    });
+
+    await test.step('Progress dashboard shows the guided empty state for the second workspace', async () => {
+      await clickNav(page, 'Progress');
+      await expect(page).toHaveURL(new RegExp(`/w/${target.id}/progress/?$`));
+      await expect(page.getByRole('heading', { level: 1, name: 'Progress' })).toBeVisible();
+      await expect(page.getByText('No learning activity recorded yet')).toBeVisible();
+      await expect(
+        page.getByText(
+          "Start Today's session or generate your first lesson to track streaks, reviews, and topic mastery.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByText('Containers & Docker')).toHaveCount(0);
+      await expect(page.getByText('2 due', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Mastery by topic' })).toHaveCount(0);
+    });
+
+    await test.step('Workspace files shows the second workspace MISSION.md content', async () => {
+      await clickNav(page, 'Workspace files');
+      await expect(page).toHaveURL(new RegExp(`/w/${target.id}/files/?$`));
+      await expect(page.getByRole('heading', { level: 1, name: 'Workspace files' })).toBeVisible();
+      const editor = page.getByLabel('Content', { exact: true });
+      await expect(editor).toHaveValue(new RegExp(escapeRegExp(targetWhy)));
+      await expect(editor).not.toHaveValue(new RegExp(escapeRegExp(populatedWhy)));
+    });
+
+    await test.step('hub Active chip moves to the second workspace', async () => {
+      await page.getByRole('link', { name: 'Workspaces', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
+      await expect(
+        page.getByRole('article', { name: target.displayName }).getByText('Active', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('article', { name: populated.displayName }).getByText('Active', { exact: true }),
+      ).toHaveCount(0);
+    });
+
+    await test.step('switching back restores the populated workspace on every surface', async () => {
+      await page.getByRole('button', { name: `Open ${populated.displayName}`, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/w/${populated.id}/today/?$`));
+      await expect(page.getByLabel('Active workspace', { exact: true })).toHaveValue(populated.id);
+      await expect(page.getByText('2 due', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText(/Walk through the RunInstances error chain/)).toBeVisible();
+      await expect(page.getByText('No prior session to recall yet.')).toHaveCount(0);
+      await expect(page.getByText('No reviews due today.')).toHaveCount(0);
+
+      await clickNav(page, 'Lessons');
+      await expect(page).toHaveURL(new RegExp(`/w/${populated.id}/lessons/?$`));
+      await expect(page.getByRole('heading', { name: 'No lessons in this workspace yet' })).toHaveCount(0);
+      await expect(page.getByText('Docker Compose Fundamentals').first()).toBeVisible();
+      await expect(page.getByText('Path to Production').first()).toBeVisible();
+
+      await clickNav(page, 'Progress');
+      await expect(page).toHaveURL(new RegExp(`/w/${populated.id}/progress/?$`));
+      await expect(page.getByText('No learning activity recorded yet')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Mastery by topic' })).toBeVisible();
+      await expect(page.getByText('2 due', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('Containers & Docker').first()).toBeVisible();
+
+      await clickNav(page, 'Workspace files');
+      await expect(page).toHaveURL(new RegExp(`/w/${populated.id}/files/?$`));
+      const editor = page.getByLabel('Content', { exact: true });
+      await expect(editor).toHaveValue(new RegExp(escapeRegExp(populatedWhy)));
+      await expect(editor).not.toHaveValue(new RegExp(escapeRegExp(targetWhy)));
+    });
+  } finally {
+    if (populated) await deleteWorkspace(populated.id);
+    if (target) await deleteWorkspace(target.id);
+  }
 });
 
 test('create workspace offline: validation, full mission, files initialized, lands on Today [S01_001, S01_002]', async ({ page }) => {
@@ -339,7 +469,30 @@ test('unreadable folder shows permission panel and creates no workspace [S01_018
   expect(await workspaceIds()).toEqual(before);
 });
 
-test('removing a workspace asks for confirmation and deletes only the managed copy [S01_009]', async ({ page }) => {
+test('switching to a workspace with a missing managed folder offers broken-entry removal [S01_009]', async ({ page }) => {
+  const name = `Missing Folder ${Date.now()}`;
+  const created = await createWorkspaceOk({ name, why: 'Temporary workspace for missing folder recovery.' });
+  fs.rmSync(managedWorkspaceDir(created.id), { recursive: true, force: true });
+
+  await gotoHub(page);
+  await expect(page.getByRole('article', { name }).getByText('Folder missing', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: `Open ${name}`, exact: true }).click();
+  await expect(
+    page
+      .getByText(`The managed folder for ${name} is missing on disk. Remove this entry or import the workspace again.`)
+      .first(),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Remove broken entry', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Remove workspace?' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove workspace', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: `Open ${name}`, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspaces' })).toBeVisible();
+  expect((await listWorkspaces()).some((w) => w.id === created.id)).toBe(false);
+});
+
+test('removing a workspace asks for confirmation and deletes only the managed copy', async ({ page }) => {
   const name = 'Remove Me Workspace';
   const created = await createWorkspace({ name, why: 'Temporary workspace for removal confirmation.' });
   expect(created.status).toBe(201);

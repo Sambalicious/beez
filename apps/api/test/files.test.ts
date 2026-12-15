@@ -7,6 +7,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { startServer } from '../src/server';
 import {
   createTestContext,
   importFixture,
@@ -404,6 +406,165 @@ describe('workspace file browser and editor (S01_020 - S01_024, S04_010)', () =>
         sourceSessionDate: '2026-12-15',
       });
       expect(dashboard.body.streak).toMatchObject({ currentDays: 1 });
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('keeps dashboard snapshots consistent during concurrent REVIEW.md save and dashboard fetches (S04_011, AC08_01)', async () => {
+    const ctx = await createTestContext();
+    try {
+      await importFixture(ctx);
+      const reviewPath = join(workspaceDir(ctx, 'workspace'), 'REVIEW.md');
+      const original = readFileSync(reviewPath, 'utf8');
+      const lines = original.split('\n');
+      const activeIndex = lines.findIndex(
+        (line) => /^\|\s*4\s*\|/.test(line) && line.includes('Terraform state'),
+      );
+      expect(activeIndex).toBeGreaterThanOrEqual(0);
+      lines.splice(activeIndex, 1);
+      const retiredHeadingIndex = lines.findIndex((line) => /^##\s+Retired items/.test(line));
+      expect(retiredHeadingIndex).toBeGreaterThanOrEqual(0);
+      const separatorIndex = lines.findIndex(
+        (line, index) => index > retiredHeadingIndex && /^\|\s*---/.test(line),
+      );
+      expect(separatorIndex).toBeGreaterThan(retiredHeadingIndex);
+      lines.splice(
+        separatorIndex + 1,
+        0,
+        '| 4   | Terraform state maps config to real resources. | 2026-12-15 |',
+      );
+      const retired = lines.join('\n');
+      expect(retired).not.toBe(original);
+
+      const preCounts = { active: 5, due: 4, overdue: 4, retired: 4 };
+      const postCounts = { active: 4, due: 3, overdue: 3, retired: 5 };
+      const summary = (dashboard: any) => ({
+        active: dashboard.activeReviewsCount,
+        due: dashboard.dueReviewsCount,
+        overdue: dashboard.overdueReviewsCount,
+        retired: dashboard.retiredReviewsCount,
+      });
+      const assertConsistent = (dashboard: any) => {
+        const counts = summary(dashboard);
+        expect([preCounts, postCounts]).toContainEqual(counts);
+        // Internal invariants: one active item is not yet due, all due items are overdue,
+        // and active + retired equals the nine distinct rows in REVIEW.md.
+        expect(counts.due + 1).toBe(counts.active);
+        expect(counts.overdue).toBe(counts.due);
+        expect(counts.active + counts.retired).toBe(9);
+        const masteryActive = dashboard.topicMastery.reduce(
+          (total: number, topic: any) => total + topic.activeReviewsCount,
+          0,
+        );
+        const masteryRetired = dashboard.topicMastery.reduce(
+          (total: number, topic: any) => total + topic.retiredReviewsCount,
+          0,
+        );
+        expect(masteryActive).toBe(counts.active);
+        expect(masteryRetired).toBe(counts.retired);
+        const retiredTimeline = dashboard.timeline.filter(
+          (event: any) => event.type === 'retired_review',
+        );
+        expect(retiredTimeline).toHaveLength(counts.retired);
+      };
+
+      const initial = await requestJson(ctx.app, '/v1/workspaces/workspace/dashboard');
+      expect(initial.status).toBe(200);
+      expect(summary(initial.body)).toEqual(preCounts);
+      assertConsistent(initial.body);
+
+      // Odd round count alternates content and finishes on the retired version.
+      const rounds = 9;
+      for (let round = 0; round < rounds; round += 1) {
+        const next = round % 2 === 0 ? retired : original;
+        const savePromise = requestJson(ctx.app, '/v1/workspaces/workspace/files/content', {
+          method: 'PUT',
+          body: { path: 'REVIEW.md', content: next },
+        });
+        const dashboardPromises = [
+          requestJson(ctx.app, '/v1/workspaces/workspace/dashboard'),
+          requestJson(ctx.app, '/v1/workspaces/workspace/dashboard'),
+          requestJson(ctx.app, '/v1/workspaces/workspace/dashboard'),
+        ];
+        const [save, dashboards] = await Promise.all([
+          savePromise,
+          Promise.all(dashboardPromises),
+        ] as const);
+        expect(save.status).toBe(200);
+        expect(save.body).toMatchObject({
+          path: 'REVIEW.md',
+          reindexed: true,
+          parseWarnings: [],
+        });
+        for (const dashboard of dashboards) {
+          expect(dashboard.status).toBe(200);
+          assertConsistent(dashboard.body);
+        }
+      }
+
+      expect(readFileSync(reviewPath, 'utf8')).toBe(retired);
+
+      const fresh = await requestJson(ctx.app, '/v1/workspaces/workspace/dashboard');
+      expect(fresh.status).toBe(200);
+      expect(summary(fresh.body)).toEqual(postCounts);
+      assertConsistent(fresh.body);
+
+      const reviews = await requestJson(ctx.app, '/v1/workspaces/workspace/reviews');
+      expect(reviews.status).toBe(200);
+      expect(reviews.body.parseWarnings).toEqual([]);
+      expect(reviews.body.active.map((item: any) => item.itemNumber)).toEqual([2, 6, 3, 5]);
+      const retiredFour = reviews.body.retired.find((item: any) => item.itemNumber === 4);
+      expect(retiredFour).toMatchObject({
+        itemNumber: 4,
+        stage: 'retired',
+        nextReview: 'retired',
+        retiredOn: '2026-12-15',
+      });
+
+      const db = new DatabaseSync(join(ctx.dataDir, 'beez.sqlite'));
+      try {
+        const rows = db
+          .prepare(
+            'SELECT item_number, stage, next_review, retired_on FROM review_items WHERE workspace_id = ? ORDER BY item_number',
+          )
+          .all('workspace') as Array<Record<string, unknown>>;
+        expect(rows.filter((row) => row.stage !== 'retired')).toHaveLength(4);
+        expect(rows.filter((row) => row.stage === 'retired')).toHaveLength(5);
+        expect(rows.find((row) => Number(row.item_number) === 4)).toMatchObject({
+          stage: 'retired',
+          next_review: 'retired',
+          retired_on: '2026-12-15',
+        });
+      } finally {
+        db.close();
+      }
+
+      const reopened = await startServer({
+        dataDir: ctx.dataDir,
+        env: ctx.env,
+        now: ctx.clock.now,
+        port: 0,
+      });
+      try {
+        const dashboardResponse = await fetch(
+          `${reopened.url}/v1/workspaces/workspace/dashboard`,
+        );
+        expect(dashboardResponse.status).toBe(200);
+        const reopenedDashboard = (await dashboardResponse.json()) as any;
+        expect(summary(reopenedDashboard)).toEqual(postCounts);
+        assertConsistent(reopenedDashboard);
+        const reviewsResponse = await fetch(`${reopened.url}/v1/workspaces/workspace/reviews`);
+        expect(reviewsResponse.status).toBe(200);
+        const reopenedReviews = (await reviewsResponse.json()) as any;
+        expect(
+          reopenedReviews.retired.some(
+            (item: any) => item.itemNumber === 4 && item.retiredOn === '2026-12-15',
+          ),
+        ).toBe(true);
+      } finally {
+        await reopened.close();
+      }
     } finally {
       await ctx.cleanup();
     }
