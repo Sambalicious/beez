@@ -18,13 +18,61 @@ describe('lesson library and generator', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Lessons' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'No lessons in this workspace yet' })).toBeInTheDocument();
     expect(screen.getByLabelText('Topic focus (optional)')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Generate lesson' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Generate first lesson' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Generate lesson' })).not.toBeInTheDocument();
+    const generateFirst = screen.getByRole('button', { name: 'Generate first lesson' });
+    expect(generateFirst).toBeDisabled();
+    expect(generateFirst).toHaveAttribute('aria-describedby', 'lessons-offline-note');
     expect(
       screen.getAllByText(
         'AI is offline. Start Ollama or check Settings to generate lessons. Existing lessons remain readable.',
-      ).length,
-    ).toBeGreaterThan(0);
+      ),
+    ).toHaveLength(1);
+    expect(document.querySelectorAll('#lessons-offline-note')).toHaveLength(1);
+    expect(
+      screen.getAllByText('Leave blank to let Beez pick the next topic from your mission and learning records.'),
+    ).toHaveLength(1);
+  });
+
+  it('generates the first lesson from the empty state action with the topic focus (S03_010, S03_018)', async () => {
+    const user = userEvent.setup();
+    const first = lessonSummary({
+      id: '0001',
+      number: 1,
+      numberPadded: '0001',
+      slug: 'linux-permissions',
+      filename: '0001-linux-permissions.html',
+      path: 'lessons/0001-linux-permissions.html',
+      title: 'Linux Permissions',
+    });
+    let generateBody: unknown = null;
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons: [] })),
+      http.post('*/v1/workspaces/road-to-devops/lessons/generate', async ({ request }) => {
+        generateBody = await request.json();
+        return HttpResponse.json({ lesson: first }, { status: 201 });
+      }),
+      http.get('*/v1/workspaces/road-to-devops/lessons/0001', () =>
+        HttpResponse.json({
+          lesson: lessonDetail({
+            id: '0001',
+            number: 1,
+            numberPadded: '0001',
+            slug: 'linux-permissions',
+            filename: '0001-linux-permissions.html',
+            path: 'lessons/0001-linux-permissions.html',
+            title: 'Linux Permissions',
+          }),
+        }),
+      ),
+    );
+    renderApp(LESSONS_PATH);
+
+    await screen.findByRole('heading', { name: 'No lessons in this workspace yet' });
+    await user.type(screen.getByLabelText('Topic focus (optional)'), 'Linux permissions');
+    await user.click(screen.getByRole('button', { name: 'Generate first lesson' }));
+
+    await waitFor(() => expect(generateBody).toEqual({ topicFocus: 'Linux permissions' }));
+    expect(await screen.findByText('Saved lessons/0001-linux-permissions.html.')).toBeInTheDocument();
   });
 
   it('lists lessons in numeric order and opens the generated lesson reader with a saved toast (S03_008, S03_018)', async () => {

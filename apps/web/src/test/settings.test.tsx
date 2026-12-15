@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { renderApp, screen, waitFor, within } from './render';
 import { apiError, server } from './server';
-import { aiStatus, testConnectionSuccess } from './fixtures';
+import { aiStatus, offlineAiStatus, testConnectionSuccess } from './fixtures';
 
 describe('AI and app settings', () => {
   it('shows provider cards, disables unconfigured providers with env guidance and has no secret inputs (S04_012, S04_014)', async () => {
@@ -72,6 +72,47 @@ describe('AI and app settings', () => {
         'Could not reach ollama. Ollama is not running. Start Ollama and try again. Fix the configuration and try again.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('refreshes the active provider card and shell pill after a failed connection test (S04_016, S04_017)', async () => {
+    const user = userEvent.setup();
+    let available = true;
+    let statusCalls = 0;
+    server.use(
+      http.get('*/v1/ai/status', () => {
+        statusCalls += 1;
+        return HttpResponse.json(available ? aiStatus() : offlineAiStatus());
+      }),
+      http.post('*/v1/ai/test', () => {
+        available = false;
+        return apiError(503, 'AI_UNAVAILABLE', 'Ollama is not running. Start Ollama and try again.', {
+          provider: 'ollama',
+          model: 'qwen2.5:7b',
+          baseUrl: 'http://127.0.0.1:11434',
+          reachable: false,
+          modelAvailable: false,
+          latencyMs: 0,
+        });
+      }),
+    );
+    renderApp('/settings');
+
+    await screen.findByRole('article', { name: 'Ollama (local default)' });
+    expect(screen.getByText('Available')).toBeInTheDocument();
+    expect((await screen.findAllByText('AI ready')).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: 'Test connection' }));
+
+    expect(
+      await screen.findByText(
+        'Could not reach ollama. Ollama is not running. Start Ollama and try again. Fix the configuration and try again.',
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('Available')).not.toBeInTheDocument();
+    expect((await screen.findAllByText('AI offline')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('AI ready')).not.toBeInTheDocument();
+    expect(statusCalls).toBeGreaterThanOrEqual(2);
   });
 
   it('activates a configured non-active provider through PATCH (S04_013)', async () => {

@@ -105,12 +105,12 @@ export function HubPage() {
       <PageHeading
         actions={
           workspaces.length > 0 ? (
-            <>
+            <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:items-center">
               <Button variant="secondary" onClick={() => setDialog('import')}>
                 {copy('hub.action.import')}
               </Button>
               <Button onClick={() => setDialog('create')}>{copy('hub.action.create')}</Button>
-            </>
+            </div>
           ) : null
         }
       >

@@ -68,14 +68,21 @@ export function LessonsPage() {
     );
   };
 
+  const lessons = lessonsQuery.data?.lessons ?? [];
+  const generating = generateMutation.isPending;
+  const isEmpty = !lessonsQuery.isPending && !lessonsQuery.isError && lessons.length === 0;
+  const canGenerate = !generating && !offline && !conflict;
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (generateMutation.isPending || offline || conflict) return;
+    if (!canGenerate) return;
     submitGenerate();
   };
 
-  const lessons = lessonsQuery.data?.lessons ?? [];
-  const generating = generateMutation.isPending;
+  const handleGenerate = () => {
+    if (!canGenerate) return;
+    submitGenerate();
+  };
 
   return (
     <div>
@@ -95,23 +102,26 @@ export function LessonsPage() {
               disabled={generating || offline}
               onChange={(event) => setTopic(event.target.value)}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="submit"
-                loading={generating}
-                disabled={offline || conflict}
-                aria-describedby={offline ? 'lessons-offline-note' : undefined}
-              >
-                <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
-                {copy('lessons.generator.action')}
-              </Button>
-              {offline ? (
-                <p id="lessons-offline-note" className="type-label m-0 text-warning">
-                  {copy('lessons.offline.note')}
-                </p>
-              ) : null}
-            </div>
+            {!isEmpty ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="submit"
+                  loading={generating}
+                  disabled={offline || conflict}
+                  aria-describedby={offline ? 'lessons-offline-note' : undefined}
+                >
+                  <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+                  {copy('lessons.generator.action')}
+                </Button>
+              </div>
+            ) : null}
           </form>
+
+          {offline ? (
+            <p id="lessons-offline-note" className="type-label m-0 text-warning">
+              {copy('lessons.offline.note')}
+            </p>
+          ) : null}
 
           {generating ? (
             <AlertPanel tone="info" icon={Sparkles}>
@@ -173,26 +183,18 @@ export function LessonsPage() {
               void lessonsQuery.refetch();
             }}
           />
-        ) : lessons.length === 0 ? (
+        ) : isEmpty ? (
           <EmptyState
             heading={copy('lessons.empty.heading')}
-            body={LABEL.topicHelper}
             actions={
-              <>
-                <Button
-                  onClick={submitGenerate}
-                  loading={generating}
-                  disabled={offline || conflict}
-                  aria-describedby={offline ? 'lessons-offline-note' : undefined}
-                >
-                  {copy('lessons.empty.action')}
-                </Button>
-                {offline ? (
-                  <p id="lessons-offline-note" className="type-label m-0 text-warning">
-                    {copy('lessons.offline.note')}
-                  </p>
-                ) : null}
-              </>
+              <Button
+                onClick={handleGenerate}
+                loading={generating}
+                disabled={offline || conflict}
+                aria-describedby={offline ? 'lessons-offline-note' : undefined}
+              >
+                {copy('lessons.empty.action')}
+              </Button>
             }
           />
         ) : (

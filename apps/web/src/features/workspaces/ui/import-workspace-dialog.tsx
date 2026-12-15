@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { ImportWorkspaceResponse } from '@beez/contracts';
-import { FolderOpen } from 'lucide-react';
+import { FolderOpen, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
+import { isApiError } from '../../../shared/api/client';
 import { getDesktopBridge } from '../../../shared/desktop/bridge';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
@@ -16,10 +17,15 @@ interface ImportWorkspaceDialogProps {
   onImported: (response: ImportWorkspaceResponse) => void;
 }
 
+interface ImportErrorState {
+  message: string;
+  icon?: LucideIcon;
+}
+
 export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: ImportWorkspaceDialogProps) {
   const [sourcePath, setSourcePath] = useState('');
   const [pathError, setPathError] = useState<string | undefined>(undefined);
-  const [importError, setImportError] = useState<string | null>(null);
+  const [importError, setImportError] = useState<ImportErrorState | null>(null);
   const importMutation = useImportWorkspace();
   const bridge = getDesktopBridge();
 
@@ -35,7 +41,11 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
       { sourcePath: trimmed },
       {
         onSuccess: (response) => onImported(response),
-        onError: (error) => setImportError(importErrorCopy(error)),
+        onError: (error) =>
+          setImportError({
+            message: importErrorCopy(error),
+            icon: isApiError(error, 'PERMISSION_DENIED') ? ShieldAlert : undefined,
+          }),
       },
     );
   };
@@ -53,7 +63,7 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
       setSourcePath(picked);
       runImport(picked);
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : 'Could not open the folder picker.');
+      setImportError({ message: error instanceof Error ? error.message : 'Could not open the folder picker.' });
     }
   };
 
@@ -69,7 +79,11 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
         <p className="type-body m-0 text-muted">
           Beez copies only /teach workspace files into a managed copy. The folder you pick is never modified.
         </p>
-        {importError ? <AlertPanel tone="danger">{importError}</AlertPanel> : null}
+        {importError ? (
+          <AlertPanel tone="danger" icon={importError.icon}>
+            {importError.message}
+          </AlertPanel>
+        ) : null}
         <TextField
           label={LABEL.folderPath}
           value={sourcePath}

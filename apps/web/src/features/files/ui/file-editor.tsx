@@ -132,7 +132,7 @@ export function FileEditor({ workspaceId, file, onDirtyChange }: FileEditorProps
         label={LABEL.fileContentLabel}
         value={draft}
         onChange={(event) => changeDraft(event.target.value)}
-        className="type-mono min-h-[420px] whitespace-pre"
+        className="type-mono min-h-[420px] whitespace-pre-wrap"
         rows={20}
         spellCheck={false}
         disabled={pending}
