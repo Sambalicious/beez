@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-electron/
+release/
+coverage/
+.playwright/
+.turbo/
+*.log
+.DS_Store
+.env
+.env.local
+*.local
+apps/desktop/out/
+test-results/
+playwright-report/
+.blenny/
