@@ -333,7 +333,7 @@ export async function requestJson<T = any>(
     init.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
   }
   const response = await app.request(path, init);
-  let body: unknown = null;
+  let body: unknown;
   const text = await response.text();
   try {
     body = text ? JSON.parse(text) : null;

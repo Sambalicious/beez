@@ -46,7 +46,7 @@ class ProviderStub {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const text = Buffer.concat(chunks).toString('utf8');
-    let body: unknown = null;
+    let body: unknown;
     try {
       body = text ? (JSON.parse(text) as unknown) : null;
     } catch {

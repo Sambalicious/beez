@@ -16,15 +16,13 @@ import {
   type SubmitAnswerRequest,
   type SubmitAnswerResponse,
 } from '@beez/contracts';
-import { AppError, diskWriteError, validationError } from '../errors';
+import { AppError, validationError } from '../errors';
 import { atomicWriteFileSync, ensureDirSync } from '../fs-utils';
 import { addLocalDays } from '../dates';
 import {
   getReviewDbRows,
-  getWorkspaceRow,
   reindexWorkspace,
   getLearningRecordDbRows,
-  type WorkspaceRecord,
 } from '../db';
 import {
   localDateNow,
@@ -35,7 +33,6 @@ import {
 import { withWorkspaceLock } from '../lock';
 import {
   appendSessionLog,
-  newestSessionDate,
   parseNotesSessionLog,
 } from '../parsers/notes';
 import {
@@ -49,7 +46,7 @@ import {
   type ReviewRow,
 } from '../parsers/review';
 import { renderMission, parseMission } from '../parsers/mission';
-import { classifyTopic, slugify } from '../parsers/topic';
+import { slugify } from '../parsers/topic';
 import {
   findInProgressQuiz,
   listQuizzes,
@@ -63,7 +60,6 @@ import {
   type StoredQuizQuestion,
 } from '../store';
 import {
-  answerLessonQuestionResponseSchema,
   evaluateLearningRecordResponseSchema,
   generatedQuizSchema,
   gradeAnswerResponseSchema,
@@ -215,7 +211,7 @@ function normalizeGeneratedQuestions(
 function listLessonFiles(rootPath: string): Array<{ id: string; filename: string; path: string }> {
   const dir = join(rootPath, 'lessons');
   if (!existsSync(dir)) return [];
-  let names: string[] = [];
+  let names: string[];
   try {
     names = readdirSync(dir);
   } catch {
@@ -251,7 +247,7 @@ function resolveLessonFileForRead(rootPath: string, lessonId: string): { filenam
     if (cause instanceof AppError) throw cause;
     throw new AppError(404, 'LESSON_NOT_FOUND', `Lesson ${lessonId} was not found in this workspace. Return to Lessons to pick another file.`, { lessonId });
   }
-  let raw = '';
+  let raw: string;
   try {
     raw = readFileSync(absolutePath, 'utf8');
   } catch (cause) {
@@ -582,7 +578,7 @@ export async function submitAnswer(
       };
     }
 
-    let submittedAnswer: string | null = null;
+    let submittedAnswer: string | null;
     let selectedOptionIndex: number | null = null;
     if (question.kind === 'free_text') {
       const raw = input.answerText ?? '';
@@ -892,7 +888,7 @@ export async function completeQuiz(
         .filter((part) => part.length > 0)
         .join('\n\n');
 
-      let evaluation: EvaluateLearningRecordAi | null = null;
+      let evaluation: EvaluateLearningRecordAi | null;
       try {
         evaluation = await services.gateway.generateStructured({
           task: 'evaluateLearningRecord',

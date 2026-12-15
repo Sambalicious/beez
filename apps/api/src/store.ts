@@ -144,7 +144,7 @@ export function readQuiz(rootPath: string, quizId: string): StoredQuiz | null {
 export function listQuizzes(rootPath: string): StoredQuiz[] {
   const dir = quizzesDir(rootPath);
   if (!existsSync(dir)) return [];
-  let names: string[] = [];
+  let names: string[];
   try {
     names = readdirSync(dir);
   } catch {

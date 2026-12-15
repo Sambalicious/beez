@@ -1012,11 +1012,11 @@ describe('Quiz completion, learning records, and session log (S03_001 - S03_007)
         correctionSummary: 'Corrected concept.',
         retrievalPrompt: 'Retry question?',
       };
-      for (const [questionId, body] of [
-        ['q_1', { questionId: 'q_1', answerText: 'no idea' }],
-        ['q_2', { questionId: 'q_2', selectedOptionIndex: 0 }],
-        ['q_3', { questionId: 'q_3', answerText: 'no idea' }],
-      ] as Array<[string, unknown]>) {
+      for (const body of [
+        { questionId: 'q_1', answerText: 'no idea' },
+        { questionId: 'q_2', selectedOptionIndex: 0 },
+        { questionId: 'q_3', answerText: 'no idea' },
+      ] as unknown[]) {
         const res = await requestJson(ctx.app, `/v1/workspaces/workspace/quizzes/${quiz.id}/answers`, {
           method: 'POST',
           body,

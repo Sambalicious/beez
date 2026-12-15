@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ImportWorkspaceResponse, WorkspaceSummary } from '@beez/contracts';
 import { TriangleAlert } from 'lucide-react';
 import { copy, LABEL, fill } from '../../../shared/copy/copy';
-import { ApiError, errorMessage, isApiError } from '../../../shared/api/client';
+import { ApiError, errorMessage } from '../../../shared/api/client';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';

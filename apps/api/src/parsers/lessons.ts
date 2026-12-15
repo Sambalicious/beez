@@ -42,6 +42,7 @@ function sanitizeAttributeUrls(html: string): string {
     /\b(href|src|xlink:href|action|formaction)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
     (match, name: string, dq: string | undefined, sq: string | undefined, uq: string | undefined) => {
       const raw = (dq ?? sq ?? uq ?? '').trim();
+      // eslint-disable-next-line no-control-regex -- control characters are stripped from URLs on purpose
       const decoded = decodeUrlEntities(raw).replace(/[\u0000-\u0020\u007f]+/g, '').toLowerCase();
       if (
         decoded.startsWith('javascript:') ||

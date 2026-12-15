@@ -77,7 +77,7 @@ function isInsideRoot(realPath: string, rootReal: string): boolean {
 function resolveJailedPath(rootPath: string, validated: ValidatedPath, forWrite: boolean): string {
   const rootReal = realpathSync(rootPath);
   const absolute = join(rootPath, ...validated.segments);
-  let targetExists = false;
+  let targetExists: boolean;
   try {
     lstatSync(absolute);
     targetExists = true;
@@ -144,7 +144,7 @@ function listDirEntries(
 ): WorkspaceFileEntry[] {
   const dir = join(rootPath, dirName);
   if (!existsSync(dir)) return [];
-  let names: string[] = [];
+  let names: string[];
   try {
     names = readdirSync(dir).filter((name) => !name.startsWith('.') && filter(name));
   } catch {

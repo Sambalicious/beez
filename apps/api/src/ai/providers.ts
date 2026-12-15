@@ -239,7 +239,7 @@ export function createProviderAdapter(id: AiProviderId, env: EnvMap): AiProvider
               signal: AbortSignal.timeout(timeoutMs),
             });
             if (!response.ok) return { reachable: false, modelAvailable: false, missingDetail: '' };
-            let ids: string[] = [];
+            let ids: string[];
             try {
               const body = (await response.json()) as { data?: Array<{ id?: string }> };
               ids = (body.data ?? []).map((item) => item.id ?? '').filter(Boolean);
@@ -336,7 +336,7 @@ export function createProviderAdapter(id: AiProviderId, env: EnvMap): AiProvider
             return { reachable: true, modelAvailable: true, missingDetail: '' };
           }
           if (!response.ok) return { reachable: false, modelAvailable: false, missingDetail: '' };
-          let ids: string[] = [];
+          let ids: string[];
           try {
             const body = (await response.json()) as { data?: Array<{ id?: string }> };
             ids = (body.data ?? []).map((item) => item.id ?? '').filter(Boolean);

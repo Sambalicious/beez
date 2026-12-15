@@ -16,7 +16,7 @@ import {
 import { localDateFromIsoDateTime } from '../dates';
 import { requireWorkspace, localDateNow, nowIso, type Services } from '../context';
 import { withWorkspaceLock } from '../lock';
-import { parseNotesSessionLog, newestSessionDate } from '../parsers/notes';
+import { parseNotesSessionLog } from '../parsers/notes';
 import {
   findInProgressQuiz,
   listQuizzes,

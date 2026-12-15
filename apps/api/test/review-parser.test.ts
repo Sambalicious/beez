@@ -3,9 +3,7 @@ import fc from 'fast-check';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  advanceRow,
   extractRetrievalPrompt,
-  nextReviewItemNumber,
   parseReview,
   resetRow,
   serializeReview,

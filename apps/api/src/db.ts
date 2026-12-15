@@ -328,7 +328,7 @@ export function indexWorkspaceContent(
       `INSERT OR REPLACE INTO lessons (workspace_id, number, number_padded, slug, filename, path, title, topic_tag, status, mtime_iso, size_bytes)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    let names: string[] = [];
+    let names: string[];
     try {
       names = readdirSync(lessonsDir);
     } catch {
@@ -345,7 +345,7 @@ export function indexWorkspaceContent(
         continue;
       }
       if (!stat.isFile()) continue;
-      let raw = '';
+      let raw: string;
       try {
         raw = readFileSync(filePath, 'utf8');
       } catch {
@@ -382,7 +382,7 @@ export function indexWorkspaceContent(
       `INSERT OR REPLACE INTO learning_records (workspace_id, number, number_padded, slug, filename, path, title, date_iso, topic_tag, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    let names: string[] = [];
+    let names: string[];
     try {
       names = readdirSync(recordsDir);
     } catch {
@@ -396,7 +396,7 @@ export function indexWorkspaceContent(
       } catch {
         continue;
       }
-      let content = '';
+      let content: string;
       try {
         content = readFileSync(filePath, 'utf8');
       } catch {

@@ -226,7 +226,7 @@ function nextLessonNumber(rootPath: string): number {
 function learningRecordsDigest(rootPath: string): string {
   const dir = join(rootPath, 'learning-records');
   if (!existsSync(dir)) return '';
-  let names: string[] = [];
+  let names: string[];
   try {
     names = readdirSync(dir).filter((name) => name.endsWith('.md')).sort();
   } catch {
