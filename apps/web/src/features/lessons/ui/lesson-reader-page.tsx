@@ -1,0 +1,288 @@
+import { useCallback, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, ListChecks, MessageSquare, Printer, ShieldAlert } from 'lucide-react';
+import { ARIA, copy, LABEL } from '../../../shared/copy/copy';
+import { errorMessage, isApiError } from '../../../shared/api/client';
+import { isHttpsUrl, openExternalSafe } from '../../../shared/desktop/bridge';
+import { AlertPanel } from '../../../shared/ui/alert-panel';
+import { Button } from '../../../shared/ui/button';
+import { Skeleton } from '../../../shared/ui/skeleton';
+import { ErrorPanel } from '../../../shared/ui/states';
+import { StatusChip } from '../../../shared/ui/status-chip';
+import { useAiStatus } from '../../ai/hooks/useAiStatus';
+import { useCreateQuiz } from '../../quiz/hooks/useCreateQuiz';
+import { encodeReferencePath } from '../domain/lesson-links';
+import { useLesson } from '../hooks/useLesson';
+import { useLessonMessages } from '../hooks/useLessonMessages';
+import { useLessonQa } from '../hooks/useLessonQa';
+import { LessonQaDrawer, type QaMessage } from './lesson-qa-drawer';
+
+export function LessonReaderPage() {
+  const { workspaceId = '', lessonId = '' } = useParams();
+  return <LessonReaderSession key={`${workspaceId}:${lessonId}`} workspaceId={workspaceId} lessonId={lessonId} />;
+}
+
+function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; lessonId: string }) {
+  const navigate = useNavigate();
+  const lessonQuery = useLesson(workspaceId, lessonId);
+  const aiStatus = useAiStatus();
+  const createQuizMutation = useCreateQuiz();
+  const qaMutation = useLessonQa(workspaceId, lessonId);
+
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const nextMessageId = useRef(0);
+  const [qaOpen, setQaOpen] = useState(false);
+  const [messages, setMessages] = useState<QaMessage[]>([]);
+  const [qaError, setQaError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const offline = aiStatus.data?.available === false;
+
+  const handleLessonNavigate = useCallback(
+    (nextLessonId: string) => {
+      navigate(`/w/${workspaceId}/lessons/${nextLessonId}`);
+    },
+    [navigate, workspaceId],
+  );
+  const handleReferenceNavigate = useCallback(
+    (path: string) => {
+      navigate(`/w/${workspaceId}/reference/${encodeReferencePath(path)}`);
+    },
+    [navigate, workspaceId],
+  );
+  const handleExternal = useCallback((url: string) => {
+    void openExternalSafe(url);
+  }, []);
+  const handleBlocked = useCallback(() => {
+    setBlocked(true);
+  }, []);
+
+  useLessonMessages({
+    iframeRef,
+    onLesson: handleLessonNavigate,
+    onReference: handleReferenceNavigate,
+    onExternal: handleExternal,
+    onBlocked: handleBlocked,
+  });
+
+  if (lessonQuery.isPending) {
+    return (
+      <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-7 w-2/3" />
+        <div className="card p-4">
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+        <Skeleton className="h-[420px] w-full" />
+      </div>
+    );
+  }
+
+  if (lessonQuery.isError) {
+    const error = lessonQuery.error;
+    const notFound = isApiError(error, 'LESSON_NOT_FOUND');
+    const missingWorkspace = isApiError(error, 'WORKSPACE_NOT_FOUND') || isApiError(error, 'WORKSPACE_DIR_MISSING');
+    const tooLarge = isApiError(error, 'PAYLOAD_TOO_LARGE');
+    const forbidden = isApiError(error, 'PATH_FORBIDDEN');
+
+    return (
+      <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
+        <Link className="btn-link" to={`/w/${workspaceId}/lessons`}>
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          {LABEL.lessonsBack}
+        </Link>
+        <h1 tabIndex={-1} className="type-h1 m-0 break-words">
+          {copy('lessons.header.title')}
+        </h1>
+        {notFound ? (
+          <AlertPanel
+            tone="danger"
+            action={
+              <Link className="btn btn-secondary" to={`/w/${workspaceId}/lessons`}>
+                {LABEL.referenceBack}
+              </Link>
+            }
+          >
+            {copy('reader.error.notfound', { lessonId })}
+          </AlertPanel>
+        ) : missingWorkspace ? (
+          <ErrorPanel
+            message={errorMessage(error, 'Workspace was not found.')}
+            action={
+              <Link className="btn btn-secondary" to="/">
+                {copy('shell.nav.workspaces')}
+              </Link>
+            }
+          />
+        ) : tooLarge || forbidden ? (
+          <AlertPanel tone="danger">{errorMessage(error, copy('files.error.size'))}</AlertPanel>
+        ) : (
+          <ErrorPanel
+            message={errorMessage(error, 'Could not load this lesson. Try again.')}
+            onRetry={() => {
+              void lessonQuery.refetch();
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const lesson = lessonQuery.data.lesson;
+  const quizzed = lesson.status === 'quizzed';
+
+  const handlePrint = () => {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'beez:print' }, '*');
+  };
+
+  const startLessonQuiz = () => {
+    setActionError(null);
+    createQuizMutation.mutate(
+      { workspaceId, body: { type: 'lesson_check', lessonId } },
+      {
+        onSuccess: (response) => navigate(`/w/${workspaceId}/quiz/${response.quiz.id}`),
+        onError: (error) => setActionError(errorMessage(error, 'Could not start a quiz for this lesson. Try again.')),
+      },
+    );
+  };
+
+  const handleAsk = async (question: string): Promise<boolean> => {
+    setQaError(null);
+    nextMessageId.current += 1;
+    setMessages((current) => [...current, { id: nextMessageId.current, role: 'user', text: question }]);
+    try {
+      const response = await qaMutation.mutateAsync(question);
+      nextMessageId.current += 1;
+      setMessages((current) => [
+        ...current,
+        {
+          id: nextMessageId.current,
+          role: 'assistant',
+          text: response.answerMarkdown,
+          citedSources: response.citedSources,
+        },
+      ]);
+      return true;
+    } catch (error) {
+      if (isApiError(error, 'AI_UNAVAILABLE')) {
+        setQaError(copy('reader.qa.offline'));
+      } else {
+        setQaError(errorMessage(error, 'Could not get an answer. Try again.'));
+      }
+      return false;
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-[740px]">
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="min-w-0">
+          <Link className="btn-link" to={`/w/${workspaceId}/lessons`}>
+            <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+            {LABEL.lessonsBack}
+          </Link>
+          <h1 tabIndex={-1} className="type-h1 m-0 mt-2 break-words">
+            {lesson.numberPadded} · {lesson.title}
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <StatusChip
+              tone={quizzed ? 'success' : 'neutral'}
+              icon={quizzed ? CheckCircle2 : BookOpen}
+              label={quizzed ? LABEL.quizzedStatus : LABEL.savedStatus}
+            />
+            {lesson.topicTag ? <span className="type-label text-muted">{lesson.topicTag}</span> : null}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={handlePrint} aria-label={ARIA.readerPrint}>
+            <Printer size={16} strokeWidth={1.75} aria-hidden="true" />
+            {copy('reader.action.print')}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={startLessonQuiz}
+            disabled={offline}
+            loading={createQuizMutation.isPending}
+            title={offline ? LABEL.quizThisLessonOffline : undefined}
+          >
+            <ListChecks size={16} strokeWidth={1.75} aria-hidden="true" />
+            {LABEL.quizThisLesson}
+          </Button>
+          <Button onClick={() => setQaOpen(true)} aria-expanded={qaOpen}>
+            <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />
+            {copy('reader.action.ask')}
+          </Button>
+        </div>
+      </div>
+
+      {offline ? <p className="type-label mb-3 text-warning">{LABEL.quizThisLessonOffline}</p> : null}
+
+      {actionError ? (
+        <AlertPanel tone="danger" className="mb-4">
+          {actionError}
+        </AlertPanel>
+      ) : null}
+
+      {lesson.primarySource ? (
+        <div className="card mb-4 flex flex-col gap-1 p-4">
+          <p className="type-label m-0 text-muted">{LABEL.primarySource}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="type-h2 break-words">{lesson.primarySource.title}</span>
+            {lesson.primarySource.url && isHttpsUrl(lesson.primarySource.url) ? (
+              <button
+                type="button"
+                className="btn-link min-w-0 text-left"
+                onClick={() => {
+                  void openExternalSafe(lesson.primarySource?.url ?? '');
+                }}
+              >
+                <span className="type-mono break-all">{lesson.primarySource.url}</span>
+                <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ) : lesson.primarySource.url ? (
+              <span className="type-mono break-all text-muted">{lesson.primarySource.url}</span>
+            ) : null}
+          </div>
+          {lesson.primarySource.note ? <p className="type-body m-0 text-muted">{lesson.primarySource.note}</p> : null}
+        </div>
+      ) : null}
+
+      {blocked ? (
+        <AlertPanel
+          tone="warning"
+          icon={ShieldAlert}
+          className="mb-4"
+          action={
+            <Button variant="secondary" onClick={() => setBlocked(false)}>
+              {LABEL.dismiss}
+            </Button>
+          }
+        >
+          {copy('reader.alert.blocked')}
+        </AlertPanel>
+      ) : null}
+
+      <div className="card overflow-hidden">
+        <iframe
+          ref={iframeRef}
+          srcDoc={lesson.sanitizedHtml}
+          sandbox="allow-scripts allow-modals"
+          title="Lesson content"
+          className="block h-[calc(100vh-320px)] min-h-[420px] w-full border-0 bg-raised"
+        />
+      </div>
+
+      <LessonQaDrawer
+        open={qaOpen}
+        onOpenChange={setQaOpen}
+        lessonId={lessonId}
+        messages={messages}
+        pending={qaMutation.isPending}
+        error={qaError}
+        offline={offline}
+        onAsk={handleAsk}
+      />
+    </div>
+  );
+}

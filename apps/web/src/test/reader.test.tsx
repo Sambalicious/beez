@@ -1,0 +1,189 @@
+import type { GetLessonResponse, LessonDetail } from '@beez/contracts';
+import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw/http';
+import { renderApp, screen, waitFor, within } from './render';
+import { apiError, server } from './server';
+import { lessonDetail, lessonSummary, offlineAiStatus } from './fixtures';
+
+const READER_PATH = '/w/road-to-devops/lessons/0010';
+
+function lessonsById() {
+  const nine: LessonDetail = {
+    ...lessonSummary({
+      id: '0009',
+      number: 9,
+      numberPadded: '0009',
+      slug: 'containers-and-docker-fundamentals',
+      filename: '0009-containers-and-docker-fundamentals.html',
+      path: 'lessons/0009-containers-and-docker-fundamentals.html',
+      title: 'Containers & Docker Fundamentals',
+      topicTag: 'Containers & Docker',
+    }),
+    primarySource: null,
+    relatedLinks: [],
+    sanitizedHtml: '<!DOCTYPE html><html><body><h1>Containers &amp; Docker Fundamentals</h1></body></html>',
+  };
+  const ten = lessonDetail();
+  const byId: Record<string, LessonDetail> = { '0009': nine, '0010': ten };
+  return byId;
+}
+
+function mockLessons() {
+  const byId = lessonsById();
+  server.use(
+    http.get('*/v1/workspaces/road-to-devops/lessons/:lessonId', ({ params }) => {
+      const lesson = byId[params.lessonId as keyof typeof byId];
+      if (!lesson) return apiError(404, 'LESSON_NOT_FOUND', 'Lesson was not found.');
+      const response: GetLessonResponse = { lesson };
+      return HttpResponse.json(response);
+    }),
+    http.get('*/v1/workspaces/road-to-devops/files/content', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path') ?? '';
+      if (path !== 'reference/GLOSSARY.md') {
+        return apiError(404, 'FILE_NOT_FOUND', 'Requested workspace file was not found.');
+      }
+      return HttpResponse.json({
+        path,
+        name: 'GLOSSARY.md',
+        group: 'reference',
+        content: '# Glossary\n\n**RunInstances** starts EC2 instances.',
+        sizeBytes: 48,
+        mtimeIso: '2026-07-10T12:00:00.000Z',
+      });
+    }),
+  );
+}
+
+function getIframe(): HTMLIFrameElement {
+  const element = screen.getByTitle('Lesson content');
+  if (!(element instanceof HTMLIFrameElement)) throw new Error('Lesson iframe not found');
+  return element;
+}
+
+function postFromIframe(iframe: HTMLIFrameElement, data: unknown) {
+  window.dispatchEvent(new MessageEvent('message', { data, source: iframe.contentWindow }));
+}
+
+describe('lesson reader', () => {
+  it('renders lesson HTML only inside the sandboxed iframe (S03_011, S03_012)', async () => {
+    mockLessons();
+    renderApp(READER_PATH);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '0010 · Docker Compose Fundamentals' }),
+    ).toBeInTheDocument();
+    const iframe = getIframe();
+    expect(iframe.tagName).toBe('IFRAME');
+    expect(iframe).toHaveAttribute('sandbox', 'allow-scripts allow-modals');
+    expect(iframe.getAttribute('sandbox')).not.toContain('allow-same-origin');
+    expect(iframe.getAttribute('srcdoc')).toContain('<h1>Docker Compose Fundamentals</h1>');
+    expect(screen.queryByText('Lesson body text.')).not.toBeInTheDocument();
+    expect(screen.getByText('Docker Compose Overview')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Print or export lesson as PDF' })).toBeInTheDocument();
+  });
+
+  it('navigates to a sibling lesson when the iframe posts a lesson link (S03_013)', async () => {
+    mockLessons();
+    renderApp(READER_PATH);
+
+    await screen.findByTitle('Lesson content');
+    const iframe = getIframe();
+    postFromIframe(iframe, {
+      type: 'beez:navigate',
+      href: './0009-containers-and-docker-fundamentals.html',
+    });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '0009 · Containers & Docker Fundamentals' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Link blocked. Only sibling lessons, workspace references, and HTTPS links can open here.')).not.toBeInTheDocument();
+  });
+
+  it('opens workspace references in the in-app reference viewer and blocks unsafe links (S03_013, S03_014)', async () => {
+    mockLessons();
+    renderApp(READER_PATH);
+
+    await screen.findByTitle('Lesson content');
+    const iframe = getIframe();
+    postFromIframe(iframe, { type: 'beez:navigate', href: '../../../etc/passwd' });
+    expect(
+      await screen.findByText(
+        'Link blocked. Only sibling lessons, workspace references, and HTTPS links can open here.',
+      ),
+    ).toBeInTheDocument();
+
+    postFromIframe(iframe, { type: 'beez:navigate', href: 'javascript:alert(1)' });
+    expect(
+      screen.getByText(
+        'Link blocked. Only sibling lessons, workspace references, and HTTPS links can open here.',
+      ),
+    ).toBeInTheDocument();
+
+    postFromIframe(iframe, { type: 'beez:navigate', href: '../reference/GLOSSARY.md' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'GLOSSARY.md' })).toBeInTheDocument();
+    expect(await screen.findByText('RunInstances')).toBeInTheDocument();
+  });
+
+  it('shows the offline explanation and disables Ask when AI is offline (S03_017)', async () => {
+    mockLessons();
+    server.use(http.get('*/v1/ai/status', () => HttpResponse.json(offlineAiStatus())));
+    const user = userEvent.setup();
+    renderApp(READER_PATH);
+
+    await screen.findByRole('heading', { level: 1, name: '0010 · Docker Compose Fundamentals' });
+    await user.click(screen.getByRole('button', { name: 'Ask teacher' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Ask teacher' });
+    expect(
+      within(drawer).getByText(
+        'AI is offline. Start Ollama or check Settings to ask follow-up questions. You can keep reading and printing this lesson.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(drawer).getByLabelText('Your question')).toBeDisabled();
+    expect(within(drawer).getByRole('button', { name: 'Ask' })).toBeDisabled();
+  });
+
+  it('keeps the question on a 503 and renders the grounded answer with cited sources on retry (S03_016)', async () => {
+    mockLessons();
+    const user = userEvent.setup();
+    let qaCalls = 0;
+    server.use(
+      http.post('*/v1/workspaces/road-to-devops/lessons/0010/qa', async ({ request }) => {
+        qaCalls += 1;
+        const body = (await request.json()) as { question: string };
+        expect(body.question).toBe('When should I use named volumes vs bind mounts?');
+        if (qaCalls === 1) {
+          return apiError(503, 'AI_UNAVAILABLE', 'Ollama is not running. Start Ollama and try again.');
+        }
+        return HttpResponse.json({
+          answerMarkdown: 'Use **named volumes** for state Docker manages; bind mounts map a host path.',
+          citedSources: ['lessons/0010-docker-compose-fundamentals.html', 'MISSION.md'],
+        });
+      }),
+    );
+    renderApp(READER_PATH);
+
+    await screen.findByRole('heading', { level: 1, name: '0010 · Docker Compose Fundamentals' });
+    await user.click(screen.getByRole('button', { name: 'Ask teacher' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Ask teacher' });
+    const textarea = within(drawer).getByLabelText('Your question');
+    await user.type(textarea, 'When should I use named volumes vs bind mounts?');
+    await user.click(within(drawer).getByRole('button', { name: 'Ask' }));
+
+    expect(
+      await within(drawer).findByText(
+        'AI is offline. Start Ollama or check Settings to ask follow-up questions. You can keep reading and printing this lesson.',
+      ),
+    ).toBeInTheDocument();
+    expect(textarea).toHaveValue('When should I use named volumes vs bind mounts?');
+
+    await user.click(within(drawer).getByRole('button', { name: 'Ask' }));
+
+    expect(
+      await within(drawer).findByText((_, element) => element?.tagName === 'STRONG' && element.textContent === 'named volumes'),
+    ).toBeInTheDocument();
+    expect(within(drawer).getByText('lessons/0010-docker-compose-fundamentals.html')).toBeInTheDocument();
+    expect(within(drawer).getByText('MISSION.md')).toBeInTheDocument();
+    await waitFor(() => expect(textarea).toHaveValue(''));
+  });
+});

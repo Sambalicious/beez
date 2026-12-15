@@ -1,0 +1,20 @@
+import { http, HttpResponse } from 'msw/http';
+import { setupServer } from 'msw/node';
+import type { ErrorCode } from '@beez/contracts';
+import { aiStatus } from './fixtures';
+
+export function apiError(
+  status: number,
+  code: ErrorCode,
+  message: string,
+  details: Record<string, unknown> | null = null,
+) {
+  return HttpResponse.json({ error: { code, message, details } }, { status });
+}
+
+export const defaultHandlers = [
+  http.get('*/v1/ai/status', () => HttpResponse.json(aiStatus())),
+  http.get('*/v1/workspaces', () => HttpResponse.json({ workspaces: [] })),
+];
+
+export const server = setupServer(...defaultHandlers);
