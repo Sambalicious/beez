@@ -300,22 +300,22 @@ function buildPayload(task, force, userText) {
           {
             heading: 'Why a pipeline?',
             bodyHtml:
-              '<p>A CI pipeline runs the same checks on every push so a broken change fails before it reaches main. The pipeline is the path to production made explicit.</p>',
+              '<p>A CI pipeline runs the same checks on every push so a broken change fails before it reaches main. The pipeline is the path to production made explicit.</p><p>Without that shared check, reviewers have to rediscover avoidable breakage, and the main branch stops being a trustworthy starting point for the next change.</p>',
           },
           {
             heading: 'Workflow anatomy',
             bodyHtml:
-              '<p>A workflow file lives in <code>.github/workflows/</code>. It has a trigger (<code>on</code>), one or more <code>jobs</code>, and the <code>steps</code> each job runs on a runner.</p><pre><code>name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci\n      - run: npm test</code></pre>',
+              '<p>A workflow file lives in <code>.github/workflows/</code>. It has a trigger (<code>on</code>), one or more <code>jobs</code>, and the <code>steps</code> each job runs on a runner.</p><p>Jobs run in parallel by default, so use the <code>needs</code> keyword when one job must wait for another before it starts.</p><pre><code>name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci\n      - run: npm test</code></pre>',
           },
           {
             heading: 'Runners and secrets',
             bodyHtml:
-              '<p>GitHub-hosted runners start fresh for each job. Self-hosted runners are useful when a job needs private network access or special hardware. Store tokens as encrypted repository secrets and reference them with <code>${{ secrets.NAME }}</code>.</p>',
+              '<p>GitHub-hosted runners start fresh for each job. Self-hosted runners are useful when a job needs private network access or special hardware. Store tokens as encrypted repository secrets and reference them with <code>${{ secrets.NAME }}</code>.</p><p>Prefer short-lived tokens over long-lived credentials, rotate them when team membership changes, and scope each secret to the smallest set of workflows that need it.</p>',
           },
           {
             heading: 'A minimal first workflow',
             bodyHtml:
-              '<p>Start with one job that checks out the code, installs dependencies, and runs tests. Add build and deploy jobs only after the test job is green on every push.</p>',
+              '<p>Start with one job that checks out the code, installs dependencies, and runs tests. Add build and deploy jobs only after the test job is green on every push.</p><p>Once the test job is reliable, add a build job that uploads an artifact and a deploy job that runs only on the main branch. Keep the workflow in version control and review changes to it like code.</p>',
           },
         ],
         callout: 'A workflow that fails on every push is still useful: it tells you what to fix next.',

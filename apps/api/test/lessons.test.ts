@@ -235,6 +235,73 @@ describe('lesson generation (S03_018 - S03_023)', () => {
     }
   });
 
+  it('repairs a thin lesson once and saves the expanded retry (S03_021)', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      let calls = 0;
+      ctx.stub!.onChat = (_body, task) => {
+        if (task === 'generateLesson') {
+          calls += 1;
+          if (calls === 1) {
+            return JSON.stringify({
+              ...ctx.stub!.lesson,
+              title: 'Thin lesson',
+              sections: [{ heading: 'Overview', bodyHtml: '<p>CI runs tests.</p>' }],
+            });
+          }
+          return JSON.stringify(ctx.stub!.lesson);
+        }
+        return '{}';
+      };
+      const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { topicFocus: 'GitHub Actions CI' },
+      });
+      expect(res.status).toBe(201);
+      expect(calls).toBe(2);
+      const repair = ctx.stub!.requests.filter((request) => request.url === '/api/chat')[1];
+      expect(String(repair?.body.messages[3]?.content)).toContain('could not be used');
+      expect(String(repair?.body.messages[3]?.content)).toMatch(/too thin|at least 4 substantial sections/);
+      const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
+      expect(html).toContain('<h1>GitHub Actions CI</h1>');
+      expect(html).toContain('Workflow basics');
+      expect(html).not.toContain('CI runs tests.');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('falls back to the last valid lesson when the repaired retry is still thin', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      let calls = 0;
+      ctx.stub!.onChat = (_body, task) => {
+        if (task === 'generateLesson') {
+          calls += 1;
+          return JSON.stringify({
+            ...ctx.stub!.lesson,
+            title: 'Short fallback lesson',
+            sections: [{ heading: 'Overview', bodyHtml: '<p>CI runs tests.</p>' }],
+          });
+        }
+        return '{}';
+      };
+      const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { topicFocus: 'GitHub Actions CI' },
+      });
+      expect(res.status).toBe(201);
+      expect(calls).toBe(2);
+      const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
+      expect(html).toContain('<h1>Short fallback lesson</h1>');
+      expect(html).toContain('CI runs tests.');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
   it('auto-selects a topic when topicFocus is omitted or whitespace (S03_019)', async () => {
     const ctx = await createTestContext({ withStub: true });
     try {

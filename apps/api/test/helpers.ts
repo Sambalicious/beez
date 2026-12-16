@@ -46,11 +46,28 @@ export class StubOllama {
     sections: [
       {
         heading: 'Why CI matters',
-        bodyHtml: '<p>Continuous integration runs tests on every push.</p>',
+        bodyHtml:
+          '<p>Continuous integration runs tests on every push.</p><p>When every change runs through the same automated pipeline, broken code fails before it reaches main. Fast feedback keeps reviews small, releases boring, and lets the team fix problems while the change is still fresh in mind.</p>',
       },
       {
         heading: 'Workflow basics',
-        bodyHtml: '<p>Use <code>on</code>, <code>jobs</code>, and <code>steps</code>.</p>',
+        bodyHtml:
+          '<p>Use <code>on</code>, <code>jobs</code>, and <code>steps</code>.</p><p>A workflow lives in <code>.github/workflows</code> and describes one or more jobs. Each job runs on a fresh runner, and each step either runs a shell command or calls a reusable action. Jobs run in parallel unless you declare <code>needs</code> so one waits for another.</p>',
+      },
+      {
+        heading: 'Runners and secrets',
+        bodyHtml:
+          '<p>GitHub-hosted runners provide a clean virtual machine for every job, while self-hosted runners are useful when a job needs private network access or special hardware.</p><ul><li>Store tokens as encrypted repository secrets.</li><li>Reference secrets with <code>${{ secrets.NAME }}</code>.</li><li>Never print secrets in logs.</li></ul><p>Prefer short-lived credentials and scope each secret to the smallest set of workflows that need it.</p>',
+      },
+      {
+        heading: 'A minimal first workflow',
+        bodyHtml:
+          '<p>Start with one job that checks out the code, installs dependencies, and runs tests. Add build and deploy jobs only after the test job is green on every push.</p><pre><code>name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci\n      - run: npm test</code></pre><p>Keep the workflow in version control and review changes to it like application code.</p>',
+      },
+      {
+        heading: 'Debugging failed runs',
+        bodyHtml:
+          '<p>Read the first failing step before changing anything else. Reproduce the command locally, compare environment variables and dependency versions, then fix the workflow or the code and push again. Keep each workflow small enough to understand when a job turns red.</p>',
       },
     ],
     callout: 'Keep the pipeline fast and trustworthy.',

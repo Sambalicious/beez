@@ -35,6 +35,7 @@ import {
   extractRelatedLinks,
   renderLessonHtml,
   sanitizeLessonHtml,
+  stripTags,
 } from '../parsers/lessons';
 import { classifyTopic, lookupOverride, slugify } from '../parsers/topic';
 import { readTextFileIfExists } from '../store';
@@ -242,6 +243,33 @@ function learningRecordsDigest(rootPath: string): string {
   return parts.join('\n');
 }
 
+const MIN_LESSON_SECTIONS = 4;
+const MIN_SECTION_TEXT_CHARS = 120;
+const MIN_LESSON_TEXT_CHARS = 1400;
+
+export function lessonContentIssues(lesson: { sections: Array<{ heading: string; bodyHtml: string }> }): string[] {
+  const issues: string[] = [];
+  if (lesson.sections.length < MIN_LESSON_SECTIONS) {
+    issues.push(`sections: include at least ${MIN_LESSON_SECTIONS} substantial sections`);
+  }
+  let totalChars = 0;
+  lesson.sections.forEach((section, index) => {
+    const textLength = stripTags(section.bodyHtml).length;
+    totalChars += textLength;
+    if (textLength < MIN_SECTION_TEXT_CHARS) {
+      issues.push(
+        `sections[${index}] (${section.heading}): bodyHtml is too thin; write at least two developed paragraphs with a concrete example`,
+      );
+    }
+  });
+  if (totalChars < MIN_LESSON_TEXT_CHARS) {
+    issues.push(
+      `sections: the lesson body has only ${totalChars} characters of teaching text; write at least ${MIN_LESSON_TEXT_CHARS} characters across 6 to 8 developed sections`,
+    );
+  }
+  return issues;
+}
+
 export async function generateLesson(
   services: Services,
   workspaceId: string,
@@ -265,8 +293,9 @@ export async function generateLesson(
       focus
         ? 'Use the learner-provided topic focus as the lesson topic.'
         : 'Choose the next best Zone of Proximal Development topic from the mission, learning records, notes, and resources.',
-      'Provide: slug (kebab-case), title, subtitle, kicker, sections (each heading + bodyHtml), optional callout, relatedLinks, primarySource (prefer a source from RESOURCES.md), and followUpPrompt (a follow-up question reminder).',
-      'bodyHtml must be clean semantic HTML fragments (headings inside sections are provided separately; use p, ul, ol, li, pre, code, table, strong, em, a). Do not include scripts, styles, or event handlers.',
+      'Write a substantial lesson of 6 to 8 sections and roughly 800 to 1100 words total. Each section bodyHtml must teach at least two developed paragraphs (90+ words) or a mix of paragraphs and a bulleted list, numbered list, table, worked example, or <pre><code> snippet where useful. Never write one-sentence sections, placeholder filler, or a bare list without explanation.',
+      "Structure the lesson: open with an orientation section that connects the topic to the learner's mission and prior learning records; then explain the core ideas with concrete examples; show how it works in practice; cover common pitfalls and interview or real-world applications; close with a short retrieval-practice prompt and key takeaways.",
+      'bodyHtml must be clean semantic HTML fragments wrapped in <p> tags (headings inside sections are provided separately; use p, ul, ol, li, pre, code, table, strong, em, a). Do not include h1, h2, h3, scripts, styles, markdown fences, or event handlers.',
       'Prefer a primary source that exists in RESOURCES.md and include its URL when available.',
       'Return JSON shape: {"slug":string,"title":string,"subtitle":string,"kicker":string,"sections":[{"heading":string,"bodyHtml":string}],"callout"?:string,"relatedLinks":[{"label":string,"href":string}],"primarySource":{"title":string,"url"?:string,"note":string},"followUpPrompt":string}.',
     ].join('\n');
@@ -286,6 +315,8 @@ export async function generateLesson(
       user: userParts.join('\n\n'),
       schema: generateLessonResponseSchema,
       timeoutMs: 120000,
+      validate: lessonContentIssues,
+      fallback: (value) => value,
     });
 
     return await withWorkspaceLock(workspaceId, () => {
