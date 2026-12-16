@@ -3,12 +3,20 @@ import { cn } from 'cn';
 import { CheckCircle2, Info, TriangleAlert, XCircle, type LucideIcon } from 'lucide-react';
 import type { StatusTone } from './status-chip';
 
-const TONE_CLASSES: Record<StatusTone, string> = {
-  neutral: 'bg-subtle text-muted',
-  info: 'bg-info-soft text-info',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
-  success: 'bg-success-soft text-success',
+const TONE_SURFACE: Record<StatusTone, string> = {
+  neutral: 'border-line bg-subtle',
+  info: 'border-info/25 bg-info-soft',
+  warning: 'border-warning/25 bg-warning-soft',
+  danger: 'border-danger/25 bg-danger-soft',
+  success: 'border-success/25 bg-success-soft',
+};
+
+const TONE_ICON: Record<StatusTone, string> = {
+  neutral: 'text-muted',
+  info: 'text-info',
+  warning: 'text-warning',
+  danger: 'text-danger',
+  success: 'text-success',
 };
 
 const DEFAULT_ICONS: Record<StatusTone, LucideIcon> = {
@@ -36,12 +44,12 @@ export function AlertPanel({ tone, children, icon, title, action, className }: A
     <div
       role={assertive ? 'alert' : 'status'}
       aria-live={assertive ? 'assertive' : 'polite'}
-      className={cn('rounded-md px-4 py-3 type-body', TONE_CLASSES[tone], className)}
+      className={cn('rounded-[var(--radius-md)] border px-4 py-3.5 type-body shadow-[inset_0_1px_0_0_var(--highlight)]', TONE_SURFACE[tone], className)}
       data-tone={tone}
     >
       <div className="flex items-start gap-3">
-        <Icon size={20} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0 flex-1 break-words">
+        <Icon size={19} strokeWidth={1.85} className={cn('mt-0.5 shrink-0', TONE_ICON[tone])} aria-hidden="true" />
+        <div className="min-w-0 flex-1 break-words text-ink">
           {title ? <p className="type-h2 m-0">{title}</p> : null}
           <div className={cn(title && 'mt-1')}>{children}</div>
           {action ? <div className="mt-3">{action}</div> : null}

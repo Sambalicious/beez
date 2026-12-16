@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { DashboardResponse, TopicMastery, TimelineEvent } from '@beez/contracts';
-import { Clock } from 'lucide-react';
+import { Archive, Brain, CalendarClock, Clock, Flame } from 'lucide-react';
 import { ARIA, copy, LABEL, label, fill } from '../../../shared/copy/copy';
 import { errorMessage } from '../../../shared/api/client';
 import { formatDate, formatPercent, pluralize } from '../../../shared/format';
@@ -25,22 +25,22 @@ export function ProgressPage() {
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 md:grid-cols-2">
             {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="card p-4">
-                <Skeleton className="mb-3 h-4 w-1/3" />
-                <Skeleton className="mb-2 h-6 w-1/2" />
+              <div key={index} className="card p-5">
+                <Skeleton className="mb-4 h-4 w-1/3" />
+                <Skeleton className="mb-3 h-9 w-1/2" />
                 <Skeleton className="h-3 w-2/3" />
               </div>
             ))}
           </div>
           <div className="grid gap-4 xl:grid-cols-2">
-            <div className="card p-4">
-              <Skeleton className="mb-3 h-5 w-1/3" />
+            <div className="card p-5">
+              <Skeleton className="mb-4 h-5 w-1/3" />
               <Skeleton className="mb-2 h-4 w-full" />
               <Skeleton className="mb-2 h-4 w-5/6" />
               <Skeleton className="h-4 w-2/3" />
             </div>
-            <div className="card p-4">
-              <Skeleton className="mb-3 h-5 w-1/3" />
+            <div className="card p-5">
+              <Skeleton className="mb-4 h-5 w-1/3" />
               <Skeleton className="mb-2 h-4 w-full" />
               <Skeleton className="mb-2 h-4 w-5/6" />
               <Skeleton className="h-4 w-2/3" />
@@ -92,6 +92,8 @@ export function ProgressPage() {
   }
 
   const recall = RECALL_STATUS_SPEC[data.dailyRecall.status];
+  const recallTone =
+    recall.tone === 'success' ? 'success' : recall.tone === 'info' ? 'info' : recall.tone === 'danger' ? 'warning' : 'warning';
 
   return (
     <div>
@@ -103,28 +105,45 @@ export function ProgressPage() {
         {copy('dashboard.header.title')}
       </PageHeading>
 
-      <div className="flex flex-col gap-4 md:gap-6">
+      <div className="flex flex-col gap-5 md:gap-7">
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="card p-4">
-            <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.streak')}</h2>
-            <p className="type-h1 tabular m-0 mt-2">{label('daysValue', { days: data.streak.currentDays })}</p>
-            <p className="type-label tabular m-0 mt-1 text-muted">
+          <section className="card metric-card p-5" data-tone="accent-two" aria-labelledby="metric-streak">
+            <div className="flex items-center gap-3">
+              <span className="icon-tile h-9 w-9 rounded-[var(--radius-sm)]" data-tone="info">
+                <Flame size={18} strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <h2 id="metric-streak" className="type-label m-0 text-muted">
+                {copy('dashboard.metric.streak')}
+              </h2>
+            </div>
+            <p className="type-display tabular m-0 mt-5 text-[42px] leading-none">
+              {label('daysValue', { days: data.streak.currentDays })}
+            </p>
+            <p className="type-label tabular m-0 mt-2 text-muted">
               {label('bestStreak', { days: data.streak.longestDays })}
               {' · '}
               {data.streak.lastActiveDate
                 ? label('progressSince', { date: formatDate(data.streak.lastActiveDate) })
                 : LABEL.noSessionsYet}
             </p>
-          </div>
+          </section>
 
           <Link
             to={todayPath}
-            className="card card-raised block p-4 hover:bg-subtle"
+            className="card card-raised card-interactive metric-card block p-5"
+            data-tone="warning"
             aria-label={fill(ARIA.dashboardDueLink, { dueCount: data.dueReviewsCount })}
           >
-            <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.due')}</h2>
-            <p className="type-h1 tabular m-0 mt-2">{label('dueValue', { count: data.dueReviewsCount })}</p>
-            <p className="m-0 mt-1">
+            <div className="flex items-center gap-3">
+              <span className="icon-tile h-9 w-9 rounded-[var(--radius-sm)]" data-tone="warning">
+                <CalendarClock size={18} strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.due')}</h2>
+            </div>
+            <p className="type-display tabular m-0 mt-5 text-[42px] leading-none">
+              {label('dueValue', { count: data.dueReviewsCount })}
+            </p>
+            <p className="m-0 mt-2">
               {data.overdueReviewsCount > 0 ? (
                 <span className="type-label inline-flex items-center gap-1 font-medium text-warning tabular">
                   <Clock size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -141,24 +160,32 @@ export function ProgressPage() {
           {data.dailyRecall.status === 'pending' ? (
             <Link
               to={todayPath}
-              className="card card-raised block p-4 hover:bg-subtle"
+              className="card card-raised card-interactive metric-card block p-5"
+              data-tone={recallTone}
               aria-label={ARIA.dashboardRecallLink}
             >
-              <RecallCardBody data={data} recall={recall} />
+              <RecallCardBody data={data} recall={recall} tone={recallTone} />
             </Link>
           ) : (
-            <div className="card p-4">
-              <RecallCardBody data={data} recall={recall} />
+            <div className="card metric-card p-5" data-tone={recallTone}>
+              <RecallCardBody data={data} recall={recall} tone={recallTone} />
             </div>
           )}
 
-          <div className="card p-4">
-            <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.retired')}</h2>
-            <p className="type-h1 tabular m-0 mt-2">{data.retiredReviewsCount}</p>
-            <p className="type-label m-0 mt-1 text-muted tabular">
+          <section className="card metric-card p-5" data-tone="success" aria-labelledby="metric-retired">
+            <div className="flex items-center gap-3">
+              <span className="icon-tile h-9 w-9 rounded-[var(--radius-sm)]" data-tone="success">
+                <Archive size={18} strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <h2 id="metric-retired" className="type-label m-0 text-muted">
+                {copy('dashboard.metric.retired')}
+              </h2>
+            </div>
+            <p className="type-display tabular m-0 mt-5 text-[42px] leading-none">{data.retiredReviewsCount}</p>
+            <p className="type-label m-0 mt-2 text-muted tabular">
               {label('retiredNailed', { count: data.retiredReviewsCount })}
             </p>
-          </div>
+          </section>
         </div>
 
         <div className="grid gap-4 xl:grid-cols-2">
@@ -173,18 +200,25 @@ export function ProgressPage() {
 function RecallCardBody({
   data,
   recall,
+  tone,
 }: {
   data: DashboardResponse;
   recall: (typeof RECALL_STATUS_SPEC)[keyof typeof RECALL_STATUS_SPEC];
+  tone: 'success' | 'info' | 'warning';
 }) {
   return (
     <>
-      <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.recall')}</h2>
-      <div className="mt-2">
+      <div className="flex items-center gap-3">
+        <span className="icon-tile h-9 w-9 rounded-[var(--radius-sm)]" data-tone={tone === 'warning' ? 'warning' : tone === 'success' ? 'success' : 'info'}>
+          <Brain size={18} strokeWidth={1.75} aria-hidden="true" />
+        </span>
+        <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.recall')}</h2>
+      </div>
+      <div className="mt-5">
         <StatusChip tone={recall.tone} icon={recall.icon} label={recall.label} strong={recall.strong} />
       </div>
       {data.dailyRecall.sourceSessionDate ? (
-        <p className="type-label tabular m-0 mt-1 text-muted">
+        <p className="type-label tabular m-0 mt-2 text-muted">
           {formatDate(data.dailyRecall.sourceSessionDate)}
         </p>
       ) : null}
@@ -198,14 +232,14 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
   const hasMore = topics.length > INITIAL_TOPIC_LIMIT;
 
   return (
-    <section className="card p-4 md:p-6" aria-labelledby="mastery-heading">
+    <section className="card p-5 md:p-6" aria-labelledby="mastery-heading">
       <SectionHeading>
         <span id="mastery-heading">{copy('dashboard.mastery.heading')}</span>
       </SectionHeading>
       {topics.length === 0 ? (
         <p className="type-body m-0 mt-3 text-muted">{LABEL.noTopics}</p>
       ) : (
-        <ul className="m-0 mt-4 flex list-none flex-col gap-4 p-0">
+        <ul className="m-0 mt-5 flex list-none flex-col gap-5 p-0">
           {visible.map((topic) => {
             const percent = formatPercent(topic.masteryPercent);
             return (
@@ -214,19 +248,22 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
                   <span className="type-body min-w-0 truncate font-medium" title={topic.topic}>
                     {topic.topic}
                   </span>
-                  <span className="type-mono shrink-0">{percent}%</span>
+                  <span className="type-mono shrink-0 text-accent">{percent}%</span>
                 </div>
                 <div
-                  className="mt-1 h-2 w-full overflow-hidden rounded-sm bg-subtle"
+                  className="mt-2 h-2 w-full overflow-hidden rounded-[var(--radius-pill)] bg-subtle"
                   role="progressbar"
                   aria-label={topic.topic}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={percent}
                 >
-                  <div className="h-full rounded-sm bg-accent" style={{ width: `${percent}%` }} />
+                  <div
+                    className="h-full rounded-[var(--radius-pill)] bg-[linear-gradient(90deg,var(--accent-2),var(--accent))]"
+                    style={{ width: `${percent}%` }}
+                  />
                 </div>
-                <p className="type-label tabular m-0 mt-1 text-muted">
+                <p className="type-label tabular m-0 mt-1.5 text-muted">
                   {`${pluralize(topic.learningRecordsCount, 'learning record')} · ${pluralize(topic.lessonsCount, 'lesson')} · ${topic.retiredReviewsCount} retired · ${topic.activeReviewsCount} active`}
                 </p>
               </li>
@@ -245,21 +282,26 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
 
 function TimelineSection({ workspaceId, events }: { workspaceId: string; events: TimelineEvent[] }) {
   return (
-    <section className="card p-4 md:p-6" aria-labelledby="timeline-heading">
+    <section className="card p-5 md:p-6" aria-labelledby="timeline-heading">
       <SectionHeading>
         <span id="timeline-heading">{copy('dashboard.timeline.heading')}</span>
       </SectionHeading>
       {events.length === 0 ? (
         <p className="type-body m-0 mt-3 text-muted">{LABEL.noTimeline}</p>
       ) : (
-        <ol className="m-0 mt-4 flex list-none flex-col p-0">
+        <ol className="m-0 mt-5 flex list-none flex-col gap-1 p-0">
           {events.map((event) => {
             const spec = TIMELINE_TYPE_SPEC[event.type];
             const Icon = spec.icon;
             return (
-              <li key={event.id} className="border-t border-line py-3 first:border-t-0 first:pt-0 last:pb-0">
-                <Link to={timelineHref(workspaceId, event)} className="group flex items-start gap-3">
-                  <Icon size={20} strokeWidth={1.75} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
+              <li key={event.id}>
+                <Link
+                  to={timelineHref(workspaceId, event)}
+                  className="group flex items-start gap-3 rounded-[var(--radius-sm)] px-2 py-2.5 transition-colors hover:bg-subtle"
+                >
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-subtle text-muted transition-colors group-hover:border-accent/35 group-hover:bg-accent-soft group-hover:text-accent">
+                    <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="type-mono text-muted tabular">
@@ -267,7 +309,7 @@ function TimelineSection({ workspaceId, events }: { workspaceId: string; events:
                       </span>
                       <span className="type-label text-muted">{spec.label}</span>
                     </span>
-                    <span className="type-body block break-words font-medium group-hover:underline">
+                    <span className="type-body block break-words font-medium group-hover:text-accent">
                       {event.title}
                     </span>
                     {event.subtitle ? (

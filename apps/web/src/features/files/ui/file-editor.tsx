@@ -76,10 +76,10 @@ export function FileEditor({ workspaceId, file, onDirtyChange }: FileEditorProps
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="card flex min-w-0 flex-col overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle/45 px-4 py-3.5 md:px-5">
         <div className="min-w-0">
-          <p className="type-mono m-0 break-all">{file.path}</p>
+          <p className="type-mono m-0 break-all text-ink">{file.path}</p>
           <p className="type-label tabular m-0 mt-1 text-muted">
             {formatBytes(sizeBytes)} · {formatDate(mtimeIso)}
           </p>
@@ -99,44 +99,46 @@ export function FileEditor({ workspaceId, file, onDirtyChange }: FileEditorProps
         </div>
       </div>
 
-      {parseWarnings.length > 0 ? (
-        <AlertPanel tone="warning" icon={TriangleAlert}>
-          <p className="m-0">{copy('files.warning.parse', { line: parseWarnings[0]?.line ?? '' })}</p>
-          {parseWarnings.length > 1 ? (
-            <ul className="m-0 mt-2 list-disc pl-5">
-              {parseWarnings.map((warning, index) => (
-                <li key={`${warning.line}-${index}`}>{warning.message}</li>
-              ))}
-            </ul>
-          ) : null}
-        </AlertPanel>
-      ) : null}
+      <div className="flex min-w-0 flex-col gap-3 p-4 md:p-5">
+        {parseWarnings.length > 0 ? (
+          <AlertPanel tone="warning" icon={TriangleAlert}>
+            <p className="m-0">{copy('files.warning.parse', { line: parseWarnings[0]?.line ?? '' })}</p>
+            {parseWarnings.length > 1 ? (
+              <ul className="m-0 mt-2 list-disc pl-5">
+                {parseWarnings.map((warning, index) => (
+                  <li key={`${warning.line}-${index}`}>{warning.message}</li>
+                ))}
+              </ul>
+            ) : null}
+          </AlertPanel>
+        ) : null}
 
-      {saveError?.kind === 'size' ? <AlertPanel tone="danger">{copy('files.error.size')}</AlertPanel> : null}
+        {saveError?.kind === 'size' ? <AlertPanel tone="danger">{copy('files.error.size')}</AlertPanel> : null}
 
-      {saveError?.kind === 'load' ? (
-        <AlertPanel
-          tone="danger"
-          action={
-            <Button variant="secondary" onClick={save} disabled={pending}>
-              {LABEL.tryAgain}
-            </Button>
-          }
-        >
-          <p className="m-0">{copy('files.error.load')}</p>
-          {saveError.detail ? <p className="type-label m-0 mt-1">{saveError.detail}</p> : null}
-        </AlertPanel>
-      ) : null}
+        {saveError?.kind === 'load' ? (
+          <AlertPanel
+            tone="danger"
+            action={
+              <Button variant="secondary" onClick={save} disabled={pending}>
+                {LABEL.tryAgain}
+              </Button>
+            }
+          >
+            <p className="m-0">{copy('files.error.load')}</p>
+            {saveError.detail ? <p className="type-label m-0 mt-1">{saveError.detail}</p> : null}
+          </AlertPanel>
+        ) : null}
 
-      <TextAreaField
-        label={LABEL.fileContentLabel}
-        value={draft}
-        onChange={(event) => changeDraft(event.target.value)}
-        className="type-mono min-h-[420px] whitespace-pre-wrap"
-        rows={20}
-        spellCheck={false}
-        disabled={pending}
-      />
+        <TextAreaField
+          label={LABEL.fileContentLabel}
+          value={draft}
+          onChange={(event) => changeDraft(event.target.value)}
+          className="type-mono min-h-[460px] whitespace-pre-wrap rounded-[var(--radius-md)] leading-[1.65]"
+          rows={20}
+          spellCheck={false}
+          disabled={pending}
+        />
+      </div>
     </div>
   );
 }

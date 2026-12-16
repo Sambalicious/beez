@@ -98,13 +98,13 @@ importers:
       '@beez/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@fontsource-variable/inter':
+      '@fontsource-variable/fraunces':
         specifier: ^5.3.2
         version: 5.3.2
-      '@fontsource-variable/jetbrains-mono':
+      '@fontsource-variable/instrument-sans':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/newsreader':
+      '@fontsource-variable/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
       '@tanstack/react-query':
@@ -542,14 +542,14 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource-variable/inter@5.3.2':
-    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+  '@fontsource-variable/fraunces@5.3.2':
+    resolution: {integrity: sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ==}
+
+  '@fontsource-variable/instrument-sans@5.3.1':
+    resolution: {integrity: sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A==}
 
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
-
-  '@fontsource-variable/newsreader@5.3.1':
-    resolution: {integrity: sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A==}
 
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
@@ -3742,11 +3742,11 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 1.8.2
 
-  '@fontsource-variable/inter@5.3.2': {}
+  '@fontsource-variable/fraunces@5.3.2': {}
+
+  '@fontsource-variable/instrument-sans@5.3.1': {}
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
-
-  '@fontsource-variable/newsreader@5.3.1': {}
 
   '@hono/node-server@2.1.13(hono@5.0.3)':
     dependencies:

@@ -59,10 +59,10 @@ export function QuizAnswerForm({
                 <label
                   key={index}
                   className={cn(
-                    'flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 type-body transition-colors',
+                    'flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border px-4 py-3.5 type-body transition-colors',
                     checked
-                      ? 'border-accent bg-accent-soft'
-                      : 'border-line-strong bg-raised hover:bg-subtle',
+                      ? 'border-accent/70 bg-accent-soft shadow-[0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)]'
+                      : 'border-line bg-raised hover:border-line-strong hover:bg-subtle',
                   )}
                 >
                   <input

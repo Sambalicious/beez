@@ -4,7 +4,7 @@ import path from 'node:path';
 import { startServer } from '../../api/src/server.ts';
 
 const APP_NAME = 'Beez';
-const BACKGROUND_COLOR = '#FAF8F3';
+const BACKGROUND_COLOR = '#0B0F0E';
 const DEFAULT_DEV_URL = 'http://127.0.0.1:5173';
 const MAX_PATH_LENGTH = 4096;
 const MAX_URL_LENGTH = 2048;

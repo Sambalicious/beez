@@ -98,7 +98,7 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
             Copying teach files into a managed workspace...
           </p>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-raised/95 px-5 py-4 backdrop-blur-sm md:-mx-6 md:-mb-6 md:px-6">
           {bridge ? (
             <Button variant="secondary" onClick={handleChooseFolder} disabled={importMutation.isPending}>
               <FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />

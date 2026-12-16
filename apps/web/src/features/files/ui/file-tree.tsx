@@ -17,7 +17,7 @@ export function FileTree({ files, selectedPath, filter, onFilterChange, onSelect
   const groups = groupFiles(filtered);
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="card flex min-w-0 flex-col gap-3 p-4">
       <TextField
         label={LABEL.filterFiles}
         value={filter}
@@ -30,7 +30,10 @@ export function FileTree({ files, selectedPath, filter, onFilterChange, onSelect
         <nav aria-label={LABEL.filesTab} className="flex flex-col gap-4">
           {groups.map((group) => (
             <div key={group.group}>
-              <p className="type-label m-0 mb-1 text-muted uppercase">{group.label}</p>
+              <p className="type-eyebrow m-0 mb-1.5 flex items-center gap-2 text-[10px]">
+                <span className="h-1 w-1 rounded-full bg-accent/70" aria-hidden="true" />
+                {group.label}
+              </p>
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {group.files.map((file) => {
                   const selected = file.path === selectedPath;
@@ -42,10 +45,10 @@ export function FileTree({ files, selectedPath, filter, onFilterChange, onSelect
                         aria-current={selected ? 'true' : undefined}
                         title={file.path}
                         className={cn(
-                          'block w-full truncate rounded-sm px-2 py-1 text-left type-body transition-colors',
+                          'block w-full truncate rounded-[var(--radius-sm)] px-2.5 py-1.5 text-left type-body transition-colors',
                           selected
-                            ? 'bg-accent-soft font-medium text-ink'
-                            : 'text-ink hover:bg-subtle',
+                            ? 'bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_0_var(--accent)]'
+                            : 'text-ink/85 hover:bg-subtle hover:text-ink',
                         )}
                       >
                         {file.name}

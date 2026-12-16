@@ -156,7 +156,7 @@ test('workspace files read and save, parse warning on malformed REVIEW.md, revie
     const appended = `${notesBefore}\n- E2E note saved from the files editor.\n`;
     await content.fill(appended);
     await (await saveButton(page)).click();
-    await expect(page.getByText('Saved NOTES.md and updated index.')).toBeVisible();
+    await expect(page.getByText('Saved NOTES.md and updated index.').first()).toBeVisible();
     const after = await getFileContent(ws.id, 'NOTES.md');
     expect(after.content).toContain('- E2E note saved from the files editor.');
   });

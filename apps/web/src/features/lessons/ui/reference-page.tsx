@@ -33,7 +33,7 @@ export function ReferencePage() {
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
           {LABEL.lessonsBack}
         </Button>
-        <h1 tabIndex={-1} className="type-h1 m-0 mt-2 flex items-center gap-2 break-words">
+        <h1 tabIndex={-1} className="type-h1 m-0 mt-1 flex items-center gap-2.5 break-words text-[30px]">
           <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
           <span className="break-words">{displayName}</span>
         </h1>
@@ -41,7 +41,7 @@ export function ReferencePage() {
       </div>
 
       {referenceQuery.isPending ? (
-        <div className="card flex flex-col gap-3 p-4">
+        <div className="card flex flex-col gap-3 p-5">
           <Skeleton className="h-5 w-1/2" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-5/6" />
@@ -68,16 +68,16 @@ export function ReferencePage() {
           />
         )
       ) : isHtml ? (
-        <div className="card overflow-hidden">
+        <div className="paper-frame">
           <iframe
             srcDoc={referenceQuery.data.content}
             sandbox=""
             title="Reference content"
-            className="block h-[calc(100vh-280px)] min-h-[420px] w-full border-0 bg-raised"
+            className="block h-[calc(100vh-280px)] min-h-[420px] w-full border-0"
           />
         </div>
       ) : (
-        <article className="card p-4 md:p-6">
+        <article className="card p-5 md:p-8">
           <div className="prose-lesson">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{referenceQuery.data.content}</ReactMarkdown>
           </div>

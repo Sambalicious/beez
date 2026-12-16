@@ -182,7 +182,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
             {LABEL.lessonsBack}
           </Button>
-          <h1 tabIndex={-1} className="type-h1 m-0 mt-2 break-words">
+          <h1 tabIndex={-1} className="type-h1 m-0 mt-1 break-words text-[30px]">
             {lesson.numberPadded} · {lesson.title}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -225,7 +225,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
       ) : null}
 
       {lesson.primarySource ? (
-        <div className="card mb-4 flex flex-col gap-1 p-4">
+        <div className="card mb-5 flex flex-col gap-1.5 p-4 pl-5">
           <p className="type-label m-0 text-muted">{LABEL.primarySource}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="type-h2 break-words">{lesson.primarySource.title}</span>
@@ -263,13 +263,13 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
         </AlertPanel>
       ) : null}
 
-      <div className="card overflow-hidden">
+      <div className="paper-frame">
         <iframe
           ref={iframeRef}
           srcDoc={lesson.sanitizedHtml}
           sandbox="allow-scripts allow-modals"
           title="Lesson content"
-          className="block h-[calc(100vh-320px)] min-h-[420px] w-full border-0 bg-raised"
+          className="block h-[calc(100vh-320px)] min-h-[420px] w-full border-0"
         />
       </div>
 

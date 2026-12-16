@@ -27,9 +27,9 @@ const TOAST_ICONS = {
 } as const;
 
 const TOAST_CLASSES = {
-  success: 'bg-success-soft text-success',
-  info: 'bg-info-soft text-info',
-  danger: 'bg-danger-soft text-danger',
+  success: 'border-success/30 bg-success-soft text-success',
+  info: 'border-info/30 bg-info-soft text-info',
+  danger: 'border-danger/30 bg-danger-soft text-danger',
 } as const;
 
 const TOAST_DURATION_MS = 4000;
@@ -77,17 +77,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <Toast
               className={cn(
-                'toast-item pointer-events-auto flex w-full items-start gap-2 rounded-md px-4 py-3 type-body shadow-[var(--shadow-overlay)]',
+                'toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-[var(--radius-md)] border px-4 py-3 type-body shadow-[var(--shadow-overlay)]',
                 TOAST_CLASSES[tone],
               )}
             >
-              <Icon size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <ToastTitle className="min-w-0 flex-1 break-words font-normal" />
+              <Icon size={17} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <ToastTitle className="min-w-0 flex-1 break-words font-medium" />
               <ToastClose
                 aria-label={ARIA.toastDismiss}
-                className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'h-5 w-5 shrink-0')}
+                className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), '-my-1 -mr-1 h-8 w-8 shrink-0 text-current hover:bg-current/10 hover:text-current')}
               >
-                <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                <X size={15} strokeWidth={1.75} aria-hidden="true" />
               </ToastClose>
             </Toast>
           );

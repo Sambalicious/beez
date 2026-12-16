@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CreateQuizRequest, DueReviewPreview, TodaySessionResponse } from '@beez/contracts';
 import {
+  CalendarDays,
   CheckCircle2,
   CircleDot,
   Clock,
@@ -161,11 +162,18 @@ export function TodayPage() {
 
   return (
     <div className="mx-auto w-full max-w-[740px]">
-      <PageHeading meta={<span className="type-mono">{data.localDate}</span>}>
+      <PageHeading
+        meta={
+          <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-line bg-raised px-3 py-1 type-mono text-muted">
+            <CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" />
+            {data.localDate}
+          </span>
+        }
+      >
         {copy('today.header.title')}
       </PageHeading>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
         {offline ? (
           <div id="today-offline-banner">
             <AlertPanel
@@ -190,7 +198,7 @@ export function TodayPage() {
 
         {quizError ? <AlertPanel tone="danger">{quizError}</AlertPanel> : null}
 
-        <StageCard title={copy('today.stage1.title')} chip={stage1Chip} description={stage1Explanation}>
+        <StageCard step="01" title={copy('today.stage1.title')} chip={stage1Chip} description={stage1Explanation}>
           {stage1.status === 'active' ? (
             <div className="flex flex-col items-start gap-2">
               <Button
@@ -206,6 +214,7 @@ export function TodayPage() {
         </StageCard>
 
         <StageCard
+          step="02"
           title={copy('today.stage2.title')}
           chip={stage2Chip}
           description={
@@ -241,6 +250,7 @@ export function TodayPage() {
         </StageCard>
 
         <StageCard
+          step="03"
           title={copy('today.stage3.title')}
           chip={stage3Chip}
           description={
@@ -298,14 +308,16 @@ function DuePreviewList({ items, totalDue }: { items: DueReviewPreview[]; totalD
     <div>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {visible.map((item) => (
-          <li key={item.itemNumber} className="min-w-0">
-            <div className="flex min-w-0 items-start gap-2">
-              <span className="type-mono shrink-0 text-muted">#{item.itemNumber}</span>
+          <li key={item.itemNumber} className="min-w-0 rounded-[var(--radius-sm)] border border-line bg-subtle/55 px-3.5 py-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="type-mono shrink-0 rounded-[var(--radius-pill)] border border-line bg-raised px-2 py-0.5 text-muted">
+                #{item.itemNumber}
+              </span>
               <span className="type-body line-clamp-2 min-w-0 break-words" title={item.prompt}>
                 {item.prompt}
               </span>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2 pl-0">
               {item.isOverdue ? (
                 <span className="inline-flex items-center gap-1 type-label font-medium text-warning">
                   <Clock size={16} strokeWidth={1.75} aria-hidden="true" />

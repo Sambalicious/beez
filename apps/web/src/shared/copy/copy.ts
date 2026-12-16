@@ -5,6 +5,7 @@ export const COPY = {
   'shell.nav.progress': 'Progress',
   'shell.nav.files': 'Workspace files',
   'shell.nav.settings': 'Settings',
+  'shell.brand.tagline': 'Local study desk',
   'shell.ai.ready': 'AI ready',
   'shell.ai.offline': 'AI offline',
   'hub.header.title': 'Workspaces',
@@ -127,6 +128,8 @@ export const ARIA = {
   drawerClose: 'Close Ask teacher drawer',
   toastRegion: 'Notifications',
   toastDismiss: 'Dismiss notification',
+  themeToDark: 'Switch to dark theme',
+  themeToLight: 'Switch to light theme',
   readerPrint: 'Print or export lesson as PDF',
   filesReveal: 'Reveal workspace folder in Finder',
   dashboardDueLink: 'Open Today\'s session to review {dueCount} due items',
@@ -317,6 +320,10 @@ export const LABEL = {
   navigation: 'Navigation',
   skipToContent: 'Skip to content',
   panelLabel: 'Panel',
+  appearanceHeading: 'Appearance',
+  themeDark: 'Dark',
+  themeLight: 'Light',
+  themeSystem: 'System',
 } as const;
 
 export type LabelKey = keyof typeof LABEL;

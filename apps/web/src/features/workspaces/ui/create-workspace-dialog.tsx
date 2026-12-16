@@ -176,7 +176,7 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCreated }: CreateW
           ) : null}
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-raised/95 px-5 py-4 backdrop-blur-sm md:-mx-6 md:-mb-6 md:px-6">
           <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={createMutation.isPending}>
             {LABEL.cancel}
           </Button>

@@ -223,40 +223,50 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
 
   return (
     <div className="mx-auto w-full max-w-[740px]">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <Button variant="link" onClick={() => setLeaveOpen(true)}>
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
           {copy('quiz.action.back')}
         </Button>
-        <span className="type-mono text-muted">{label('questionCounter', { n: activeIndex + 1, m: total })}</span>
+        <span className="type-mono inline-flex items-center rounded-[var(--radius-pill)] border border-line bg-raised px-3 py-1 text-muted">
+          {label('questionCounter', { n: activeIndex + 1, m: total })}
+        </span>
       </div>
 
-      <h1 tabIndex={-1} className="type-h1 m-0 mb-3 break-words">
+      <div className="mb-3 flex items-center gap-2.5" aria-hidden="true">
+        <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_12px_var(--accent)]" />
+        <span className="h-px w-10 bg-gradient-to-r from-accent/80 via-accent/40 to-transparent" />
+      </div>
+
+      <h1 tabIndex={-1} className="type-display m-0 mb-4 break-words text-[30px] md:text-[34px]">
         {modeLabel}
       </h1>
 
       <div
-        className="mb-6 h-1 w-full overflow-hidden rounded-sm bg-subtle"
+        className="mb-6 h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-subtle"
         role="progressbar"
         aria-label={label('questionCounter', { n: activeIndex + 1, m: total })}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={answeredCount}
       >
-        <div className="h-full rounded-sm bg-accent" style={{ width: `${progressPercent}%` }} />
+        <div
+          className="h-full rounded-[var(--radius-pill)] bg-[linear-gradient(90deg,var(--accent-2),var(--accent))] transition-[width] duration-300 ease-[var(--ease-out)]"
+          style={{ width: `${progressPercent}%` }}
+        />
       </div>
 
-      <section className="card flex flex-col gap-4 p-4 md:p-6" aria-labelledby="quiz-question-prompt">
+      <section className="card card-feature flex flex-col gap-5 p-5 md:p-7" aria-labelledby="quiz-question-prompt">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="type-label text-muted">{label('questionHeading', { n: activeIndex + 1 })}</span>
+          <span className="type-eyebrow text-[10px]">{label('questionHeading', { n: activeIndex + 1 })}</span>
           {activeQuestion.reviewItemNumber !== null ? (
-            <span className="type-mono rounded-sm bg-subtle px-2 py-0.5 text-muted">
+            <span className="type-mono rounded-[var(--radius-pill)] border border-line bg-raised px-2.5 py-0.5 text-muted">
               #{activeQuestion.reviewItemNumber}
             </span>
           ) : null}
         </div>
 
-        <h2 id="quiz-question-prompt" className="type-h1 m-0 break-words">
+        <h2 id="quiz-question-prompt" className="type-h1 m-0 break-words text-[26px] md:text-[29px]">
           {activeQuestion.prompt}
         </h2>
 

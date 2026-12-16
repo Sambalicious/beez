@@ -18,7 +18,7 @@ import { cn } from 'cn';
 import { Check, ChevronDown } from 'lucide-react';
 
 const CONTROL_CLASS =
-  'flex min-h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 type-body text-ink outline-none transition-colors placeholder:text-muted focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger';
+  'flex min-h-10 w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 type-body text-ink shadow-[inset_0_1px_0_0_var(--highlight)] outline-none transition-[border-color,box-shadow,background-color] duration-150 ease-[var(--ease-out)] placeholder:text-muted/70 hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border-strong))] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger';
 
 interface TextFieldProps extends Omit<ComponentProps<typeof InputPrimitive>, 'id' | 'className'> {
   label: string;
@@ -30,14 +30,14 @@ interface TextFieldProps extends Omit<ComponentProps<typeof InputPrimitive>, 'id
 
 export function TextField({ label, error, helper, fieldClassName, className, ...rest }: TextFieldProps) {
   return (
-    <Field invalid={error ? true : undefined} className={cn('flex min-w-0 flex-col gap-1', fieldClassName)}>
+    <Field invalid={error ? true : undefined} className={cn('flex min-w-0 flex-col gap-1.5', fieldClassName)}>
       <FieldLabel className="type-label block text-ink">{label}</FieldLabel>
       <InputPrimitive className={cn(CONTROL_CLASS, className)} {...rest} />
       {helper ? (
         <FieldDescription className="type-label m-0 text-muted">{helper}</FieldDescription>
       ) : null}
       {error ? (
-        <FieldError match className="type-label m-0 font-medium text-danger" role="alert">
+        <FieldError match className="type-label m-0 font-semibold text-danger" role="alert">
           {error}
         </FieldError>
       ) : null}
@@ -55,14 +55,14 @@ interface TextAreaFieldProps extends Omit<ComponentProps<typeof TextareaPrimitiv
 
 export function TextAreaField({ label, error, helper, fieldClassName, className, ...rest }: TextAreaFieldProps) {
   return (
-    <Field invalid={error ? true : undefined} className={cn('flex min-w-0 flex-col gap-1', fieldClassName)}>
+    <Field invalid={error ? true : undefined} className={cn('flex min-w-0 flex-col gap-1.5', fieldClassName)}>
       <FieldLabel className="type-label block text-ink">{label}</FieldLabel>
       <TextareaPrimitive className={cn(CONTROL_CLASS, 'min-h-28 resize-y', className)} {...rest} />
       {helper ? (
         <FieldDescription className="type-label m-0 text-muted">{helper}</FieldDescription>
       ) : null}
       {error ? (
-        <FieldError match className="type-label m-0 font-medium text-danger" role="alert">
+        <FieldError match className="type-label m-0 font-semibold text-danger" role="alert">
           {error}
         </FieldError>
       ) : null}
@@ -133,7 +133,7 @@ export function SelectField({
     <Field
       invalid={error ? true : undefined}
       disabled={disabled}
-      className={cn('flex min-w-0 flex-col gap-1', fieldClassName)}
+      className={cn('flex min-w-0 flex-col gap-1.5', fieldClassName)}
     >
       <FieldLabel className="type-label block text-ink">{label}</FieldLabel>
       <Select
@@ -147,7 +147,7 @@ export function SelectField({
       >
         <SelectTrigger
           className={cn(
-            'flex min-h-9 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-left type-body text-ink outline-none transition-colors hover:bg-subtle focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-open:border-accent data-placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger',
+            'flex min-h-10 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-left type-body text-ink shadow-[inset_0_1px_0_0_var(--highlight)] outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-[var(--ease-out)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border-strong))] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-open:border-accent data-open:shadow-[0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)] data-placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger',
             className,
           )}
         >
@@ -155,17 +155,17 @@ export function SelectField({
           <ChevronDown size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
         </SelectTrigger>
         <SelectContent
-          sideOffset={4}
+          sideOffset={6}
           align="start"
-          className="z-50 max-h-[var(--available-height)] min-w-[var(--anchor-width)] overflow-x-hidden overflow-y-auto rounded-[var(--radius-sm)] border border-line bg-raised p-1 text-ink shadow-[var(--shadow-overlay)] outline-none transition-opacity duration-150 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0"
+          className="z-50 max-h-[var(--available-height)] min-w-[var(--anchor-width)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-line bg-raised p-1.5 text-ink shadow-[var(--shadow-overlay)] outline-none transition-opacity duration-150 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0"
         >
           {entries.map((entry, entryIndex) => {
             const optionClass =
-              'relative flex w-full cursor-pointer items-center rounded-[var(--radius-sm)] py-1.5 pr-8 pl-2 type-body outline-none select-none data-highlighted:bg-accent-soft data-highlighted:text-ink data-selected:font-medium data-disabled:pointer-events-none data-disabled:opacity-55';
+              'relative flex w-full cursor-pointer items-center rounded-[var(--radius-sm)] py-2 pr-8 pl-2.5 type-body outline-none select-none data-highlighted:bg-accent-soft data-highlighted:text-accent data-selected:font-semibold data-disabled:pointer-events-none data-disabled:opacity-55';
             if (isGroup(entry)) {
               return (
                 <SelectGroup key={`${entry.label}-${entryIndex}`} className="flex flex-col">
-                  <SelectGroupLabel className="px-2 py-1 type-label text-muted">{entry.label}</SelectGroupLabel>
+                  <SelectGroupLabel className="px-2.5 pb-1 pt-2 type-eyebrow">{entry.label}</SelectGroupLabel>
                   {entry.options.map((option) => (
                     <SelectItem
                       key={option.value}
@@ -175,8 +175,8 @@ export function SelectField({
                       className={optionClass}
                     >
                       <SelectItemText>{option.label}</SelectItemText>
-                      <SelectItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
-                        <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                      <SelectItemIndicator className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-accent">
+                        <Check size={15} strokeWidth={2} aria-hidden="true" />
                       </SelectItemIndicator>
                     </SelectItem>
                   ))}
@@ -192,8 +192,8 @@ export function SelectField({
                 className={optionClass}
               >
                 <SelectItemText>{entry.label}</SelectItemText>
-                <SelectItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
-                  <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                <SelectItemIndicator className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-accent">
+                  <Check size={15} strokeWidth={2} aria-hidden="true" />
                 </SelectItemIndicator>
               </SelectItem>
             );
@@ -201,7 +201,7 @@ export function SelectField({
         </SelectContent>
       </Select>
       {error ? (
-        <FieldError match className="type-label m-0 font-medium text-danger" role="alert">
+        <FieldError match className="type-label m-0 font-semibold text-danger" role="alert">
           {error}
         </FieldError>
       ) : null}

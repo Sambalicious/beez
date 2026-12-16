@@ -206,7 +206,7 @@ test('generate lesson from ZPD, take lesson check, write learning record 0003 an
     const genBefore = countStubRequests((r) => r.task === 'generateLesson');
     await page.getByRole('button', { name: 'Generate lesson', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${ws.id}/lessons/0011/?$`), { timeout: 20_000 });
-    await expect(page.getByText('Saved lessons/0011-github-actions-ci.html.')).toBeVisible();
+    await expect(page.getByText('Saved lessons/0011-github-actions-ci.html.').first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /GitHub Actions CI/ }).first()).toBeVisible();
     await expect(page.frameLocator('iframe').getByText(/Which step would you move into a reusable workflow first/)).toBeVisible();
     expect(countStubRequests((r) => r.task === 'generateLesson')).toBe(genBefore + 1);
@@ -315,7 +315,7 @@ test('generate lesson with explicit topic focus sends the focus and saves 0011 [
   const genBefore = countStubRequests((r) => r.task === 'generateLesson');
   await page.getByRole('button', { name: 'Generate lesson', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/w/${ws.id}/lessons/0011/?$`), { timeout: 20_000 });
-  await expect(page.getByText('Saved lessons/0011-github-actions-ci.html.')).toBeVisible();
+  await expect(page.getByText('Saved lessons/0011-github-actions-ci.html.').first()).toBeVisible();
 
   const requests = readStubRequests().filter((r) => r.task === 'generateLesson');
   expect(requests.length).toBe(genBefore + 1);
@@ -358,7 +358,7 @@ test('generation failure shows error panel, retries once, leaves no partial less
     setForce(null);
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${ws.id}/lessons/0011/?$`), { timeout: 20_000 });
-    await expect(page.getByText('Saved lessons/0011-github-actions-ci.html.')).toBeVisible();
+    await expect(page.getByText('Saved lessons/0011-github-actions-ci.html.').first()).toBeVisible();
     expect(fs.existsSync(path.join(managedWorkspaceDir(ws.id), 'lessons', '0011-github-actions-ci.html'))).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { LessonSummary } from '@beez/contracts';
-import { BookOpen, CheckCircle2, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CheckCircle2, Sparkles, TriangleAlert } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
 import { errorMessage, isApiError } from '../../../shared/api/client';
 import { formatDate } from '../../../shared/format';
@@ -88,11 +88,16 @@ export function LessonsPage() {
     <div>
       <PageHeading>{copy('lessons.header.title')}</PageHeading>
 
-      <div className="flex flex-col gap-4">
-        <section className="card flex flex-col gap-4 p-4 md:p-6" aria-labelledby="lesson-generator-heading">
-          <SectionHeading>
-            <span id="lesson-generator-heading">{copy('lessons.generator.heading')}</span>
-          </SectionHeading>
+      <div className="flex flex-col gap-6">
+        <section className="card card-feature flex flex-col gap-4 p-5 md:p-7" aria-labelledby="lesson-generator-heading">
+          <div className="flex items-center gap-3.5">
+            <span className="icon-tile">
+              <Sparkles size={19} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <SectionHeading>
+              <span id="lesson-generator-heading">{copy('lessons.generator.heading')}</span>
+            </SectionHeading>
+          </div>
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
             <TextField
               label={copy('lessons.generator.label')}
@@ -103,7 +108,7 @@ export function LessonsPage() {
               onChange={(event) => setTopic(event.target.value)}
             />
             {!isEmpty ? (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button
                   type="submit"
                   loading={generating}
@@ -170,7 +175,7 @@ export function LessonsPage() {
         </section>
 
         {lessonsQuery.isPending ? (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-5 md:grid-cols-2">
             <SkeletonCard lines={3} />
             <SkeletonCard lines={3} />
             <SkeletonCard lines={3} />
@@ -198,7 +203,7 @@ export function LessonsPage() {
             }
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-5 md:grid-cols-2">
             {lessons.map((lesson) => (
               <LessonRow key={lesson.id} workspaceId={workspaceId} lesson={lesson} />
             ))}
@@ -214,19 +219,32 @@ function LessonRow({ workspaceId, lesson }: { workspaceId: string; lesson: Lesso
   return (
     <Link
       to={`/w/${workspaceId}/lessons/${lesson.id}`}
-      className="card card-raised flex min-w-0 flex-col gap-2 p-4 hover:bg-subtle"
+      className="card card-interactive group relative flex min-w-0 flex-col gap-3 overflow-hidden p-5"
       aria-label={`${lesson.numberPadded} ${lesson.title}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="type-mono shrink-0 text-muted">{lesson.numberPadded}</span>
-        <StatusChip
-          tone={quizzed ? 'success' : 'info'}
-          icon={quizzed ? CheckCircle2 : BookOpen}
-          label={quizzed ? LABEL.quizzedStatus : LABEL.savedStatus}
-        />
+      <span
+        aria-hidden="true"
+        className="stage-watermark pointer-events-none absolute -right-1 -bottom-4 hidden text-[92px] sm:block"
+      >
+        {lesson.numberPadded}
+      </span>
+      <div className="relative flex items-center justify-between gap-2">
+        <span className="type-mono inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-line bg-subtle px-2.5 py-1 text-accent">
+          {lesson.numberPadded}
+        </span>
+        <div className="flex items-center gap-2">
+          <StatusChip
+            tone={quizzed ? 'success' : 'info'}
+            icon={quizzed ? CheckCircle2 : BookOpen}
+            label={quizzed ? LABEL.quizzedStatus : LABEL.savedStatus}
+          />
+          <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-pill)] border border-line bg-subtle text-muted transition-colors group-hover:border-accent/40 group-hover:bg-accent-soft group-hover:text-accent">
+            <ArrowUpRight size={15} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        </div>
       </div>
-      <h2 className="type-h2 m-0 line-clamp-2 [overflow-wrap:anywhere]">{lesson.title}</h2>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 type-label text-muted">
+      <h2 className="type-h1 relative m-0 line-clamp-2 text-[23px] [overflow-wrap:anywhere]">{lesson.title}</h2>
+      <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1 type-label text-muted">
         {lesson.topicTag ? <span className="break-words">{lesson.topicTag}</span> : null}
         {lesson.topicTag ? <span aria-hidden="true">·</span> : null}
         <span className="tabular">{formatDate(lesson.mtimeIso)}</span>

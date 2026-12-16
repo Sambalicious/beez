@@ -153,7 +153,7 @@ Desktop runtime:
 - Production (packaged app): `startServer({ dataDir, port: 0, hostname: '127.0.0.1', webDistDir })` runs in the main process, with `webDistDir` pointing at `Contents/Resources/web`. The window loads the returned URL. Quitting closes the API server.
 - Production smoke without packaging: set `BEEZ_START_API=1`, `BEEZ_WEB_DIST=/absolute/path/to/apps/web/dist`, optionally `BEEZ_DATA_DIR` and `OLLAMA_BASE_URL`, then launch Electron. This is how the Electron smoke test runs.
 - Security settings: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`. Navigation and redirects away from the app origin are blocked, `window.open` is denied, all permission requests are denied, and DevTools are disabled in packaged builds unless `BEEZ_DEVTOOLS=1` is set.
-- Window: 1280x840 default, minimum 960x640, title `Beez`, background `#FAF8F3`, shown on `ready-to-show`. A single instance lock focuses the existing window instead of opening a second one.
+- Window: 1280x840 default, minimum 960x640, title `Beez`, background `#0B0F0E`, shown on `ready-to-show`. A single instance lock focuses the existing window instead of opening a second one.
 
 Preload bridge (`window.beezDesktop`, optional in the renderer):
 

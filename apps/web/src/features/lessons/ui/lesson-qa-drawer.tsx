@@ -68,7 +68,7 @@ export function LessonQaDrawer({
       className="md:max-w-[360px]"
     >
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex-1 overflow-y-auto px-4 py-4">
+        <div className="flex-1 overflow-y-auto px-5 py-5">
           <p className="type-label m-0 text-muted">
             {fill(LABEL.groundedIn, { lessonId })}
           </p>
@@ -83,13 +83,13 @@ export function LessonQaDrawer({
             <ol className="m-0 mt-4 flex list-none flex-col gap-4 p-0" aria-live="polite">
               {messages.map((message) =>
                 message.role === 'user' ? (
-                  <li key={message.id} className="rounded-md bg-subtle px-4 py-3">
-                    <p className="type-label m-0 mb-1 text-muted">{LABEL.youLabel}</p>
+                  <li key={message.id} className="rounded-[var(--radius-md)] border border-accent/20 bg-accent-soft px-4 py-3">
+                    <p className="type-eyebrow m-0 mb-1.5 text-[10px] text-accent">{LABEL.youLabel}</p>
                     <p className="type-body m-0 break-words whitespace-pre-wrap">{message.text}</p>
                   </li>
                 ) : (
-                  <li key={message.id} className="rounded-md border border-line bg-raised px-4 py-3">
-                    <p className="type-label m-0 mb-1 text-muted">{LABEL.teacherLabel}</p>
+                  <li key={message.id} className="rounded-[var(--radius-md)] border border-line bg-raised px-4 py-3 shadow-[inset_0_1px_0_0_var(--highlight)]">
+                    <p className="type-eyebrow m-0 mb-1.5 text-[10px]">{LABEL.teacherLabel}</p>
                     <div className="prose-lesson">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown>
                     </div>
@@ -110,7 +110,7 @@ export function LessonQaDrawer({
           ) : null}
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="shrink-0 border-t border-line px-4 py-4">
+        <form onSubmit={handleSubmit} noValidate className="shrink-0 border-t border-line bg-subtle/45 px-5 py-4">
           {error ? (
             <AlertPanel tone={offline ? 'warning' : 'danger'} className="mb-3">
               {error}

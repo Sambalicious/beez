@@ -5,6 +5,7 @@ import { ARIA, LABEL } from '../../shared/copy/copy';
 import { useFocusMainHeadingOnRouteChange } from '../../shared/hooks/useFocusMainHeading';
 import { IconButton } from '../../shared/ui/icon-button';
 import { SideDrawer } from '../../shared/ui/dialog';
+import { ThemeToggle } from '../../shared/ui/theme-toggle';
 import { useWorkspaces } from '../../features/workspaces/hooks/useWorkspaces';
 import { useActiveWorkspaceId, setActiveWorkspaceId } from '../../features/workspaces/hooks/useActiveWorkspace';
 import { AiStatusPill } from './ai-status-pill';
@@ -31,15 +32,16 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-screen bg-surface text-ink">
+    <div className="relative min-h-screen bg-surface text-ink">
+      <div className="app-atmosphere" aria-hidden="true" />
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[70] focus:rounded-sm focus:bg-raised focus:px-4 focus:py-2 focus:type-body focus:shadow-[var(--shadow-overlay)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[70] focus:rounded-[var(--radius-sm)] focus:border focus:border-line focus:bg-raised focus:px-4 focus:py-2 focus:type-body focus:shadow-[var(--shadow-overlay)]"
       >
         {LABEL.skipToContent}
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[240px] border-r border-line bg-subtle xl:flex xl:flex-col">
+      <aside className="sidebar-surface fixed inset-y-0 left-0 z-20 hidden w-[264px] border-r border-line xl:flex xl:flex-col">
         <ShellNav
           currentWorkspaceId={currentWorkspaceId}
           onNavigate={() => setDrawerOpen(false)}
@@ -47,18 +49,21 @@ export function AppShell() {
         />
       </aside>
 
-      <div className="flex min-h-screen min-w-0 flex-col xl:pl-[240px]">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-subtle px-4 xl:hidden">
+      <div className="relative z-10 flex min-h-screen min-w-0 flex-col xl:pl-[264px]">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface/80 px-3 backdrop-blur-xl xl:hidden">
           <IconButton label={ARIA.navMenu} onClick={() => setDrawerOpen(true)}>
             <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
-          <span className="type-body min-w-0 flex-1 truncate font-medium">{topBarName}</span>
+          <span className="type-body min-w-0 flex-1 truncate font-semibold">{topBarName}</span>
           <AiStatusPill />
+          <ThemeToggle />
         </header>
 
         <main id="main" className="min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-[960px] px-4 py-6 md:px-6 md:py-8 xl:px-8">
-            <Outlet />
+          <div className="mx-auto w-full max-w-[1040px] px-4 py-6 md:px-8 md:py-9 xl:px-10 xl:py-10">
+            <div key={location.pathname} className="page-enter">
+              <Outlet />
+            </div>
           </div>
         </main>
       </div>
@@ -69,7 +74,7 @@ export function AppShell() {
         title={LABEL.navigation}
         side="left"
         closeLabel={ARIA.overlayClose}
-        className="max-w-[280px]"
+        className="max-w-[290px]"
       >
         <ShellNav
           currentWorkspaceId={currentWorkspaceId}
