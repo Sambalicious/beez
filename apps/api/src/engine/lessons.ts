@@ -39,6 +39,10 @@ import {
   renderLessonSectionBody,
   sanitizeLessonHtml,
 } from '../parsers/lessons';
+import {
+  fallbackLessonIllustration,
+  renderLessonIllustrationImage,
+} from '../parsers/lesson-illustration';
 import { classifyTopic, lookupOverride, slugify } from '../parsers/topic';
 import { readTextFileIfExists } from '../store';
 import {
@@ -70,6 +74,7 @@ import {
   lessonAllowedNumbers,
   lessonConceptOutlineIssues,
   lessonConceptOutlineJsonSchema,
+  lessonIllustrationIssues,
   lessonPlanIssues,
   lessonPlanJsonSchema,
   lessonSectionIssues,
@@ -427,6 +432,12 @@ export async function generateLesson(
     await draftSection({ role: 'tradeoffs', heading: LESSON_TRADEOFFS_HEADING });
     await draftSection({ role: 'check', heading: LESSON_CHECK_HEADING });
 
+    const illustrationSpec =
+      lessonIllustrationIssues(plan.illustration).length === 0
+        ? plan.illustration
+        : fallbackLessonIllustration(plan);
+    const illustration = renderLessonIllustrationImage(illustrationSpec);
+
     return await withWorkspaceLock(workspaceId, () => {
       const fresh = requireWorkspace(services, workspaceId);
       const freshRoot = fresh.rootPath;
@@ -444,6 +455,7 @@ export async function generateLesson(
         kicker: plan.kicker?.trim() || `Lesson ${numberPadded} \u00b7 ${topicTag}`,
         sections,
         callout: plan.callout,
+        illustration,
         relatedLinks: plan.relatedLinks ?? [],
         primarySource: {
           title: plan.primarySource.title,

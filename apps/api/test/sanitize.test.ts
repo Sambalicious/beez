@@ -109,6 +109,18 @@ describe('lesson HTML sanitizer (SEC-002)', () => {
     expect(output).not.toContain('src="data:image/svg+xml');
   });
 
+  it('keeps generated lesson illustration figures with PNG data URIs and drops unsafe images', () => {
+    const output = sanitizeLessonHtml(
+      '<!DOCTYPE html><html><head><style>body { color: #222; }</style></head><body><div class="wrap"><figure class="lesson-art"><img src="data:image/png;base64,AAAA" alt="Order flow" width="1200" height="720"><figcaption>Flow caption.</figcaption></figure><img src="data:image/svg+xml;base64,BBBB" alt="bad"></div></body></html>',
+    );
+    expect(output).toContain('class="lesson-art"');
+    expect(output).toContain('src="data:image/png;base64,AAAA"');
+    expect(output).toContain('alt="Order flow"');
+    expect(output).toContain('<figcaption>Flow caption.</figcaption>');
+    expect(output).toContain("img-src data:");
+    expect(output).not.toContain('data:image/svg+xml');
+  });
+
   it('injects CSP and bridge into a fragment without an explicit head or body', () => {
     const output = sanitizeLessonHtml('<p>Hello lesson</p>');
     expect(output).toContain('<p>Hello lesson</p>');

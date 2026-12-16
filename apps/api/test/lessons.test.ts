@@ -284,6 +284,11 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(html).toContain('A push to the main branch matches the on trigger');
       expect(html).toContain('class="callout"');
       expect(html).toContain('Running the same checks on every push catches a broken change');
+      expect(html).toContain('<figure class="lesson-art">');
+      expect(html).toContain('src="data:image/png;base64,');
+      expect(html).toContain('width="1200" height="720"');
+      expect(html).toContain("alt=\"One push at Ada&#39;s shop. Workflow trigger");
+      expect(html).toContain('<figcaption>A push starts the workflow on a fresh runner');
       expect(html).toContain('class="source"');
       expect(html).toContain('https://docs.github.com/actions');
       expect(html).toContain('Follow-up question:');
@@ -305,6 +310,15 @@ describe('lesson generation (S03_018 - S03_023)', () => {
 
       const list = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons');
       expect(list.body.lessons.map((lesson: any) => lesson.id)).toEqual(['0001', '0002', '0003']);
+
+      const detail = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0003');
+      expect(detail.status).toBe(200);
+      const sanitizedHtml: string = detail.body.lesson.sanitizedHtml;
+      expect(sanitizedHtml).toContain('<figure class="lesson-art">');
+      expect(sanitizedHtml).toContain('src="data:image/png;base64,');
+      expect(sanitizedHtml).toContain('<figcaption>A push starts the workflow on a fresh runner');
+      expect(sanitizedHtml).toContain('.lesson-art img');
+      expect(sanitizedHtml.match(/<script\b[^>]*>/gi) ?? []).toHaveLength(1);
     } finally {
       await ctx.cleanup();
     }
@@ -351,6 +365,45 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(html).toContain('<h1>GitHub Actions CI</h1>');
       expect(html).toContain('<h2>Workflow triggers and jobs</h2>');
       expect(html).toContain('A workflow file turns the checks the team already runs locally');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('falls back to a plan-based diagram when the repaired illustration is still invalid', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      let planCalls = 0;
+      ctx.stub!.onChat = (body, task) => {
+        const system = String(body?.messages?.[0]?.content ?? '');
+        if (task === 'generateLesson') {
+          planCalls += 1;
+          return JSON.stringify({
+            ...ctx.stub!.lesson,
+            illustration: {
+              ...ctx.stub!.lesson.illustration,
+              edges: [
+                { from: 'runner', to: 'push', label: 'on: push' },
+                { from: 'runner', to: 'build', label: 'needs: test' },
+              ],
+            },
+          });
+        }
+        return ctx.stub!.defaultTaskResponse(task, system);
+      };
+      const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { topicFocus: 'GitHub Actions CI' },
+      });
+      expect(res.status).toBe(201);
+      expect(planCalls).toBe(2);
+      const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
+      expect(html).toContain('<figure class="lesson-art">');
+      expect(html).toContain('src="data:image/png;base64,');
+      expect(html).toContain("alt=\"GitHub Actions CI.");
+      expect(html).toContain('<figcaption>Running the same checks on every push');
+      expect(html).not.toContain("One push at Ada&#39;s shop");
     } finally {
       await ctx.cleanup();
     }

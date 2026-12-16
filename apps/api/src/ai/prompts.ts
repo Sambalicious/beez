@@ -4,6 +4,7 @@ import {
   LIMITS,
   type MissionFields,
 } from '@beez/contracts';
+import type { LessonIllustrationSpec } from '../domain/lesson-illustration';
 
 export function wrapUntrusted(content: string): string {
   const cleaned = content.replace(/<\/?\s*untrusted_workspace_data[^>]*>/gi, '[removed delimiter]');
@@ -64,6 +65,28 @@ export const evaluateLearningRecordResponseSchema = z.object({
 });
 export type EvaluateLearningRecordAi = z.infer<typeof evaluateLearningRecordResponseSchema>;
 
+export const lessonIllustrationNodeSchema = z.object({
+  id: z.string().min(1).max(24),
+  label: z.string().min(1).max(40),
+  detail: z.string().min(1).max(70),
+});
+
+export const lessonIllustrationEdgeSchema = z.object({
+  from: z.string().min(1).max(24),
+  to: z.string().min(1).max(24),
+  label: z.string().min(1).max(24),
+});
+
+export const lessonIllustrationSchema = z.object({
+  title: z.string().min(1).max(44),
+  subtitle: z.string().min(1).max(96),
+  layout: z.enum(['flow', 'hub']),
+  nodes: z.array(lessonIllustrationNodeSchema).min(3).max(5),
+  edges: z.array(lessonIllustrationEdgeSchema).min(2).max(4),
+  caption: z.string().min(1).max(240),
+});
+export type LessonIllustrationPlan = LessonIllustrationSpec;
+
 export const generateLessonPlanSchema = z.object({
   slug: z.string().min(1).max(100),
   title: z.string().min(1).max(200),
@@ -95,6 +118,7 @@ export const generateLessonPlanSchema = z.object({
     note: z.string().max(500).default(''),
   }),
   followUpPrompt: z.string().min(1).max(1000),
+  illustration: lessonIllustrationSchema,
 });
 export type GenerateLessonPlanAi = z.infer<typeof generateLessonPlanSchema>;
 

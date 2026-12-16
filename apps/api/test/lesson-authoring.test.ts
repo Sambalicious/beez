@@ -48,6 +48,22 @@ const validPlan: GenerateLessonPlanAi = {
     note: 'Official reference.',
   },
   followUpPrompt: 'How would you add a build job that waits for tests?',
+  illustration: {
+    title: "One push at Ada's shop",
+    subtitle: 'Workflow trigger · fresh runner · gated build',
+    layout: 'flow',
+    nodes: [
+      { id: 'push', label: 'Push to main', detail: 'Starts the ci.yml workflow' },
+      { id: 'runner', label: 'Fresh runner', detail: 'Checks out code and runs tests' },
+      { id: 'build', label: 'Build job', detail: 'Waits for tests before packaging' },
+    ],
+    edges: [
+      { from: 'push', to: 'runner', label: 'on: push' },
+      { from: 'runner', to: 'build', label: 'needs: test' },
+    ],
+    caption:
+      'A push starts the workflow on a fresh runner, and the build job waits until the tests pass before it starts.',
+  },
 };
 
 describe('requested lesson topics', () => {
@@ -171,6 +187,35 @@ describe('lesson plan validation', () => {
     expect(prompt).toContain('Technical names such as HTTP/2 are fine');
     expect(prompt).toContain('Use simple English');
     expect(prompt).toContain('familiar Nigerian setting');
+  });
+
+  it('tells the planner how to design the lesson illustration', () => {
+    const prompt = buildLessonPlanSystem('GitHub Actions CI');
+    expect(prompt).toContain('Illustration: also design ONE simple diagram');
+    expect(prompt).toContain('illustration.layout: "flow"');
+    expect(prompt).toContain('"illustration":{"title":string');
+    expect(prompt).toContain('illustration.caption: one complete sentence');
+  });
+
+  it('rejects hub diagrams that do not connect every card to the center', () => {
+    const hub: GenerateLessonPlanAi['illustration'] = {
+      title: "One order at Ada's shop",
+      subtitle: 'One order service calls stock and payments directly',
+      layout: 'hub',
+      nodes: [
+        { id: 'order-service', label: 'Order service', detail: 'Owns the order and its steps' },
+        { id: 'stock-service', label: 'Stock service', detail: 'Reserves the bag of rice' },
+        { id: 'payment-service', label: 'Payment service', detail: 'Checks the bank transfer' },
+      ],
+      edges: [
+        { from: 'order-service', to: 'stock-service', label: 'gRPC Reserve' },
+        { from: 'stock-service', to: 'payment-service', label: 'gRPC Authorize' },
+      ],
+      caption: 'Checkout calls stock and payments directly so each step reports a clear result before the reply.',
+    };
+    const issues = lessonPlanIssues({ ...validPlan, illustration: hub }).join(' ');
+    expect(issues).toMatch(/hub arrows must connect the center "order-service" to another card/);
+    expect(issues).toMatch(/connect the center "order-service" to "payment-service"/);
   });
 
   it('collects allowed numbers while ignoring technical identifiers', () => {

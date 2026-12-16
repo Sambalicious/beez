@@ -7,6 +7,7 @@ import {
   lessonExplanationSectionSchema,
   type GenerateLessonPlanAi,
   type LessonConceptOutline,
+  type LessonIllustrationPlan,
   type LessonSectionDraft,
 } from '../ai/prompts';
 
@@ -136,7 +137,16 @@ export function buildLessonPlanSystem(
     `6. ${SLOP_RULE}`,
     '7. Use simple English. Keep headings and briefs easy to read, and explain hard ideas with a familiar everyday example when it fits. No forced slang.',
     '8. Do NOT use digits for counts, amounts, percentages, latencies, or rates anywhere in the title, subtitle, callout, scenario, concepts, workedExample, or followUpPrompt. Describe concrete names, actions, and causes with words only. Never write number arithmetic. Technical names such as HTTP/2 are fine.',
-    'Return JSON shape: {"slug":string,"title":string,"subtitle":string,"kicker":string,"callout":string,"scenario":string,"concepts":[{"heading":string,"brief":string}],"workedExample":{"kind":"trace"|"code","outline":string},"relatedLinks":[],"primarySource":{"title":string,"url":string,"note":string},"followUpPrompt":string}.',
+    '',
+    'Illustration: also design ONE simple diagram that explains the lesson idea in the running scenario. The app draws it as a clean illustrated card.',
+    '- illustration.title: 2 to 5 words naming the scene, for example "One order at Ada\'s shop". Never start with Mastering, Understanding, or Introduction.',
+    '- illustration.subtitle: one short line (12 to 90 characters) framing what the diagram shows, such as "REST at the door · gRPC inside · events for work that can wait".',
+    '- illustration.layout: "flow" for steps in order (3 to 5 cards), or "hub" when one central service talks to 2 to 4 services around it (the first node is the center).',
+    '- illustration.nodes: 3 to 5 cards with id (lowercase slug such as "order-service", unique), label (1 to 4 words, max 32 characters), and detail (3 to 9 words, max 60 characters) saying what that part does in the scenario. For "hub", the first node must be the center service.',
+    '- illustration.edges: exactly one edge for each connection between cards (nodes.length - 1). Each edge has from and to (exact node ids) and label (1 to 3 words or a technical name, max 22 characters) such as "POST /orders", "gRPC", "event", or "needs: test". For "flow", edge 1 goes from node 1 to node 2, edge 2 from node 2 to node 3, and so on in order. For "hub", every edge connects the center to one different other card; use the center in "from" when it calls out, or in "to" when a card calls it.',
+    '- illustration.caption: one complete sentence (12 to 30 words) explaining what the diagram shows and how the parts work together.',
+    '- Keep the illustration in simple English and words only (no counts, percentages, or latencies; technical names such as HTTP/2 or /v1/orders are fine). Do not add unrelated tools.',
+    'Return JSON shape: {"slug":string,"title":string,"subtitle":string,"kicker":string,"callout":string,"scenario":string,"concepts":[{"heading":string,"brief":string}],"workedExample":{"kind":"trace"|"code","outline":string},"relatedLinks":[],"primarySource":{"title":string,"url":string,"note":string},"followUpPrompt":string,"illustration":{"title":string,"subtitle":string,"layout":"flow"|"hub","nodes":[{"id":string,"label":string,"detail":string}],"edges":[{"from":string,"to":string,"label":string}],"caption":string}}.',
   ].join('\n');
 }
 
@@ -218,6 +228,123 @@ export function lessonPlanIssues(plan: GenerateLessonPlanAi, focus: string | nul
   }
   if (!/^https?:\/\//i.test(plan.primarySource.url.trim())) {
     issues.push('primarySource.url: use the official http(s) documentation URL');
+  }
+  issues.push(...lessonIllustrationIssues(plan.illustration));
+  return issues;
+}
+
+export function lessonIllustrationIssues(illustration: LessonIllustrationPlan): string[] {
+  const issues: string[] = [];
+  const nodes = illustration.nodes;
+  const edges = illustration.edges;
+  const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+  if (nodes.length < 3 || nodes.length > 5) {
+    issues.push(`illustration.nodes: draw 3 to 5 cards, not ${nodes.length}`);
+  }
+  const ids = new Set<string>();
+  nodes.forEach((node, index) => {
+    const id = node.id.trim();
+    if (!slugPattern.test(id)) {
+      issues.push(`illustration.nodes[${index}].id: use a lowercase slug like "order-service"`);
+    } else if (ids.has(id)) {
+      issues.push(`illustration.nodes[${index}].id: "${id}" is duplicated`);
+    }
+    ids.add(id);
+    const words = node.label.trim().split(/\s+/).filter(Boolean);
+    if (words.length < 1 || words.length > 4) {
+      issues.push(`illustration.nodes[${index}].label: use 1 to 4 words`);
+    }
+    if (node.detail.trim().length < 8) {
+      issues.push(`illustration.nodes[${index}].detail: say what this part does in a few words`);
+    }
+  });
+
+  const title = illustration.title.trim();
+  const titleWords = title.split(/\s+/).filter(Boolean);
+  if (titleWords.length < 2 || titleWords.length > 5) {
+    issues.push('illustration.title: name the scene in 2 to 5 words');
+  }
+  if (
+    /^(?:mastering|understanding|introduction|learn|overview)\b/i.test(title) ||
+    HYPE_PATTERN.test(title)
+  ) {
+    issues.push('illustration.title: name the concrete scene without hype or textbook framing');
+  }
+  if (illustration.subtitle.trim().length < 12) {
+    issues.push('illustration.subtitle: frame what the diagram shows in one short line');
+  }
+  const caption = illustration.caption.trim();
+  if (caption.length < 30 || !/[.!?]$/.test(caption)) {
+    issues.push('illustration.caption: write one complete sentence explaining the diagram');
+  }
+
+  if (edges.length !== nodes.length - 1) {
+    issues.push(
+      illustration.layout === 'flow'
+        ? `illustration.edges: flow needs ${nodes.length - 1} arrows connecting each card to the next`
+        : `illustration.edges: hub needs ${nodes.length - 1} arrows between the center and each other card`,
+    );
+  }
+  const seenPairs = new Set<string>();
+  const hubCenter = nodes[0]?.id.trim() ?? '';
+  const connectedSatellites = new Set<string>();
+  edges.forEach((edge, index) => {
+    const from = edge.from.trim();
+    const to = edge.to.trim();
+    const prefix = `illustration.edges[${index}]`;
+    if (!ids.has(from) || !ids.has(to)) {
+      issues.push(`${prefix}: use the exact ids of two cards`);
+      return;
+    }
+    if (from === to) {
+      issues.push(`${prefix}: connect two different cards`);
+      return;
+    }
+    const pair = `${from}->${to}`;
+    if (seenPairs.has(pair)) {
+      issues.push(`${prefix}: duplicate arrow from "${from}" to "${to}"`);
+    }
+    seenPairs.add(pair);
+    if (edge.label.trim().length < 2) {
+      issues.push(`${prefix}.label: name this arrow in 1 to 3 words`);
+    }
+    if (illustration.layout === 'flow') {
+      const expectedFrom = nodes[index]?.id.trim();
+      const expectedTo = nodes[index + 1]?.id.trim();
+      if (expectedFrom && expectedTo && (from !== expectedFrom || to !== expectedTo)) {
+        issues.push(`${prefix}: flow arrows go in order from "${expectedFrom}" to "${expectedTo}"`);
+      }
+    } else {
+      const other = from === hubCenter ? to : to === hubCenter ? from : null;
+      if (!other) {
+        issues.push(`${prefix}: hub arrows must connect the center "${hubCenter}" to another card`);
+        return;
+      }
+      if (connectedSatellites.has(other)) {
+        issues.push(`${prefix}: "${other}" is already connected to the center`);
+      }
+      connectedSatellites.add(other);
+    }
+  });
+  if (illustration.layout === 'hub') {
+    for (const node of nodes.slice(1)) {
+      if (!connectedSatellites.has(node.id.trim())) {
+        issues.push(`illustration.edges: connect the center "${hubCenter}" to "${node.id.trim()}"`);
+      }
+    }
+  }
+
+  const text = [
+    title,
+    illustration.subtitle,
+    caption,
+    ...nodes.flatMap((node) => [node.label, node.detail]),
+    ...edges.map((edge) => edge.label),
+  ].join(' ');
+  issues.push(...fillerIssues(text));
+  if (hasQuantitativeDigits(text)) {
+    issues.push('illustration: use words only in the diagram without counts, percentages, or latencies');
   }
   return issues;
 }

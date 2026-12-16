@@ -397,6 +397,14 @@ test('generate lesson from ZPD, take lesson check, write learning record 0003 an
     await expect(page.getByText('Saved lessons/0011-github-actions-ci.html.').first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /GitHub Actions CI/ }).first()).toBeVisible();
     await expect(page.frameLocator('iframe').getByText(/Which step would you move into a reusable workflow first/)).toBeVisible();
+    const art = page.frameLocator('iframe').locator('.lesson-art img');
+    await expect(art).toBeVisible();
+    await expect(art).toHaveAttribute('width', '1200');
+    await expect(art).toHaveAttribute('height', '720');
+    expect(await art.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+    await expect(page.frameLocator('iframe').locator('.lesson-art figcaption')).toContainText(
+      'A push starts the workflow on a fresh runner',
+    );
     expect(countStubRequests((r) => r.task === 'generateLesson')).toBe(genBefore + 1);
 
     const requests = readStubRequests().filter((r) => r.task === 'generateLesson');

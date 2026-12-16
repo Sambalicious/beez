@@ -8,6 +8,7 @@ import {
   type DefaultTreeAdapterTypes,
 } from 'parse5';
 import type { LessonPrimarySource, LessonRelatedLink } from '@beez/contracts';
+import { withGeneratedLessonIllustration } from './lesson-illustration';
 import { humanizeSlug } from './topic';
 
 export function decodeEntities(value: string): string {
@@ -253,7 +254,7 @@ function upgradeLegacyGeneratedLesson(
 }
 
 export function sanitizeLessonHtml(rawHtml: string): string {
-  const doc = parse(rawHtml);
+  const doc = parse(withGeneratedLessonIllustration(rawHtml));
   sanitizeChildNodes(doc);
 
   let htmlRoot = findChildElement(doc, 'html');
@@ -357,6 +358,14 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+export interface GeneratedLessonIllustration {
+  dataUri: string;
+  alt: string;
+  caption: string;
+  width?: number;
+  height?: number;
+}
+
 export interface GeneratedLessonContent {
   slug: string;
   title: string;
@@ -364,6 +373,7 @@ export interface GeneratedLessonContent {
   kicker: string;
   sections: Array<{ heading: string; bodyHtml: string }>;
   callout?: string | null;
+  illustration?: GeneratedLessonIllustration | null;
   relatedLinks: Array<{ label: string; href: string }>;
   primarySource: { title: string; url?: string | null; note: string };
   followUpPrompt: string;
@@ -613,6 +623,9 @@ export function renderLessonHtml(numberPadded: string, content: GeneratedLessonC
   const callout = content.callout
     ? `    <div class="callout">\n      <p>${escapeHtml(content.callout)}</p>\n    </div>`
     : '';
+  const illustration = content.illustration
+    ? `    <figure class="lesson-art">\n      <img src="${escapeHtml(content.illustration.dataUri)}" alt="${escapeHtml(content.illustration.alt)}" width="${content.illustration.width ?? 1200}" height="${content.illustration.height ?? 720}" decoding="async">\n      <figcaption>${escapeHtml(content.illustration.caption)}</figcaption>\n    </figure>`
+    : '';
   const related =
     content.relatedLinks.length > 0
       ? `    <section class="related">\n      <h2>Related</h2>\n      <ul>\n${content.relatedLinks
@@ -642,6 +655,7 @@ export function renderLessonHtml(numberPadded: string, content: GeneratedLessonC
     <h1>${escapeHtml(content.title)}</h1>
     <p class="sub">${escapeHtml(content.subtitle)}</p>
 ${callout}
+${illustration}
 ${sections}
 ${related}
 ${source}

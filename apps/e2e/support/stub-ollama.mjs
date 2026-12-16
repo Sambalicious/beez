@@ -328,6 +328,22 @@ function buildPayload(task, force, userText, systemText = '') {
           note: 'Official reference from RESOURCES.md',
         },
         followUpPrompt: 'Which step would you move into a reusable workflow first, and why?',
+        illustration: {
+          title: "One push at Ada's shop",
+          subtitle: 'Workflow trigger · fresh runner · gated build',
+          layout: 'flow',
+          nodes: [
+            { id: 'push', label: 'Push to main', detail: 'Starts the ci.yml workflow' },
+            { id: 'runner', label: 'Fresh runner', detail: 'Checks out code and runs tests' },
+            { id: 'build', label: 'Build job', detail: 'Waits for tests before packaging' },
+          ],
+          edges: [
+            { from: 'push', to: 'runner', label: 'on: push' },
+            { from: 'runner', to: 'build', label: 'needs: test' },
+          ],
+          caption:
+            'A push starts the workflow on a fresh runner, and the build job waits until the tests pass before it starts.',
+        },
       };
     }
     case 'generateLessonOutline': {

@@ -19,7 +19,7 @@ const shared = {
   platform: 'node',
   target: 'node24',
   format: 'cjs',
-  external: ['electron'],
+  external: ['electron', '@resvg/resvg-js'],
   absWorkingDir: desktopRoot,
   logLevel: 'info',
   sourcemap: false,
