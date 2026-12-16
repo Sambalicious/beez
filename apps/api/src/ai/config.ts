@@ -25,6 +25,19 @@ function stripTrailingSlash(value: string): string {
   return value.replace(/\/+$/, '');
 }
 
+export function redactUrlCredentials(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return rawUrl;
+  }
+  if (!parsed.username && !parsed.password) return rawUrl;
+  parsed.username = '';
+  parsed.password = '';
+  return parsed.toString();
+}
+
 export function getProviderConfig(id: AiProviderId, env: EnvMap): ProviderConfig {
   if (id === 'ollama') {
     return {

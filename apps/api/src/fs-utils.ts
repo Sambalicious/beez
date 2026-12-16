@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   closeSync,
   existsSync,
   fsyncSync,
@@ -16,9 +17,18 @@ import { AppError, diskWriteError } from './errors';
 
 export function ensureDirSync(dirPath: string): void {
   try {
-    mkdirSync(dirPath, { recursive: true });
+    mkdirSync(dirPath, { recursive: true, mode: 0o700 });
   } catch (cause) {
     throw diskWriteError(cause);
+  }
+  if (process.platform !== 'win32') {
+    try {
+      const mode = statSync(dirPath).mode & 0o777;
+      // Keep an intentionally read-only directory read-only while stripping group/other bits.
+      chmodSync(dirPath, (mode & 0o200) !== 0 ? 0o700 : 0o500);
+    } catch {
+      // best-effort for directories owned by another user or missing
+    }
   }
 }
 

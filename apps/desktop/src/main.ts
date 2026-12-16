@@ -1,6 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
-import type { Stats } from 'node:fs';
 import path from 'node:path';
 import { startServer } from '../../api/src/server.ts';
 
@@ -22,6 +21,10 @@ let ipcRegistered = false;
 function envValue(name: string): string | undefined {
   const value = process.env[name]?.trim();
   return value ? value : undefined;
+}
+
+function dataDirectory(): string {
+  return path.resolve(envValue('BEEZ_DATA_DIR') ?? app.getPath('userData'));
 }
 
 function isAllowedUrl(rawUrl: string): boolean {
@@ -94,18 +97,18 @@ function registerIpc(): void {
     if (!path.isAbsolute(rootPath)) return;
 
     const resolved = path.resolve(rootPath);
-    let stats: Stats;
+    const workspacesRoot = path.join(dataDirectory(), 'workspaces');
+    let realRoot: string;
+    let realTarget: string;
     try {
-      stats = await fs.promises.stat(resolved);
+      realRoot = await fs.promises.realpath(workspacesRoot);
+      realTarget = await fs.promises.realpath(resolved);
     } catch {
       return;
     }
-    if (stats.isDirectory()) {
-      const error = await shell.openPath(resolved);
-      if (error) console.warn(`[desktop] could not open workspace folder: ${error}`);
-    } else {
-      shell.showItemInFolder(resolved);
-    }
+    if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) return;
+    if (realTarget.split(path.sep).some((segment) => segment.toLowerCase().endsWith('.app'))) return;
+    shell.showItemInFolder(realTarget);
   });
 
   ipcMain.handle('beez:open-external', async (event, rawUrl: unknown) => {
@@ -137,10 +140,12 @@ interface LaunchTarget {
 }
 
 async function resolveLaunchTarget(): Promise<LaunchTarget> {
-  const envWebUrl = envValue('BEEZ_WEB_URL') ?? envValue('BEEZ_DEV_SERVER_URL');
+  const envWebUrl = app.isPackaged
+    ? undefined
+    : (envValue('BEEZ_WEB_URL') ?? envValue('BEEZ_DEV_SERVER_URL'));
   const smokeWebDist = envValue('BEEZ_WEB_DIST');
-  const smokeStartApi = envValue('BEEZ_START_API') === '1' && Boolean(smokeWebDist);
-  const useDevServer = (!app.isPackaged || Boolean(envWebUrl)) && !smokeStartApi;
+  const smokeStartApi = !app.isPackaged && envValue('BEEZ_START_API') === '1' && Boolean(smokeWebDist);
+  const useDevServer = !app.isPackaged && !smokeStartApi;
 
   if (useDevServer) {
     return { url: envWebUrl ?? DEFAULT_DEV_URL, closeApi: null };
@@ -151,7 +156,7 @@ async function resolveLaunchTarget(): Promise<LaunchTarget> {
     throw new Error(`Built web app was not found at ${webDistDir}. Run "pnpm build" before starting the production smoke.`);
   }
 
-  const dataDir = path.resolve(envValue('BEEZ_DATA_DIR') ?? app.getPath('userData'));
+  const dataDir = dataDirectory();
   const started = await startServer({
     dataDir,
     port: 0,

@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { parse, type DefaultTreeAdapterTypes } from 'parse5';
+import { sanitizeHtmlFragment, sanitizeLessonHtml } from '../src/parsers/lessons';
+
+function collectElements(
+  node: DefaultTreeAdapterTypes.Node,
+  tagName: string,
+): DefaultTreeAdapterTypes.Element[] {
+  const found: DefaultTreeAdapterTypes.Element[] = [];
+  const walk = (current: DefaultTreeAdapterTypes.Node) => {
+    if (!('childNodes' in current)) return;
+    for (const child of current.childNodes) {
+      if ('tagName' in child && child.tagName.toLowerCase() === tagName) found.push(child);
+      walk(child);
+    }
+  };
+  walk(node);
+  return found;
+}
+
+const ATTACKER_PAYLOAD =
+  '<!-- </head> --><img/onerror="window.parent.postMessage({type:\'beez:navigate\',href:\'https://evil.example\'},\'*\')" src=x><script>alert(1)</script><svg onload=alert(1)></svg><iframe src="https://evil.example"></iframe><a href="javascript:alert(1)">x</a>';
+
+describe('lesson HTML sanitizer (SEC-002)', () => {
+  it('defeats comment CSP breakouts, slash-delimited handlers, scripts, svg, iframes and javascript URLs', () => {
+    const output = sanitizeLessonHtml(ATTACKER_PAYLOAD);
+
+    expect(output).not.toContain('evil.example');
+    expect(output).not.toContain('alert(1)');
+    expect(output).not.toContain('<!--');
+    expect(output).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(output).not.toMatch(/javascript:/i);
+    expect(output).not.toMatch(/<iframe\b/i);
+    expect(output).not.toMatch(/<svg\b/i);
+    expect(output).not.toContain('window.parent.postMessage({type:\'beez:navigate\'');
+
+    const scripts = output.match(/<script\b[^>]*>/gi) ?? [];
+    expect(scripts).toHaveLength(1);
+    const cspMatches = output.match(/Content-Security-Policy/g) ?? [];
+    expect(cspMatches).toHaveLength(1);
+    const cspMatch = output.match(
+      /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/,
+    );
+    expect(cspMatch).not.toBeNull();
+    const csp = cspMatch?.[1] ?? '';
+    expect(csp).toContain("default-src 'none'");
+    const nonceMatch = csp.match(/script-src 'nonce-([a-zA-Z0-9]+)'/);
+    expect(nonceMatch).not.toBeNull();
+    const nonce = nonceMatch?.[1] ?? '';
+    expect(nonce.length).toBeGreaterThanOrEqual(16);
+    expect(scripts[0]).toBe(`<script nonce="${nonce}">`);
+
+    const parsed = parse(output);
+    const metas = collectElements(parsed, 'meta');
+    expect(metas).toHaveLength(1);
+    const meta = metas[0];
+    expect(meta?.attrs).toEqual(
+      expect.arrayContaining([
+        { name: 'http-equiv', value: 'Content-Security-Policy' },
+        { name: 'content', value: csp },
+      ]),
+    );
+    const head = collectElements(parsed, 'head')[0];
+    expect(
+      head?.childNodes.some(
+        (child) =>
+          'tagName' in child &&
+          child.tagName.toLowerCase() === 'meta' &&
+          child.attrs.some((attr) => attr.name === 'http-equiv'),
+      ),
+    ).toBe(true);
+  });
+
+  it('strips dangerous attributes, URL schemes and style payloads while keeping safe content', () => {
+    const input = `<!doctype html><html><head>
+      <style>@import url("https://evil.example/remote.css"); body { color: red; }</style>
+    </head><body>
+      <p style="color: blue; background: url(javascript:alert(1))">unsafe style</p>
+      <p style="color: green">safe style</p>
+      <img src="data:image/svg+xml;base64,abc" alt="bad data">
+      <img src="data:image/png;base64,AAAA" alt="good data">
+      <img src="pics/diagram.png" alt="relative">
+      <img src="https://evil.example/tracker.png" alt="remote">
+      <a href="vbscript:msgbox(1)">vb</a>
+      <a href="data:text/html,<script>alert(1)</script>">html data</a>
+      <form action="/submit"><input value="x"></form>
+      <object data="x"></object>
+      <embed src="x">
+      <base href="https://evil.example/">
+      <video poster="javascript:alert(1)"><source src="x"></video>
+    </body></html>`;
+
+    const output = sanitizeLessonHtml(input);
+
+    expect(output).not.toMatch(/@import/i);
+    expect(output).not.toMatch(/javascript:/i);
+    expect(output).not.toMatch(/vbscript:/i);
+    expect(output).not.toContain('data:text/html');
+    expect(output).not.toContain('data:image/svg+xml');
+    expect(output).not.toMatch(/url\(/i);
+    expect(output).not.toMatch(/<(form|input|object|embed|base|video|source)\b/i);
+    expect(output).not.toContain('https://evil.example');
+    expect(output).toContain('body { color: red; }');
+    expect(output).toContain('style="color: green"');
+    expect(output).not.toContain('style="color: blue');
+    expect(output).toContain('src="data:image/png;base64,AAAA"');
+    expect(output).toContain('src="pics/diagram.png"');
+    expect(output).not.toContain('src="https://evil.example/tracker.png"');
+    expect(output).not.toContain('src="data:image/svg+xml');
+  });
+
+  it('injects CSP and bridge into a fragment without an explicit head or body', () => {
+    const output = sanitizeLessonHtml('<p>Hello lesson</p>');
+    expect(output).toContain('<p>Hello lesson</p>');
+    expect(output.match(/Content-Security-Policy/g) ?? []).toHaveLength(1);
+    const scripts = output.match(/<script\b[^>]*>/gi) ?? [];
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]).toMatch(/<script nonce="[a-zA-Z0-9]{16,}">/);
+  });
+
+  it('sanitizes generated lesson fragments with the parser rules', () => {
+    const output = sanitizeHtmlFragment(
+      '<p>Keep <code>on</code></p><img/onerror="alert(1)" src="javascript:alert(1)"><script>alert(2)</script>',
+    );
+    expect(output).toContain('<p>Keep <code>on</code></p>');
+    expect(output).not.toMatch(/onerror/i);
+    expect(output).not.toContain('javascript:');
+    expect(output).not.toContain('<script');
+  });
+});

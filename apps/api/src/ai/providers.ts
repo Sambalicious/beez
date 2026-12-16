@@ -49,11 +49,44 @@ export interface AiProviderAdapter {
 }
 
 async function readCappedText(response: Response): Promise<string> {
-  const text = await response.text();
-  if (Buffer.byteLength(text, 'utf8') > LIMITS.MAX_AI_RESPONSE_BYTES) {
-    throw new Error('AI response exceeds the maximum allowed size.');
+  const maxBytes = LIMITS.MAX_AI_RESPONSE_BYTES;
+  const body = response.body;
+  if (!body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error('AI response exceeds the maximum allowed size.');
+    }
+    return text;
   }
-  return text;
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore cancel failure on an oversized response
+        }
+        throw new Error('AI response exceeds the maximum allowed size.');
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return text;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // ignore release failure after cancellation
+    }
+  }
 }
 
 function unavailableDetail(id: AiProviderId): string {

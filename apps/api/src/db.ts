@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   readdirSync,
@@ -107,7 +108,22 @@ CREATE TABLE IF NOT EXISTS session_logs (
 
 export function openDatabase(dataDir: string): Db {
   ensureDirSync(dataDir);
-  const db = new DatabaseSync(join(dataDir, 'beez.sqlite'));
+  if (process.platform !== 'win32') {
+    try {
+      chmodSync(dataDir, 0o700);
+    } catch {
+      // best-effort for directories owned by another user
+    }
+  }
+  const dbPath = join(dataDir, 'beez.sqlite');
+  const db = new DatabaseSync(dbPath);
+  if (process.platform !== 'win32') {
+    try {
+      chmodSync(dbPath, 0o600);
+    } catch {
+      // best-effort tightening of database file permissions
+    }
+  }
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA_SQL);
   db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run('schema_version', '1');

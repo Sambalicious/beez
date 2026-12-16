@@ -8,6 +8,7 @@ import type {
 import { AppError } from '../errors';
 import {
   getAllProviderConfigs,
+  redactUrlCredentials,
   resolveActiveProvider,
   writeActiveProvider,
   type EnvMap,
@@ -138,7 +139,7 @@ export function createAiGateway(options: { dataDir: string; env: EnvMap }): AiGa
         label: config.label,
         configured: config.configured,
         active: config.id === providerId,
-        baseUrl: config.baseUrl,
+        baseUrl: redactUrlCredentials(config.baseUrl),
         model: config.model,
         envVar: config.envVar,
         envHint: config.envHint,
@@ -146,7 +147,7 @@ export function createAiGateway(options: { dataDir: string; env: EnvMap }): AiGa
       return {
         provider: providerId,
         model: active.model,
-        baseUrl: active.baseUrl,
+        baseUrl: redactUrlCredentials(active.baseUrl),
         available,
         detail: check.detail,
         envHint: active.envHint,
@@ -182,7 +183,7 @@ export function createAiGateway(options: { dataDir: string; env: EnvMap }): AiGa
         throw new AppError(503, 'AI_UNAVAILABLE', check.errorMessage || check.detail, {
           provider: id,
           model: config.model,
-          baseUrl: config.baseUrl,
+          baseUrl: redactUrlCredentials(config.baseUrl),
           reachable: check.reachable,
           modelAvailable: check.modelAvailable,
           latencyMs: check.latencyMs,
@@ -191,7 +192,7 @@ export function createAiGateway(options: { dataDir: string; env: EnvMap }): AiGa
       return {
         provider: id,
         model: config.model,
-        baseUrl: config.baseUrl,
+        baseUrl: redactUrlCredentials(config.baseUrl),
         reachable: true,
         modelAvailable: true,
         latencyMs: check.latencyMs,

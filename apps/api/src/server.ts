@@ -64,6 +64,78 @@ export interface StartServerOptions extends ApiOptions {
 const STATIC_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 
+const MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
+const ALLOWED_HOST_RE = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
+const ALLOWED_ORIGIN_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+function isAllowedOriginHeader(origin: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  return ALLOWED_ORIGIN_HOSTS.has(parsed.hostname.toLowerCase());
+}
+
+async function readCappedRequestBody(c: Context): Promise<string> {
+  const contentLength = c.req.header('content-length');
+  if (contentLength !== undefined) {
+    const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > MAX_REQUEST_BODY_BYTES) {
+      try {
+        await c.req.raw.body?.cancel();
+      } catch {
+        // ignore cancel failure on an oversized request
+      }
+      throw new AppError(413, 'PAYLOAD_TOO_LARGE');
+    }
+  }
+  const body = c.req.raw.body;
+  if (!body) return '';
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore cancel failure on an oversized request
+        }
+        throw new AppError(413, 'PAYLOAD_TOO_LARGE');
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return text;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // ignore release failure after cancellation
+    }
+  }
+}
+
+async function readRequestText(c: Context): Promise<string> {
+  const text = await readCappedRequestBody(c);
+  if (text.trim().length > 0) {
+    const contentType = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
+    if (contentType !== 'application/json') {
+      throw new AppError(400, 'INVALID_JSON');
+    }
+  }
+  return text;
+}
+
 function fieldErrorsFromZod(
   error: z.ZodError,
   friendly?: (path: string, code: string, message: string) => string | null,
@@ -106,7 +178,7 @@ async function readJson<T>(
     friendly?: (path: string, code: string, message: string) => string | null;
   } = {},
 ): Promise<T> {
-  const text = await c.req.text();
+  const text = await readRequestText(c);
   let raw: unknown = {};
   if (text.trim().length === 0) {
     if (!options.allowEmpty) throw new AppError(400, 'INVALID_JSON');
@@ -138,6 +210,34 @@ function buildApp(options: ApiOptions): BuiltApp {
   const services: Services = { dataDir, env, now, db, gateway };
 
   const app = new Hono();
+
+  app.use('*', async (c, next) => {
+    const hostHeader = c.req.header('host');
+    let host: string;
+    if (hostHeader !== undefined) {
+      host = hostHeader.trim();
+    } else {
+      try {
+        host = new URL(c.req.url).host;
+      } catch {
+        host = '';
+      }
+    }
+    if (!ALLOWED_HOST_RE.test(host)) {
+      return c.json(
+        errorBody(new AppError(403, 'PATH_FORBIDDEN', 'Request host is not allowed.')),
+        403,
+      );
+    }
+    const origin = c.req.header('origin');
+    if (origin !== undefined && !isAllowedOriginHeader(origin)) {
+      return c.json(
+        errorBody(new AppError(403, 'PATH_FORBIDDEN', 'Request origin is not allowed.')),
+        403,
+      );
+    }
+    await next();
+  });
 
   app.use('*', async (c, next) => {
     await next();
@@ -242,7 +342,7 @@ function buildApp(options: ApiOptions): BuiltApp {
   app.post('/v1/workspaces/:workspaceId/quizzes/:quizId/complete', async (c) => {
     const workspaceId = c.req.param('workspaceId') ?? '';
     const quizId = c.req.param('quizId') ?? '';
-    const text = await c.req.text();
+    const text = await readRequestText(c);
     if (text.trim().length > 0) {
       let parsed: unknown;
       try {

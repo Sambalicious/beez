@@ -1,4 +1,11 @@
 import { posix } from 'node:path';
+import {
+  html as parse5Html,
+  parse,
+  parseFragment,
+  serialize,
+  type DefaultTreeAdapterTypes,
+} from 'parse5';
 import type { LessonPrimarySource, LessonRelatedLink } from '@beez/contracts';
 import { humanizeSlug } from './topic';
 
@@ -37,66 +44,217 @@ function decodeUrlEntities(value: string): string {
     .replace(/&amp;/gi, '&');
 }
 
-function sanitizeAttributeUrls(html: string): string {
-  return html.replace(
-    /\b(href|src|xlink:href|action|formaction)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-    (match, name: string, dq: string | undefined, sq: string | undefined, uq: string | undefined) => {
-      const raw = (dq ?? sq ?? uq ?? '').trim();
-      // eslint-disable-next-line no-control-regex -- control characters are stripped from URLs on purpose
-      const decoded = decodeUrlEntities(raw).replace(/[\u0000-\u0020\u007f]+/g, '').toLowerCase();
-      if (
-        decoded.startsWith('javascript:') ||
-        decoded.startsWith('vbscript:') ||
-        decoded.startsWith('data:text/html') ||
-        decoded.startsWith('data:image/svg+xml')
-      ) {
-        return `${name}="#"`;
-      }
-      return match;
-    },
+type Parse5Attribute = DefaultTreeAdapterTypes.Element['attrs'][number];
+type Parse5ChildNode = DefaultTreeAdapterTypes.ChildNode;
+type Parse5Element = DefaultTreeAdapterTypes.Element;
+type Parse5ParentNode = DefaultTreeAdapterTypes.ParentNode;
+
+const DANGEROUS_ELEMENTS = new Set([
+  'script',
+  'iframe',
+  'frame',
+  'frameset',
+  'object',
+  'embed',
+  'applet',
+  'base',
+  'meta',
+  'link',
+  'form',
+  'input',
+  'button',
+  'textarea',
+  'select',
+  'option',
+  'svg',
+  'math',
+  'template',
+  'noscript',
+  'audio',
+  'video',
+  'source',
+  'track',
+  'canvas',
+  'portal',
+]);
+
+const DROPPED_ATTRIBUTES = new Set([
+  'srcdoc',
+  'formaction',
+  'action',
+  'ping',
+  'background',
+  'dynsrc',
+  'lowsrc',
+  'srcset',
+]);
+
+const URL_ATTRIBUTES = new Set(['href', 'src', 'xlink:href', 'poster']);
+
+const BRIDGE_SCRIPT =
+  '(function(){function f(e){var t=e.target;while(t&&t.nodeType===1&&t.tagName!=="A"){t=t.parentNode;}if(!t||t.tagName!=="A"){return;}var h=t.getAttribute("href");if(!h){return;}e.preventDefault();window.parent.postMessage({type:"beez:navigate",href:h},"*");}document.addEventListener("click",f,true);window.addEventListener("message",function(e){var d=e.data;if(d&&d.type==="beez:print"){window.print();}});})();';
+
+function isElement(node: Parse5ChildNode): node is Parse5Element {
+  return node.nodeName !== '#comment' && node.nodeName !== '#text' && node.nodeName !== '#documentType';
+}
+
+function isTextNode(node: Parse5ChildNode): node is DefaultTreeAdapterTypes.TextNode {
+  return node.nodeName === '#text' && 'value' in node;
+}
+
+function normalizedUrl(value: string): string {
+  // eslint-disable-next-line no-control-regex -- control characters are stripped before URL scheme checks
+  return value.replace(/[\u0000-\u0020\u007f]+/g, '').toLowerCase();
+}
+
+function hasDangerousScheme(value: string): boolean {
+  const normalized = normalizedUrl(value);
+  return (
+    normalized.startsWith('javascript:') ||
+    normalized.startsWith('vbscript:') ||
+    normalized.startsWith('data:text/html') ||
+    normalized.startsWith('data:image/svg+xml')
   );
 }
 
-function stripDangerousMarkup(html: string): string {
-  let out = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
-  out = out.replace(/<\/?script\b[^>]*>/gi, '');
-  out = out.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/gi, '');
-  out = out.replace(/<base\b[^>]*>/gi, '');
-  out = out.replace(/\s+on[a-zA-Z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/g, '');
-  out = sanitizeAttributeUrls(out);
-  return out;
+function hasUnsafeStyle(value: string): boolean {
+  const normalized = normalizedUrl(value);
+  return (
+    normalized.includes('expression(') ||
+    normalized.includes('javascript:') ||
+    normalized.includes('vbscript:') ||
+    normalized.includes('data:text/html') ||
+    normalized.includes('data:image/svg+xml')
+  );
+}
+
+function isSafeImageSrc(value: string): boolean {
+  const trimmed = value.trim();
+  if (/^data:image\/(?:png|jpe?g|gif|webp)(?:[;,]|$)/i.test(trimmed)) return true;
+  if (trimmed.length === 0 || trimmed.startsWith('//')) return false;
+  return !/^[a-z][a-z0-9+.-]*:/i.test(trimmed);
+}
+
+function attributeName(attribute: Parse5Attribute): string {
+  const base = attribute.name.toLowerCase();
+  return attribute.prefix ? `${attribute.prefix.toLowerCase()}:${base}` : base;
+}
+
+function sanitizeAttributes(element: Parse5Element, tagName: string): void {
+  const safe: Parse5Attribute[] = [];
+  for (const attribute of element.attrs) {
+    const name = attributeName(attribute);
+    if (name.startsWith('on')) continue;
+    if (DROPPED_ATTRIBUTES.has(name)) continue;
+    if (URL_ATTRIBUTES.has(name) && hasDangerousScheme(attribute.value)) {
+      if (name === 'href' || name === 'xlink:href') safe.push({ ...attribute, value: '#' });
+      continue;
+    }
+    if (name === 'style' && hasUnsafeStyle(attribute.value)) continue;
+    if (tagName === 'img' && name === 'src' && !isSafeImageSrc(attribute.value)) continue;
+    safe.push(attribute);
+  }
+  element.attrs = safe;
+}
+
+function sanitizeStyleElement(element: Parse5Element): void {
+  for (const child of element.childNodes) {
+    if (isTextNode(child)) {
+      child.value = child.value
+        .replace(/@import\s+[^;]+;?/gi, '')
+        .replace(/<\/style/gi, '<\\/style');
+    }
+  }
+}
+
+function sanitizeChildNodes(parent: Parse5ParentNode): void {
+  const kept: Parse5ChildNode[] = [];
+  for (const child of parent.childNodes) {
+    if (child.nodeName === '#comment') continue;
+    if (isElement(child)) {
+      const tagName = child.tagName.toLowerCase();
+      if (DANGEROUS_ELEMENTS.has(tagName)) continue;
+      sanitizeAttributes(child, tagName);
+      sanitizeChildNodes(child);
+      if (tagName === 'style') sanitizeStyleElement(child);
+    }
+    kept.push(child);
+  }
+  parent.childNodes = kept;
+}
+
+function createHtmlElement(tagName: string, attrs: Parse5Attribute[] = []): Parse5Element {
+  return {
+    nodeName: tagName,
+    tagName,
+    attrs,
+    namespaceURI: parse5Html.NS.HTML,
+    childNodes: [],
+    parentNode: null,
+  };
+}
+
+function findChildElement(parent: Parse5ParentNode, tagName: string): Parse5Element | null {
+  for (const child of parent.childNodes) {
+    if (isElement(child) && child.tagName.toLowerCase() === tagName) return child;
+  }
+  return null;
+}
+
+function attachChild(parent: Parse5ParentNode, child: Parse5ChildNode): void {
+  child.parentNode = parent;
+  parent.childNodes.push(child);
+}
+
+function generateNonce(): string {
+  return (globalThis.crypto?.randomUUID?.() ?? String(Math.random()))
+    .replace(/-/g, '')
+    .slice(0, 24);
 }
 
 export function sanitizeHtmlFragment(html: string): string {
-  return stripDangerousMarkup(html);
+  const fragment = parseFragment(html);
+  sanitizeChildNodes(fragment);
+  return serialize(fragment);
 }
 
 export function sanitizeLessonHtml(rawHtml: string): string {
-  let html = stripDangerousMarkup(rawHtml);
-  html = html.replace(
-    /<meta\b[^>]*http-equiv\s*=\s*["']?Content-Security-Policy["']?[^>]*>/gi,
-    '',
-  );
-  const nonce = (globalThis.crypto?.randomUUID?.() ?? String(Math.random()))
-    .replace(/-/g, '')
-    .slice(0, 24);
-  const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none';`;
-  const metaTag = `<meta http-equiv="Content-Security-Policy" content="${csp}">`;
-  if (/<\/head>/i.test(html)) {
-    html = html.replace(/<\/head>/i, `  ${metaTag}\n</head>`);
-  } else if (/<head\b[^>]*>/i.test(html)) {
-    html = html.replace(/<head\b[^>]*>/i, (match) => `${match}\n  ${metaTag}`);
-  } else {
-    html = `${metaTag}\n${html}`;
+  const doc = parse(rawHtml);
+  sanitizeChildNodes(doc);
+
+  let htmlRoot = findChildElement(doc, 'html');
+  if (!htmlRoot) {
+    htmlRoot = createHtmlElement('html');
+    attachChild(doc, htmlRoot);
+  }
+  let head = findChildElement(htmlRoot, 'head');
+  if (!head) {
+    head = createHtmlElement('head');
+    head.parentNode = htmlRoot;
+    htmlRoot.childNodes.unshift(head);
+  }
+  let body = findChildElement(htmlRoot, 'body');
+  if (!body) {
+    body = createHtmlElement('body');
+    attachChild(htmlRoot, body);
   }
 
-  const bridge = `<script nonce="${nonce}">(function(){function f(e){var t=e.target;while(t&&t.nodeType===1&&t.tagName!=="A"){t=t.parentNode;}if(!t||t.tagName!=="A"){return;}var h=t.getAttribute("href");if(!h){return;}e.preventDefault();window.parent.postMessage({type:"beez:navigate",href:h},"*");}document.addEventListener("click",f,true);window.addEventListener("message",function(e){var d=e.data;if(d&&d.type==="beez:print"){window.print();}});})();</script>`;
-  if (/<\/body>/i.test(html)) {
-    html = html.replace(/<\/body>/i, `${bridge}\n</body>`);
-  } else {
-    html = `${html}\n${bridge}`;
-  }
-  return html;
+  const nonce = generateNonce();
+  const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none';`;
+
+  const meta = createHtmlElement('meta', [
+    { name: 'http-equiv', value: 'Content-Security-Policy' },
+    { name: 'content', value: csp },
+  ]);
+  meta.parentNode = head;
+  head.childNodes.unshift(meta);
+
+  const script = createHtmlElement('script', [{ name: 'nonce', value: nonce }]);
+  const scriptText: Parse5ChildNode = { nodeName: '#text', value: BRIDGE_SCRIPT, parentNode: script };
+  script.childNodes.push(scriptText);
+  attachChild(body, script);
+
+  return serialize(doc);
 }
 
 const EXTERNAL_ANCHOR_RE = /<a\b[^>]*href\s*=\s*"([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
