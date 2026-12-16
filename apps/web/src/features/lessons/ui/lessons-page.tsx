@@ -306,24 +306,26 @@ function LessonRow({
           </div>
         </div>
         <h2 className="type-h1 m-0 line-clamp-2 text-[20px] [overflow-wrap:anywhere]">{lesson.title}</h2>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-28 type-label text-muted">
+      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 type-label text-muted">
           {lesson.topicTag ? <span className="break-words">{lesson.topicTag}</span> : null}
           {lesson.topicTag ? <span aria-hidden="true">·</span> : null}
           <span className="tabular">{formatDate(lesson.mtimeIso)}</span>
         </div>
-      </Link>
-      <Button
-        variant="subtle-danger"
-        onClick={() => onDelete(lesson)}
-        aria-label={copy('lessons.action.deleteNamed', {
-          numberPadded: lesson.numberPadded,
-          title: lesson.title,
-        })}
-        className="absolute bottom-3 right-3.5 z-10 min-h-[32px] px-2.5 py-1 text-[13px]"
-      >
-        <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-        {copy('lessons.action.delete')}
-      </Button>
+        <Button
+          variant="subtle-danger"
+          onClick={() => onDelete(lesson)}
+          aria-label={copy('lessons.action.deleteNamed', {
+            numberPadded: lesson.numberPadded,
+            title: lesson.title,
+          })}
+          className="relative z-10 min-h-[32px] shrink-0 px-2.5 py-1 text-[13px]"
+        >
+          <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+          {copy('lessons.action.delete')}
+        </Button>
+      </div>
     </article>
   );
 }
