@@ -1,73 +1,66 @@
-# DESIGN.md — Beez
+# DESIGN.md - Beez
 
 The approved design baseline for Beez. Roles treat this file as policy: the Designer composes inside it, the Frontend Engineer implements it, and a change to it is a product-owner decision, not a per-feature improvisation.
 
 ## Product voice in one line
 
-Nocturnal editorial study desk: a focused, warm-lit desktop workspace for deliberate daily retrieval and durable understanding. It should feel crafted and alive, never like a gamified dashboard or a generic AI template.
+A quiet graphite desk for daily retrieval: flat surfaces, crisp type, one warm accent, and motion that responds to the hand. It should read as a focused native utility, not a marketing page or a template dashboard.
 
 ## Theme model
 
-- **Dark is the default.** The root tokens in `apps/web/src/styles/index.css` are the dark "midnight apiary" surface: deep forest-black paper, honey light, and moss counter-glow. No stored preference resolves to dark.
-- **Light is an optional override.** `[data-theme="light"]` swaps the token block to a sunlit parchment palette. The choice lives in `localStorage` under `beez.theme` (`dark`, `light`, or `system`), and `system` resolves from `prefers-color-scheme` with dark as the fallback.
-- **Atmosphere is part of the surface.** A fixed `.app-atmosphere` layer paints warm honey light from the upper right, cool sage light from the lower left, and a faint dot grid masked toward the top of the page. It is decorative, non-interactive, and subdued in the light theme.
-- **Theme controls.** The sidebar footer and mobile top bar expose a one-tap `ThemeToggle` (sun in dark mode, moon in light mode). Settings exposes a three-way `ThemeChooser` segmented control labelled `Appearance`. Theme changes never reload the page and are persisted immediately.
+- **Dark is the default.** Root tokens in `apps/web/src/styles/index.css` define neutral graphite surfaces and text. No stored preference resolves to dark.
+- **Light is an optional override.** `[data-theme="light"]` swaps to a neutral off-white surface set. The choice lives in `localStorage` under `beez.theme` (`dark`, `light`, or `system`); `system` resolves from `prefers-color-scheme` with dark as fallback.
+- **No atmosphere layer.** The page background is a single solid token. There are no gradients, radial washes, dot grids, glow shadows, or translucent blurs on chrome, cards, buttons, tiles, or progress bars.
+- **Theme controls.** The sidebar footer and mobile top bar expose a one-tap `ThemeToggle` (sun in dark mode, moon in light mode). Settings exposes a three-way `ThemeChooser` segmented control labelled `Appearance`. `index.html` declares one `theme-color` meta per color scheme, and `useTheme` updates every `theme-color` meta to the resolved surface when the theme changes.
 
 ## Typography
 
-All font families are bundled locally via `@fontsource-variable` packages so Beez renders identically offline with zero remote font requests. Display type uses `Fraunces Variable` with optical-size and softness axis tuning; UI and body copy use `Instrument Sans Variable`; numerals, paths, and code use `JetBrains Mono Variable`.
+Two bundled families carry the whole interface: `Instrument Sans Variable` for headings, labels, and body, and `JetBrains Mono Variable` for paths, codes, and tabular numbers. No serif display face and no uppercase tracked eyebrows.
 
 | Role | Family | Size | Weight | Line height | Tracking |
 |---|---|---|---|---|---|
-| Display | Fraunces (`@fontsource-variable/fraunces`, Iowan Old Style, Georgia, serif) | `clamp(30px, 2.2vw + 20px, 40px)` | 560 | 1.06 | -0.035em |
-| Heading 1 | Fraunces (`@fontsource-variable/fraunces`, Iowan Old Style, Georgia, serif) | 25px / 1.5625rem | 560 | 1.16 | -0.025em |
-| Heading 2 | Instrument Sans (`@fontsource-variable/instrument-sans`, system-ui, sans-serif) | 16px / 1rem | 650 | 1.35 | -0.015em |
-| Body | Instrument Sans (`@fontsource-variable/instrument-sans`, system-ui, sans-serif) | 15px / 0.9375rem | 420 | 1.55 | 0 |
-| Label / caption | Instrument Sans (`@fontsource-variable/instrument-sans`, system-ui, sans-serif) | 12px / 0.75rem | 540 | 1.4 | 0.012em |
-| Eyebrow | JetBrains Mono (`@fontsource-variable/jetbrains-mono`, Menlo, monospace) | 11px / 0.6875rem | 560 | 1.3 | 0.16em, uppercase |
-| Numeric / tabular | JetBrains Mono (`@fontsource-variable/jetbrains-mono`, Menlo, monospace) | 12.5px / 0.78125rem | 480 | 1.4 | 0 |
+| Display | Instrument Sans | `clamp(28px, 2vw + 18px, 36px)` | 680 | 1.08 | -0.032em |
+| Heading 1 | Instrument Sans | 25px (20-26px in dense panels) | 660 | 1.18 | -0.022em |
+| Heading 2 | Instrument Sans | 16px | 620 | 1.35 | -0.012em |
+| Body | Instrument Sans | 15px | 430 | 1.55 | 0 |
+| Label / caption | Instrument Sans | 12.5px | 540 | 1.4 | 0 |
+| Mono / tabular | JetBrains Mono | 12.5px | 480 | 1.45 | 0 |
 
-Rules: no font family or size outside this table. Display serif is for page titles, section heroes, quiz prompts, and large metric values; body UI stays in Instrument Sans. All counts, streak days, review numbers (`#24`), dates (`YYYY-MM-DD`), latencies (`ms`), and percentages use `font-variant-numeric: tabular-nums` (`.tabular` or `.type-mono`).
+Rules: page titles and section headings use the same sans family; hierarchy comes from size, weight, and spacing, not a second display typeface. Labels are sentence case. Counts, dates, item numbers, and percentages use `.tabular` or `.type-mono`. Body and heading text remains selectable; only controls opt out of text selection.
 
 ## Spacing and layout
 
-- Spacing unit: `4px`; allowed steps: `4, 8, 12, 16, 20, 24, 32, 40, 48, 64`.
-- Content max width: `1040px` inside the main pane (`740px` for focused reading, quiz, and settings spines); desktop sidebar width `264px`.
-- Gutters: `16px` at `375px`, `32px` at `768px`, `40px` at `1280px` and above.
-- Grid: single-column reading spine (`740px`) for `Today's session`, `Graded quiz`, `Lesson reader`, and `AI & app settings`; 2-column responsive grid (`minmax(0, 1fr)` with `16px` gap) for `Workspace hub`, `Lesson library & generator`, and `Progress dashboard` metric cards; split-pane (`260px` file tree + `minmax(0, 1fr)` editor) at desktop for `Workspace files & review tracker`, stacking vertically on mobile.
-- Radii: `sm: 8px` (inputs, chips, buttons), `md: 14px` (cards, alert panels, editor shell), `lg: 20px` (dialogs, drawers, paper frame), `pill: 999px` (status pills, segmented controls, progress tracks).
-- Elevation: layered light on dark. `--shadow-card` carries a soft ambient drop plus a subtle top-edge sheen; `--shadow-overlay` lifts dialogs, drawers, and toasts; `--shadow-glow` wraps the honey accent around hovered interactive cards. Feature cards use `.card-feature` with a honey/sage radial wash and a hairline light seam along the top edge.
+- Spacing unit: `4px`; steps used: `4, 8, 12, 16, 20, 24, 32, 40`.
+- Content max width: `1040px` inside the main pane (`740px` for focused reading, quiz, today, and settings spines); desktop sidebar width `264px`.
+- Gutters: `16px` at `375px`, `32px` at `768px`, `40px` at `1280px`.
+- Grid: single-column reading spine for Today's session, Graded quiz, Lesson reader, and Settings; 2-column responsive grid (`minmax(0, 1fr)`, `16px` gap) for Workspace hub, Lesson library, and Progress metric cards; split-pane (`260px` file tree + `minmax(0, 1fr)` editor) on desktop for Files and Review tracker, stacking vertically below `1280px`.
+- Radii: `sm: 8px` (inputs, chips, buttons, file rows), `md: 12px` (cards, alert panels, editor shell), `lg: 16px` (dialogs, drawers, paper frame), `pill: 999px` (status pills, segmented controls, progress tracks).
+- Elevation: surfaces stay flat. Cards use a `1px` border on `--surface-raised` with no shadow. Depth appears only on overlays (dialogs, drawers, toasts) through `--shadow-overlay`.
 
 ## Colour
 
-Dark theme is the baseline. Light theme is the alternate `[data-theme="light"]` token set. All values live as CSS custom properties in `apps/web/src/styles/index.css`; a raw hex outside that token block is a review finding.
+Dark theme is the baseline. Light theme is the alternate token set. Every token lives in `apps/web/src/styles/index.css`; raw hex outside that block is a review finding.
 
 | Token | Dark (default) | Light override | Used for |
 |---|---|---|---|
-| `--surface` | `#0B0F0E` | `#F7F2E8` | Page background |
-| `--surface-raised` | `#121916` | `#FFFDF9` | Cards, quiz panels, dialogs, editors |
-| `--surface-sheen` | `#1C2823` | `#FFFFFF` | Card gradient top-light, inset panels |
-| `--surface-subtle` | `#0E1512` | `#EEE6D7` | Sidebar, recessed callouts, code pills |
-| `--text` | `#F3EFE4` | `#1C1E1A` | Primary ink |
-| `--text-muted` | `#A1ADA5` | `#5F675F` | Secondary copy, helpers, timestamps |
-| `--border` | `#25322C` | `#DDD4C4` | Card hairlines, dividers |
-| `--border-strong` | `#566B61` | `#8B8375` | Input borders, radio outlines |
-| `--accent` | `#F0BE6A` | `#965A12` | Primary action fill, active nav indicator, focus ring, mastery fill |
-| `--accent-hover` | `#FFD58B` | `#74450B` | Primary action hover |
-| `--accent-soft` | `#2B2212` | `#F4E7CF` | Active nav background, selected chat bubble, subtle highlight |
-| `--accent-contrast` | `#1B1407` | `#FFFFFF` | Text and icons on `--accent` |
-| `--accent-2` | `#79C9B3` | `#2F7E6B` | Moss/sage secondary glow, mastery gradient end |
-| `--success` | `#74D7A1` | `#1F6A42` | Nailed grade, retired items, connected status |
-| `--success-soft` | `#10261C` | `#E4F3EA` | Success banner/badge fill |
-| `--warning` | `#F1B46C` | `#915012` | Overdue reviews, AI offline warning, skip caution |
-| `--warning-soft` | `#2C2011` | `#FBEFDD` | Warning banner/badge fill |
-| `--danger` | `#FB978E` | `#A62F28` | Missed/Shaky grade, errors, permission denied |
-| `--danger-soft` | `#2F1716` | `#FBE6E3` | Error alert panel fill |
-| `--info` | `#8AC9EC` | `#1C5B7B` | Active stage, in-progress generation, informational status |
-| `--info-soft` | `#10232E` | `#E3F0F7` | Informational badge/callout fill |
-| `--paper` | `#F7F2E8` | `#F7F2E8` | Lesson/reference iframe paper stock |
+| `--surface` | `#0E0F11` | `#F6F6F4` | Page background, inputs, sidebar |
+| `--surface-raised` | `#16171A` | `#FFFFFF` | Cards, dialogs, drawers, toasts, editor shell |
+| `--surface-subtle` | `#1D1F23` | `#EDEDEB` | Recessed rows, icon tiles, segmented track, code pills |
+| `--text` | `#F1F2F4` | `#17181A` | Primary ink |
+| `--text-muted` | `#9A9DA4` | `#60636A` | Secondary copy, helpers, timestamps |
+| `--border` | `#26282D` | `#DEDFDD` | Card borders, dividers |
+| `--border-strong` | `#3D4047` | `#B4B6B3` | Input borders, active card outlines |
+| `--accent` | `#E9B04A` | `#8F5C08` | Primary action fill, active nav bar, links, focus ring, progress fill |
+| `--accent-hover` | `#F5C15F` | `#744906` | Primary action hover |
+| `--accent-soft` | `#2A2113` | `#F5EAD6` | Active nav background, selected option and file fill |
+| `--accent-contrast` | `#1C1305` | `#FFFFFF` | Text and icons on `--accent` |
+| `--success` / `--success-soft` | `#5EC98E` / `#13251B` | `#1B6B43` / `#E5F3EA` | Nailed grade, retired items, connected status |
+| `--warning` / `--warning-soft` | `#E6914C` / `#2A1D12` | `#9A5315` / `#FBEFDF` | Due and overdue reviews, offline notices |
+| `--danger` / `--danger-soft` | `#F07272` / `#2B1617` | `#A9302C` / `#FBE8E6` | Missed or Shaky grade, errors, destructive confirmations |
+| `--info` / `--info-soft` | `#74AEF5` / `#142033` | `#1D5A8A` / `#E6F0F9` | Active stage, in-progress generation, informational status |
+| `--paper` | `#F6F6F4` | `#FFFFFF` | Lesson and reference iframe paper stock |
 
-Rules: every text/background pair meets WCAG AA (`4.5:1` body, `3:1` large text and UI boundaries). Colour is never the only signal; every status pairs with a Lucide icon and a word. Theme tokens must stay readable in both themes; do not hardcode dark-only or light-only colours in components.
+Rules: every text/background pair meets WCAG AA (`4.5:1` body, `3:1` large text and UI boundaries). Colour is never the only signal; every status pairs with a Lucide icon and a word. Do not hardcode theme-specific colours inside components.
 
 ## Status tones
 
@@ -81,52 +74,49 @@ Rules: every text/background pair meets WCAG AA (`4.5:1` body, `3:1` large text 
 
 ## Components
 
-- Component library: Vercel UI SDK (`@ui-sdk/react`) components for behavior and accessibility, composed shadcn-style with `cn` and `class-variance-authority`, styled with Tailwind CSS v4 tokens (`@theme` mapped to CSS variables above). Dialogs, drawers and confirmations use `@ui-sdk/react/dialog` and `@ui-sdk/react/alert-dialog`; fields use `@ui-sdk/react/field`, `input`, `textarea` and `select`; the Files/Review switcher uses `@ui-sdk/react/tabs`; notifications use `@ui-sdk/react/toast`.
-- Brand mark: bespoke inline `BrandMark` SVG (faceted hexagon + honey cell + ring), used in the sidebar lockup and featured empty states.
-- Icon set: `lucide-react` at `1.75px` stroke width; sizes `16px` (inline/badges/buttons), `20px` (navigation/headers), `22px` (hero tiles).
-- Every interactive element has `:hover`, `:focus-visible` (`2px solid var(--accent)` with `2px` offset), `:active`, `:disabled` (`opacity: 0.55; cursor: not-allowed`), and a loading state. Focus rings are never removed.
-- Overlays (modal, confirmation dialog, Q&A drawer, popover): centered with `max-h-[calc(100dvh-32px)]` and internal scroll so actions stay reachable at `375x812`; visible title of 6 words or fewer in the header on the same line as the close control, header holds no description, and a `1px solid var(--border)` divider separates header from body. Side drawers anchor full height on the left or right edge. Expandable selects use `overscroll-contain`.
-- Card recipes: `.card` for quiet panels; `.card-feature` for generator, quiz question, summary, settings hero, and empty states; `.card-interactive` for clickable cards with hover lift and honey glow; `.metric-card` with `data-tone` for dashboard metrics; `.stage-card` with rail, watermark, and `data-active` for Today's stages; `.option-row` / radio labels for quiz choices; `.icon-tile` with tone for icon badges.
-- Tap targets: every overlay control keeps at least a `32px x 32px` hit area (including toast dismiss), never shrinking below the WCAG 2.2 AA `24px` minimum.
+- Component library: Vercel UI SDK (`@ui-sdk/react`) for behavior and accessibility, composed shadcn-style with `cn` and `class-variance-authority`, styled with Tailwind v4 mapped to the tokens above. Dialogs and drawers use `@ui-sdk/react/dialog`; confirmations use `@ui-sdk/react/alert-dialog`; fields use `@ui-sdk/react/field`, `input`, `textarea`, and `select`; Files/Review switching and Appearance use `@ui-sdk/react/tabs`; notifications use `@ui-sdk/react/toast`.
+- Brand mark: flat inline `BrandMark` SVG: accent-soft hexagon with accent stroke, solid accent cell, contrast dot. No SVG gradients or decorative rings.
+- Icon set: `lucide-react`, `1.75-1.8px` stroke; `16px` inline and in buttons, `18-20px` in icon tiles.
+- Cards: `.card` is always flat (`background: var(--surface-raised)`, `1px solid var(--border)`, no shadow). `.card-interactive` changes only border and background colour on hover behind `@media (hover: hover) and (pointer: fine)`. `.stage-card` uses a solid `3px` left rail for stage tone and a stronger border for the active stage. `.icon-tile` is a flat solid tile with a muted border; tone variants tint border, soft background, and icon.
+- Controls: buttons use `min-h-10`, icon controls are `40px x 40px`, inputs and select triggers are `min-h-11`. Press feedback is `scale(0.97)` through `:active`, with `140-150ms` ease-out on transform. There is no translate-on-press and no hover lift.
+- Overlays: dialogs and confirms are centered with `max-h-[calc(100dvh-24px)]` and `w-[calc(100vw-24px)]`, solid `--surface-raised`, header divider, scrollable body with `overscroll-contain`. Side drawers are full height `100dvh`, include top and bottom safe-area padding, and scroll internally with `overscroll-contain`. Toast is a solid raised card with a tone-coloured border and status icon, not a tinted full background.
+- Skeleton loading uses a solid token with an opacity pulse. No shimmer gradients.
 
 ## Motion
 
-Follows the Animation Decision Framework: never animate frequent keyboard-driven actions (navigation clicks, list row focus, quiz typing). Animate only occasional state transitions and overlays, staying under `250ms`, and always animate `transform`/`opacity`/colour rather than layout properties.
+Principles from the design-engineering baseline: specify properties, use a strong custom ease-out curve, keep UI feedback fast, never animate from `scale(0)`, avoid animating keyboard-repeated navigation, and honour reduced motion.
 
 | Purpose | Duration | Easing | Property |
 |---|---|---|---|
-| State change (hover, button press, toggle, card lift) | `140–160ms` | `cubic-bezier(0.23, 1, 0.32, 1)` (`--ease-out`) | `opacity`, `transform`, `background-color`, `border-color`, `box-shadow` |
-| Entrance (dialog, drawer, toast) | `200ms` | `cubic-bezier(0.23, 1, 0.32, 1)` (`--ease-out`) | `opacity`, `transform` (`scale`/`translate`) |
-| Exit (dialog, drawer, toast) | `150ms` | `cubic-bezier(0.23, 1, 0.32, 1)` (`--ease-out`) | `opacity`, `transform` |
-| Route change | `280ms` enter only | `cubic-bezier(0.23, 1, 0.32, 1)` | `opacity`, `translateY(6px)` |
-| Progress bar width | `300ms` | `cubic-bezier(0.23, 1, 0.32, 1)` | `width` (single quiz/progress indicator only) |
+| Button and control press | 140ms | `cubic-bezier(0.23, 1, 0.32, 1)` (`--ease-out`) | `transform` (`scale(0.97)`) |
+| Hover and selection state | 140-150ms | `--ease-out` | `background-color`, `border-color`, `color` |
+| Dialog and confirm entrance | 200ms | `--ease-out` | `opacity`, `scale` from `0.97` |
+| Dialog and confirm exit | 150ms | `--ease-out` | `opacity`, `scale` to `0.98` |
+| Drawer entrance and exit | 200ms / 150ms | `--ease-out` | `opacity`, `translate` by `1rem` |
+| Toast entrance | 200ms | `--ease-out` | `opacity`, `translateY(8px)`, `scale(0.98)` |
+| Progress fill change | 300ms | `--ease-out` | `transform: scaleX()` on a full-width fill |
 
-Rules: honour `prefers-reduced-motion: reduce` by removing translation, scale, lift, shimmer, and spin; keep only a subtle opacity fade. A spinner appears only after `400ms`; use skeletons for known layouts (workspace list, dashboard metrics, lesson library, file editor).
+Rules: route changes have no page-entrance animation because navigation repeats constantly. Card hover never translates or lifts. `prefers-reduced-motion: reduce` removes toast, skeleton, press-scale, and hover transitions, and slows the spinner to a calm rotation. A spinner appears only after `400ms` of pending work; skeletons hold known layouts.
+
+## Mobile platform baseline
+
+From the mobile-native baseline: `index.html` sets `viewport-fit=cover, interactive-widget=resizes-content` and `theme-color` metas for light and dark. CSS sets `-webkit-tap-highlight-color: transparent`, `-webkit-text-size-adjust: 100%`, `overscroll-behavior: none` on `html` and `body`, `touch-action: manipulation` and `user-select: none` on buttons and button-role controls (never on body text), `:active` feedback for touch, and `16px` minimum input font size under `(pointer: coarse)`. App shell uses `min-h-dvh`; drawers use `h-dvh` and safe-area padding. Sidebar nav, dialog bodies, drawer bodies, Q&A message lists, and open selects use `overscroll-contain`. Every custom `:hover` rule sits behind `@media (hover: hover) and (pointer: fine)`; Tailwind `hover:` utilities compile behind the hover capability query.
+
+Hardware checks still required on a real phone for sticky-hover absence, tap delay, keyboard zoom, safe areas, pull-to-refresh, and status bar colour. Desktop Electron and browser emulation cover layout and code-level rules only.
 
 ## Breakpoints
 
 | Name | Width | Layout change |
 |---|---|---|
-| Base (mobile) | `375px` | Single-column layout; left sidebar collapses into a top bar with a slide-over navigation drawer; file tree stacks above editor via `Select`; Q&A drawer opens full-width sheet. |
-| Tablet | `768px` | 2-column metric/lesson grids; persistent compact top bar; Q&A drawer opens as a `360px` right sheet. |
-| Desktop | `1280px` | Persistent `264px` left sidebar (brand lockup, workspace switcher, 5 primary nav links, AI status pill + theme toggle) + fluid main pane (`max-width: 1040px`); split-pane file browser + editor; side-by-side Q&A drawer in Lesson reader. |
+| Base (mobile) | `375px` | Single-column layout; left sidebar collapses into a top bar with a slide-over navigation drawer; file tree replaced by a grouped `Select` above the editor; Q&A opens as a full-width sheet. |
+| Tablet | `768px` | 2-column metric, lesson, and workspace grids; Q&A opens as a `360px` right sheet. |
+| Desktop | `1280px` | Persistent `264px` left sidebar (brand lockup, workspace switcher, nav, AI status pill, theme toggle) and fluid main pane (`max-width: 1040px`); split-pane file browser and editor. |
 
-Mobile responsiveness is required for every surface so narrow desktop windows and `375x812` viewports remain clean and functional.
+Narrow windows and `375x812` viewports must stay free of horizontal overflow and clipped dialog actions.
 
 ## Accessibility baseline
 
-- WCAG AA target across every surface; complete keyboard path in logical reading order (`Tab`, `Shift+Tab`, `Enter`, `Escape`).
-- Focus moves to the main `<h1 tabindex="-1">` on route change, into overlays on open, and returns to the triggering control on close.
-- Every icon-only control (close drawer, theme toggle, refresh, print, copy path) has an explicit `aria-label`. Every form input has a visible `<label>`, never placeholder-only.
-- Live regions (`aria-live="polite"` for grading feedback/save toasts, `aria-live="assertive"` for blocking errors) announce state changes automatically.
-- Theme preference is exposed as buttons (`aria-pressed`) with accessible names; the current resolved theme is reflected on `<html data-theme>` and `color-scheme`.
-
-## What this baseline refuses
-
-- Generic purple/indigo SaaS gradients, glassmorphism, or dark-neon "AI sparkle" gimmicks.
-- Flat undifferentiated white/beige "AI default" dashboards, identical card walls with no focal hierarchy, or stock template hero copy.
-- Gamified mascots, confetti explosions, or decorative emojis in headings and navigation.
-- Colour-only status dots without an icon and label.
-- Hints, peek toggles, or uneven-length formatting clues inside `Graded quiz`.
-- Custom date pickers, competing button variants (more than primary / secondary / subtle-danger / ghost / link), or multiple competing card shadows.
-- Unbounded text colour or background hexes outside the token blocks.
+- WCAG AA target across every surface; complete keyboard path in logical order (`Tab`, `Shift+Tab`, `Enter`, `Escape`).
+- Focus moves to the main `<h1 tabindex="-1">` on route change, into overlays on open, and returns to the trigger on close.
+- Every icon-only control has an explicit `aria-label`; every form input has a visible label, never placeholder-only.
+- Focus rings are `2px solid var(--accent)` with `2px` offset and are never removed.

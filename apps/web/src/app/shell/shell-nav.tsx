@@ -56,15 +56,15 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
           onClick={onNavigate}
           className="group flex items-center gap-3 self-start rounded-[var(--radius-sm)] outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         >
-          <BrandMark size={38} className="transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.04]" />
+          <BrandMark size={32} />
           <span className="flex min-w-0 flex-col">
-            <span className="font-display text-[27px] font-semibold leading-none tracking-[-0.035em] text-ink">Beez</span>
-            <span className="type-eyebrow mt-1 text-[9.5px] tracking-[0.19em]">{copy('shell.brand.tagline')}</span>
+            <span className="text-[22px] font-bold leading-none tracking-[-0.03em] text-ink">Beez</span>
+            <span className="type-label mt-1 text-muted">{copy('shell.brand.tagline')}</span>
           </span>
         </Link>
 
         {workspaces.length > 0 ? (
-          <div className="rounded-[var(--radius-md)] border border-line bg-raised/70 p-3 shadow-[inset_0_1px_0_0_var(--highlight)]">
+          <div className="rounded-[var(--radius-md)] border border-line bg-raised p-3">
             <SelectField
               label={LABEL.activeWorkspace}
               value={workspaces.some((workspace) => workspace.id === selectValue) ? selectValue : null}
@@ -84,7 +84,7 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
         ) : null}
       </div>
 
-      <nav aria-label={LABEL.navigation} className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+      <nav aria-label={LABEL.navigation} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -96,10 +96,10 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'nav-link group relative flex items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2.5 type-body transition-colors duration-150 ease-[var(--ease-out)]',
+                      'nav-link group relative flex min-h-11 items-center gap-3 rounded-[var(--radius-sm)] pl-4 pr-3 py-2.5 type-body transition-colors duration-150 ease-[var(--ease-out)]',
                       isActive
-                        ? 'bg-accent-soft font-semibold text-accent shadow-[inset_0_1px_0_0_var(--highlight)]'
-                        : 'text-muted hover:bg-raised hover:text-ink',
+                        ? 'bg-accent-soft font-semibold text-accent'
+                        : 'text-muted hover:bg-subtle hover:text-ink',
                     )
                   }
                 >

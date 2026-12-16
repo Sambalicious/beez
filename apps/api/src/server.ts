@@ -32,7 +32,7 @@ import {
   importWorkspace,
   listWorkspaces,
   refineMission,
-} from './workspaces';
+} from './engine/workspaces';
 import { getToday, skipStage3 } from './engine/today';
 import { completeQuiz, createQuiz, getQuiz, submitAnswer } from './engine/quizzes';
 import {

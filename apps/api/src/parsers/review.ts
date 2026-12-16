@@ -1,18 +1,12 @@
 import type { ParseWarning } from '@beez/contracts';
-import { addLocalDays } from '../dates';
+import {
+  nextReviewItemNumber as nextReviewNumberForRows,
+  type ReviewRow,
+  type ReviewStage,
+} from '../domain/review-schedule';
 
-export type ActiveReviewStage = '1d' | '3d' | '7d';
-export type ReviewStage = ActiveReviewStage | 'retired';
-
-export interface ReviewRow {
-  itemNumber: number;
-  correction: string;
-  sourceRef: string | null;
-  stage: ReviewStage;
-  nextReview: string;
-  misses: number;
-  retiredOn: string | null;
-}
+export type { ReviewRow, ReviewStage } from '../domain/review-schedule';
+export { advanceRow, resetRow } from '../domain/review-schedule';
 
 export interface ParsedReview {
   preamble: string;
@@ -317,72 +311,5 @@ export function serializeReview(doc: ParsedReview): string {
 }
 
 export function nextReviewItemNumber(doc: ParsedReview): number {
-  let max = 0;
-  for (const row of doc.active) max = Math.max(max, row.itemNumber);
-  for (const row of doc.retired) max = Math.max(max, row.itemNumber);
-  return max + 1;
-}
-
-export interface ReviewTransitionResult {
-  action: 'advanced' | 'retired' | 'reset' | 'created';
-  itemNumber: number;
-  previousStage: ActiveReviewStage | null;
-  newStage: ReviewStage;
-  nextReview: string;
-  misses: number;
-}
-
-export function resetRow(row: ReviewRow, localDate: string): ReviewTransitionResult {
-  const previousStage: ActiveReviewStage =
-    row.stage === 'retired' ? '1d' : row.stage;
-  row.stage = '1d';
-  row.nextReview = addLocalDays(localDate, 1);
-  row.misses += 1;
-  return {
-    action: 'reset',
-    itemNumber: row.itemNumber,
-    previousStage,
-    newStage: row.stage,
-    nextReview: row.nextReview,
-    misses: row.misses,
-  };
-}
-
-export function advanceRow(row: ReviewRow, localDate: string): ReviewTransitionResult {
-  const previousStage: ActiveReviewStage = row.stage === 'retired' ? '1d' : row.stage;
-  if (previousStage === '1d') {
-    row.stage = '3d';
-    row.nextReview = addLocalDays(localDate, 3);
-    return {
-      action: 'advanced',
-      itemNumber: row.itemNumber,
-      previousStage,
-      newStage: row.stage,
-      nextReview: row.nextReview,
-      misses: row.misses,
-    };
-  }
-  if (previousStage === '3d') {
-    row.stage = '7d';
-    row.nextReview = addLocalDays(localDate, 7);
-    return {
-      action: 'advanced',
-      itemNumber: row.itemNumber,
-      previousStage,
-      newStage: row.stage,
-      nextReview: row.nextReview,
-      misses: row.misses,
-    };
-  }
-  row.stage = 'retired';
-  row.nextReview = 'retired';
-  row.retiredOn = localDate;
-  return {
-    action: 'retired',
-    itemNumber: row.itemNumber,
-    previousStage,
-    newStage: 'retired',
-    nextReview: 'retired',
-    misses: row.misses,
-  };
+  return nextReviewNumberForRows([...doc.active, ...doc.retired]);
 }

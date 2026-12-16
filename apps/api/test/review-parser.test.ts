@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import {
   extractRetrievalPrompt,
   parseReview,
-  resetRow,
   serializeReview,
   splitRowCells,
   type ParsedReview,
   type ReviewRow,
 } from '../src/parsers/review';
+import { resetRow } from '../src/domain/review-schedule';
 import { FIXTURE_WORKSPACE_DIR } from './helpers';
 
 const fixtureReview = readFileSync(join(FIXTURE_WORKSPACE_DIR, 'REVIEW.md'), 'utf8');

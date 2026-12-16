@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import {
-  advanceRow,
-  nextReviewItemNumber,
-  parseReview,
-  resetRow,
-  type ReviewRow,
-} from '../src/parsers/review';
+import { nextReviewItemNumber, parseReview } from '../src/parsers/review';
+import { advanceRow, resetRow, type ReviewRow } from '../src/domain/review-schedule';
 import { parseNotesSessionLog, appendSessionLog } from '../src/parsers/notes';
 import { addLocalDays } from '../src/dates';
-import { computeStreak, computeMasteryPercent, sortTimeline } from '../src/engine/dashboard';
+import { computeStreak, computeMasteryPercent } from '../src/domain/progress';
+import { sortTimeline } from '../src/engine/dashboard';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIXTURE_WORKSPACE_DIR } from './helpers';

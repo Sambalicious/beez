@@ -1,9 +1,13 @@
-import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 export type ResolvedTheme = 'dark' | 'light';
 
-const STORAGE_KEY = 'beez.theme';
+export const THEME_STORAGE_KEY = 'beez.theme';
+export const THEME_COLORS: Record<ResolvedTheme, string> = {
+  dark: '#0e0f11',
+  light: '#f6f6f4',
+};
 
 export interface ThemeContextValue {
   preference: ThemePreference;
@@ -15,7 +19,7 @@ export const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function readPreference(): ThemePreference {
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (stored === 'dark' || stored === 'light' || stored === 'system') return stored;
   } catch {
     // Storage may be unavailable in private windows or tests.
@@ -32,6 +36,15 @@ function resolveTheme(preference: ThemePreference): ResolvedTheme {
   }
 }
 
+function applyTheme(next: ResolvedTheme): void {
+  const root = document.documentElement;
+  root.dataset.theme = next;
+  root.style.colorScheme = next;
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+    meta.setAttribute('content', THEME_COLORS[next]);
+  });
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readPreference);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => resolveTheme(readPreference()));
@@ -40,9 +53,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       const next = resolveTheme(preference);
       setResolvedTheme(next);
-      const root = document.documentElement;
-      root.dataset.theme = next;
-      root.style.colorScheme = next;
+      applyTheme(next);
     };
     apply();
     if (preference !== 'system') return undefined;
@@ -64,7 +75,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setPreference: (next) => {
         setPreferenceState(next);
         try {
-          window.localStorage.setItem(STORAGE_KEY, next);
+          window.localStorage.setItem(THEME_STORAGE_KEY, next);
         } catch {
           // Theme still applies for this session when storage is blocked.
         }
@@ -74,4 +85,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+export function useTheme(): ThemeContextValue {
+  const context = useContext(ThemeContext);
+  if (!context) throw new Error('useTheme must be used inside ThemeProvider');
+  return context;
 }

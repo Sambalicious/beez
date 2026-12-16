@@ -10,7 +10,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { copy, LABEL, label } from '../../../shared/copy/copy';
-import { errorMessage, isApiError } from '../../../shared/api/client';
+import { errorMessage, isApiError } from '../../../shared/errors';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
@@ -198,7 +198,7 @@ export function TodayPage() {
 
         {quizError ? <AlertPanel tone="danger">{quizError}</AlertPanel> : null}
 
-        <StageCard step="01" title={copy('today.stage1.title')} chip={stage1Chip} description={stage1Explanation}>
+        <StageCard title={copy('today.stage1.title')} chip={stage1Chip} description={stage1Explanation}>
           {stage1.status === 'active' ? (
             <div className="flex flex-col items-start gap-2">
               <Button
@@ -214,7 +214,6 @@ export function TodayPage() {
         </StageCard>
 
         <StageCard
-          step="02"
           title={copy('today.stage2.title')}
           chip={stage2Chip}
           description={
@@ -250,7 +249,6 @@ export function TodayPage() {
         </StageCard>
 
         <StageCard
-          step="03"
           title={copy('today.stage3.title')}
           chip={stage3Chip}
           description={
@@ -308,7 +306,7 @@ function DuePreviewList({ items, totalDue }: { items: DueReviewPreview[]; totalD
     <div>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {visible.map((item) => (
-          <li key={item.itemNumber} className="min-w-0 rounded-[var(--radius-sm)] border border-line bg-subtle/55 px-3.5 py-3">
+          <li key={item.itemNumber} className="min-w-0 rounded-[var(--radius-sm)] border border-line bg-subtle px-3.5 py-3">
             <div className="flex min-w-0 items-start gap-2.5">
               <span className="type-mono shrink-0 rounded-[var(--radius-pill)] border border-line bg-raised px-2 py-0.5 text-muted">
                 #{item.itemNumber}

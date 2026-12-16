@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { ThemeProvider } from '../shared/ui/theme-provider';
+import { ThemeProvider } from '../shared/hooks/useTheme';
 import { ToastProvider } from '../shared/ui/toast';
 import { createAppQueryClient } from './query-client';
 

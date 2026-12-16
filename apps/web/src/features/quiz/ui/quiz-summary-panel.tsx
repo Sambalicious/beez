@@ -15,12 +15,12 @@ export function QuizSummaryPanel({ workspaceId, completion }: QuizSummaryPanelPr
   const { score, filesWritten, learningRecord, warnings } = completion;
 
   return (
-    <section className="card card-feature flex flex-col gap-5 p-5 md:p-8" aria-labelledby="quiz-summary-heading">
+    <section className="card flex flex-col gap-5 p-5 md:p-8" aria-labelledby="quiz-summary-heading">
       <div className="flex items-center gap-3.5">
         <span className="icon-tile" data-tone="success">
           <CheckCircle2 size={22} strokeWidth={1.75} aria-hidden="true" />
         </span>
-        <h1 id="quiz-summary-heading" tabIndex={-1} className="type-display m-0 break-words text-[30px]">
+        <h1 id="quiz-summary-heading" tabIndex={-1} className="type-h1 m-0 break-words text-[24px]">
           {copy('quiz.summary.heading')}
         </h1>
       </div>
@@ -34,11 +34,11 @@ export function QuizSummaryPanel({ workspaceId, completion }: QuizSummaryPanelPr
           <dt className="type-label text-muted">{LABEL.missedLabel}</dt>
           <dd className="type-display tabular m-0 mt-2 text-[30px] leading-none text-danger">{score.missedCount}</dd>
         </div>
-        <div className="rounded-[var(--radius-md)] border border-line bg-subtle/60 p-4">
+        <div className="rounded-[var(--radius-md)] border border-line bg-subtle p-4">
           <dt className="type-label text-muted">{LABEL.skippedLabel}</dt>
           <dd className="type-display tabular m-0 mt-2 text-[30px] leading-none">{score.skippedCount}</dd>
         </div>
-        <div className="rounded-[var(--radius-md)] border border-line bg-subtle/60 p-4">
+        <div className="rounded-[var(--radius-md)] border border-line bg-subtle p-4">
           <dt className="type-label text-muted">{LABEL.totalLabel}</dt>
           <dd className="type-display tabular m-0 mt-2 text-[30px] leading-none">{score.totalCount}</dd>
         </div>

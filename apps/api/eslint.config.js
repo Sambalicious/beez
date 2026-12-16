@@ -14,4 +14,82 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
+  {
+    files: ['src/domain/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*', 'hono', '@hono/*', 'zod', '../*', '../../*'],
+              message: 'API domain must stay pure: only @beez/contracts and local domain modules.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/parsers/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'hono',
+                '@hono/*',
+                'node:fs',
+                'node:fs/*',
+                '**/engine/**',
+                '**/server*',
+                '**/db*',
+                '**/store*',
+                '**/context*',
+                '**/ai/**',
+                '**/workspaces*',
+                '**/fs-utils*',
+                '**/lock*',
+              ],
+              message: 'parsers are pure transformations: no HTTP, storage, AI, or application-service imports.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/engine/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['hono', '@hono/*', '**/server*'],
+              message: 'engine services are application use cases and must not depend on HTTP transport.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/ai/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/engine/**', '**/server*', '**/db*', '**/store*', '**/context*', '**/workspaces*'],
+              message: 'AI adapters must not depend on HTTP routes, storage, or application services.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

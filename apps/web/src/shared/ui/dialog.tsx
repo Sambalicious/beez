@@ -12,7 +12,7 @@ const SIZE_CLASSES = {
 } as const;
 
 const OVERLAY_CLASS =
-  'fixed inset-0 z-40 bg-[var(--overlay)] backdrop-blur-[3px] transition-opacity duration-200 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-150 motion-reduce:transition-none';
+  'fixed inset-0 z-40 bg-[var(--overlay)] transition-opacity duration-200 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-150 motion-reduce:transition-none';
 
 const PANEL_CLASS =
   'border border-line bg-raised text-ink shadow-[var(--shadow-overlay)]';
@@ -32,13 +32,13 @@ export function Dialog({ open, onOpenChange, title, children, size = 'md', dismi
       <DialogBackdrop className={OVERLAY_CLASS} />
       <DialogContent
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-lg)] outline-none transition-[opacity,scale] duration-200 ease-[var(--ease-out)] data-starting-style:scale-[0.97] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-150 motion-reduce:transition-none',
+          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-lg)] outline-none transition-[opacity,scale] duration-200 ease-[var(--ease-out)] data-starting-style:scale-[0.97] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-150 motion-reduce:transition-none',
           PANEL_CLASS,
           SIZE_CLASSES[size],
         )}
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-subtle/60 px-5 py-4 md:px-6">
-          <DialogTitle className="type-h1 m-0 min-w-0 break-words text-[23px]">{title}</DialogTitle>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3.5 md:px-6">
+          <DialogTitle className="type-h1 m-0 min-w-0 break-words text-[20px]">{title}</DialogTitle>
           <DialogClose
             render={<Button variant="ghost" size="icon" className="shrink-0" />}
             aria-label={ARIA.overlayClose}
@@ -76,15 +76,15 @@ export function SideDrawer({
       <DialogBackdrop className={OVERLAY_CLASS} />
       <DialogContent
         className={cn(
-          'fixed inset-y-0 z-50 flex h-full w-full flex-col overflow-hidden border-line bg-raised text-ink shadow-[var(--shadow-overlay)] outline-none transition-[opacity,transform] duration-200 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-150 motion-reduce:transition-none',
+          'fixed inset-y-0 z-50 flex h-dvh w-full flex-col overflow-hidden border-line bg-raised pb-[env(safe-area-inset-bottom,0px)] pt-[env(safe-area-inset-top,0px)] text-ink shadow-[var(--shadow-overlay)] outline-none transition-[opacity,transform] duration-200 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-150 motion-reduce:transition-none',
           side === 'right'
             ? 'right-0 border-l data-starting-style:translate-x-4 data-ending-style:translate-x-4'
             : 'left-0 border-r data-starting-style:-translate-x-4 data-ending-style:-translate-x-4',
           className,
         )}
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-subtle/60 px-5 py-4">
-          <DialogTitle className="type-h1 m-0 min-w-0 break-words text-[22px]">{title}</DialogTitle>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+          <DialogTitle className="type-h1 m-0 min-w-0 break-words text-[20px]">{title}</DialogTitle>
           <DialogClose render={<Button variant="ghost" size="icon" className="shrink-0" />} aria-label={closeLabel}>
             <X size={18} strokeWidth={1.75} aria-hidden="true" />
           </DialogClose>

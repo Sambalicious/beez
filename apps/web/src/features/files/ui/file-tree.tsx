@@ -2,7 +2,8 @@ import type { WorkspaceFileEntry } from '@beez/contracts';
 import { cn } from 'cn';
 import { LABEL } from '../../../shared/copy/copy';
 import { TextField } from '../../../shared/ui/field';
-import { filterFiles, groupFiles } from '../domain/files-labels';
+import { filterFiles, groupFiles } from '../domain/file-rules';
+import { FILE_GROUP_LABELS } from './file-group-label';
 
 interface FileTreeProps {
   files: WorkspaceFileEntry[];
@@ -30,9 +31,8 @@ export function FileTree({ files, selectedPath, filter, onFilterChange, onSelect
         <nav aria-label={LABEL.filesTab} className="flex flex-col gap-4">
           {groups.map((group) => (
             <div key={group.group}>
-              <p className="type-eyebrow m-0 mb-1.5 flex items-center gap-2 text-[10px]">
-                <span className="h-1 w-1 rounded-full bg-accent/70" aria-hidden="true" />
-                {group.label}
+              <p className="type-label m-0 mb-1.5 text-muted">
+                {FILE_GROUP_LABELS[group.group]}
               </p>
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {group.files.map((file) => {
@@ -45,9 +45,9 @@ export function FileTree({ files, selectedPath, filter, onFilterChange, onSelect
                         aria-current={selected ? 'true' : undefined}
                         title={file.path}
                         className={cn(
-                          'block w-full truncate rounded-[var(--radius-sm)] px-2.5 py-1.5 text-left type-body transition-colors',
+                          'block min-h-9 w-full truncate rounded-[var(--radius-sm)] px-2.5 py-1.5 text-left type-body transition-colors',
                           selected
-                            ? 'bg-accent-soft font-medium text-accent shadow-[inset_2px_0_0_0_var(--accent)]'
+                            ? 'bg-accent-soft font-semibold text-accent'
                             : 'text-ink/85 hover:bg-subtle hover:text-ink',
                         )}
                       >

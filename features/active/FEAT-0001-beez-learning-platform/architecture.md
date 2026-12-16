@@ -247,6 +247,34 @@ This design is tuned for a single learner with 1 to 20 workspaces, up to ~500 le
 - Automated hands-on terminal/Docker/AWS lab sandboxes inside Beez.
 - AI-assisted glossary promotion and adaptive weak-spot mini-drills.
 
+### Clean architecture boundaries
+
+Dependencies point inward: delivery and adapters depend on application use cases, use cases depend on pure domain rules, and domain rules depend on nothing but `@beez/contracts` and sibling domain modules. Boundaries are enforced by ESLint `no-restricted-imports` rules and architecture tests in `apps/web/src/test/architecture.test.ts` and `apps/api/test/architecture.test.ts`.
+
+**Web (`apps/web/src`), feature-sliced clean architecture**
+
+| Layer | Location | Owns | May import | Must not import |
+|---|---|---|---|---|
+| Domain | `features/<slice>/domain/` | Pure rules, validation, formatters over contract types, path/href builders | `@beez/contracts`, sibling domain modules | React, TanStack Query, UI SDK, UI primitives, copy/labels, icons, API adapters, hooks |
+| Application | `features/<slice>/hooks/`, `shared/hooks/` | Query/mutation orchestration, screen state, page use cases (open workspace, reveal folder, theme) | API adapters, domain, shared errors/format helpers, React, TanStack Query | UI components, icons, copy presets, `shared/api` internals |
+| Transport adapters | `features/<slice>/api/`, `shared/api/client.ts` | `fetch` calls and wire request/response types only | `shared/api/client`, contracts | React, hooks, UI, copy, shared UI |
+| Presentation | `features/<slice>/ui/`, `shared/ui/`, `app/` | React views, labels, icon and tone maps, component composition | Hooks, domain, shared errors/format/copy, contracts | Feature API adapters, `shared/api` |
+| Shared kernel | `shared/copy/`, `shared/errors.ts`, `shared/format.ts`, `shared/desktop/` | Copy strings, API error helpers, formatting, Electron bridge wrapper | Contracts and runtime globals | Features, UI, hooks, API adapters |
+
+UI label, icon, and status-tone specs live beside the UI that renders them (`dashboard/ui/dashboard-presenters.ts`, `files/ui/file-group-label.ts`, `quiz/ui/quiz-copy.ts`, `workspaces/ui/mission-error-copy.ts`, `workspaces/ui/import-error-copy.ts`), never in `domain/`. Pages delegate workspace open/reveal flows to hooks rather than calling `shared/api` or the desktop bridge directly.
+
+**API (`apps/api/src`), layered monolith**
+
+| Layer | Location | Owns | Must not import |
+|---|---|---|---|
+| Domain | `domain/` | Pure date math, spaced-review transitions (`advanceRow`, `resetRow`, next item number), streak and mastery calculations | Node builtins, Hono, Zod, storage, AI, parsers, use cases |
+| Parsers | `parsers/` | Tolerant pure transformations between plain-text `/teach` files, AI JSON, and typed structures; HTML sanitization | `node:fs`, storage, AI, application services, HTTP |
+| Application use cases | `engine/` | Today session, quizzes, lessons, files, dashboard, workspace lifecycle and import; orchestrate domain, parsers, storage, and AI through `Services` | Hono, route modules, server startup |
+| Ports and adapters | `context.ts` (`Services` composition), `db.ts`, `store.ts`, `fs-utils.ts`, `lock.ts`, `ai/` | SQLite index, JSON sidecar store, atomic file writes, per-workspace mutex, provider adapters and gateway | Use cases (`engine/`), routes, server |
+| Delivery / composition | `server.ts`, `index.ts`, `errors.ts` | Hono routes, Zod request validation, HTTP error mapping, server startup, dependency assembly | Domain rules duplicated in routes |
+
+API root files are limited to composition, delivery, and adapters (`index.ts`, `server.ts`, `context.ts`, `errors.ts`, `dates.ts` re-export, `db.ts`, `store.ts`, `fs-utils.ts`, `lock.ts`). All use cases live under `engine/`.
+
 ### Public routes changed
 
 no

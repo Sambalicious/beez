@@ -18,7 +18,7 @@ import { cn } from 'cn';
 import { Check, ChevronDown } from 'lucide-react';
 
 const CONTROL_CLASS =
-  'flex min-h-10 w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 type-body text-ink shadow-[inset_0_1px_0_0_var(--highlight)] outline-none transition-[border-color,box-shadow,background-color] duration-150 ease-[var(--ease-out)] placeholder:text-muted/70 hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border-strong))] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger';
+  'flex min-h-11 w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 type-body text-ink outline-none transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] placeholder:text-muted/70 hover:border-[color-mix(in_srgb,var(--ink)_28%,var(--border-strong))] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger';
 
 interface TextFieldProps extends Omit<ComponentProps<typeof InputPrimitive>, 'id' | 'className'> {
   label: string;
@@ -147,7 +147,7 @@ export function SelectField({
       >
         <SelectTrigger
           className={cn(
-            'flex min-h-10 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-left type-body text-ink shadow-[inset_0_1px_0_0_var(--highlight)] outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-[var(--ease-out)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border-strong))] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-open:border-accent data-open:shadow-[0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)] data-placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger',
+            'flex min-h-11 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-left type-body text-ink outline-none transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] hover:border-[color-mix(in_srgb,var(--ink)_28%,var(--border-strong))] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-open:border-accent data-placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger',
             className,
           )}
         >
@@ -157,7 +157,7 @@ export function SelectField({
         <SelectContent
           sideOffset={6}
           align="start"
-          className="z-50 max-h-[var(--available-height)] min-w-[var(--anchor-width)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-line bg-raised p-1.5 text-ink shadow-[var(--shadow-overlay)] outline-none transition-opacity duration-150 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0"
+          className="z-50 max-h-[var(--available-height)] min-w-[var(--anchor-width)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-line-strong bg-raised p-1.5 text-ink shadow-[var(--shadow-overlay)] outline-none transition-opacity duration-150 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0"
         >
           {entries.map((entry, entryIndex) => {
             const optionClass =
@@ -165,7 +165,7 @@ export function SelectField({
             if (isGroup(entry)) {
               return (
                 <SelectGroup key={`${entry.label}-${entryIndex}`} className="flex flex-col">
-                  <SelectGroupLabel className="px-2.5 pb-1 pt-2 type-eyebrow">{entry.label}</SelectGroupLabel>
+                  <SelectGroupLabel className="px-2.5 pb-1 pt-2 type-label text-muted">{entry.label}</SelectGroupLabel>
                   {entry.options.map((option) => (
                     <SelectItem
                       key={option.value}

@@ -32,14 +32,4 @@ export const TIMELINE_TYPE_SPEC: Record<TimelineEventType, { icon: LucideIcon; l
   retired_review: { icon: CheckCircle2, label: LABEL.timelineRetired },
 };
 
-export function timelineHref(workspaceId: string, event: TimelineEvent): string {
-  if (event.type === 'lesson') {
-    return event.lessonId
-      ? `/w/${workspaceId}/lessons/${event.lessonId}`
-      : `/w/${workspaceId}/lessons`;
-  }
-  if (event.targetPath) {
-    return `/w/${workspaceId}/files?path=${encodeURIComponent(event.targetPath)}`;
-  }
-  return `/w/${workspaceId}/files`;
-}
+export type { TimelineEvent };

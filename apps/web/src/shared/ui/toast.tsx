@@ -27,9 +27,9 @@ const TOAST_ICONS = {
 } as const;
 
 const TOAST_CLASSES = {
-  success: 'border-success/30 bg-success-soft text-success',
-  info: 'border-info/30 bg-info-soft text-info',
-  danger: 'border-danger/30 bg-danger-soft text-danger',
+  success: 'border-success/35 text-success',
+  info: 'border-info/35 text-info',
+  danger: 'border-danger/35 text-danger',
 } as const;
 
 const TOAST_DURATION_MS = 4000;
@@ -69,7 +69,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         side="bottom"
         align="end"
         aria-label={ARIA.toastRegion}
-        className="pointer-events-none z-[60] m-4 w-[min(24rem,calc(100vw-2rem))] [&>ol]:flex [&>ol]:flex-col-reverse [&>ol]:gap-2"
+        className="pointer-events-none z-[60] m-4 mb-[calc(1rem+env(safe-area-inset-bottom,0px))] w-[min(24rem,calc(100vw-2rem))] [&>ol]:flex [&>ol]:flex-col-reverse [&>ol]:gap-2"
       >
         {(item) => {
           const tone = toneForType(item.type);
@@ -77,7 +77,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <Toast
               className={cn(
-                'toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-[var(--radius-md)] border px-4 py-3 type-body shadow-[var(--shadow-overlay)]',
+                'toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-[var(--radius-md)] border bg-raised px-4 py-3 type-body text-ink shadow-[var(--shadow-overlay)]',
                 TOAST_CLASSES[tone],
               )}
             >
@@ -85,7 +85,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <ToastTitle className="min-w-0 flex-1 break-words font-medium" />
               <ToastClose
                 aria-label={ARIA.toastDismiss}
-                className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), '-my-1 -mr-1 h-8 w-8 shrink-0 text-current hover:bg-current/10 hover:text-current')}
+                className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), '-my-1 -mr-1 h-10 w-10 shrink-0 text-muted hover:bg-subtle hover:text-ink')}
               >
                 <X size={15} strokeWidth={1.75} aria-hidden="true" />
               </ToastClose>

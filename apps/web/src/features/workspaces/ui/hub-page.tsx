@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import type { ImportWorkspaceResponse, WorkspaceSummary } from '@beez/contracts';
 import { TriangleAlert } from 'lucide-react';
 import { copy, LABEL, fill } from '../../../shared/copy/copy';
-import { ApiError, errorMessage } from '../../../shared/api/client';
+import { errorMessage } from '../../../shared/errors';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
@@ -16,15 +15,13 @@ import { CreateWorkspaceDialog } from './create-workspace-dialog';
 import { ImportWorkspaceDialog } from './import-workspace-dialog';
 import { useWorkspaces } from '../hooks/useWorkspaces';
 import { useDeleteWorkspace } from '../hooks/useDeleteWorkspace';
-import { getWorkspace } from '../api/workspaces-api';
-import { workspaceKeys } from '../hooks/workspaceKeys';
 import { readActiveWorkspaceId, setActiveWorkspaceId, useActiveWorkspaceId } from '../hooks/useActiveWorkspace';
+import { useOpenWorkspace } from '../hooks/useOpenWorkspace';
 
 type DialogKind = 'create' | 'import' | null;
 
 export function HubPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const activeId = useActiveWorkspaceId();
   const workspacesQuery = useWorkspaces();
@@ -32,36 +29,11 @@ export function HubPage() {
 
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [importResult, setImportResult] = useState<ImportWorkspaceResponse | null>(null);
-  const [missingWorkspace, setMissingWorkspace] = useState<WorkspaceSummary | null>(null);
-  const [switchError, setSwitchError] = useState<string | null>(null);
+  const { openWorkspace, missingWorkspace, switchError, clearMissing } = useOpenWorkspace();
   const [removeTarget, setRemoveTarget] = useState<WorkspaceSummary | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
   const workspaces = workspacesQuery.data?.workspaces ?? [];
-
-  const selectWorkspace = async (workspace: WorkspaceSummary) => {
-    setSwitchError(null);
-    if (!workspace.directoryExists) {
-      setMissingWorkspace(workspace);
-      return;
-    }
-    try {
-      await queryClient.fetchQuery({
-        queryKey: workspaceKeys.detail(workspace.id),
-        queryFn: ({ signal }) => getWorkspace(workspace.id, signal),
-        staleTime: 0,
-      });
-      setActiveWorkspaceId(workspace.id);
-      setMissingWorkspace(null);
-      navigate(`/w/${workspace.id}/today`);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'WORKSPACE_DIR_MISSING') {
-        setMissingWorkspace(workspace);
-        return;
-      }
-      setSwitchError(errorMessage(error, 'Could not open that workspace. Try again.'));
-    }
-  };
 
   const handleCreated = (workspace: WorkspaceSummary) => {
     setDialog(null);
@@ -93,7 +65,7 @@ export function HubPage() {
       onSuccess: () => {
         if (readActiveWorkspaceId() === removeTarget.id) setActiveWorkspaceId(null);
         setRemoveTarget(null);
-        setMissingWorkspace(null);
+        clearMissing();
         pushToast({ message: `Removed ${removeTarget.displayName}.`, tone: 'info' });
       },
       onError: (error) => setRemoveError(errorMessage(error, 'Could not remove that workspace. Try again.')),
@@ -191,7 +163,7 @@ export function HubPage() {
                 workspace={workspace}
                 isActive={workspace.id === activeId}
                 onSelect={(target) => {
-                  void selectWorkspace(target);
+                  void openWorkspace(target);
                 }}
                 onRemove={openRemoveDialog}
               />

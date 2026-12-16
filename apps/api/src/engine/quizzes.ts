@@ -36,15 +36,14 @@ import {
   parseNotesSessionLog,
 } from '../parsers/notes';
 import {
-  advanceRow,
   extractRetrievalPrompt,
   nextReviewItemNumber,
   parseReview,
-  resetRow,
   serializeReview,
   type ParsedReview,
   type ReviewRow,
 } from '../parsers/review';
+import { advanceRow, resetRow } from '../domain/review-schedule';
 import { renderMission, parseMission } from '../parsers/mission';
 import { slugify } from '../parsers/topic';
 import {

@@ -1,9 +1,6 @@
-import { useId } from 'react';
 import { cn } from 'cn';
 
 export function BrandMark({ size = 36, className }: { size?: number; className?: string }) {
-  const gradientId = `beez-honey-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-
   return (
     <svg
       viewBox="0 0 40 40"
@@ -13,30 +10,21 @@ export function BrandMark({ size = 36, className }: { size?: number; className?:
       aria-hidden="true"
       className={cn('shrink-0', className)}
     >
-      <defs>
-        <linearGradient id={gradientId} x1="6" y1="4" x2="35" y2="37" gradientUnits="userSpaceOnUse">
-          <stop stopColor="var(--accent)" />
-          <stop offset="0.58" stopColor="var(--accent)" />
-          <stop offset="1" stopColor="var(--accent-2)" />
-        </linearGradient>
-      </defs>
       <path
-        d="M20 2.75 35.25 11.5v17L20 37.25 4.75 28.5v-17L20 2.75Z"
-        fill="color-mix(in srgb, var(--accent) 8%, var(--surface-raised))"
-        stroke={`url(#${gradientId})`}
-        strokeWidth="1.7"
+        d="M20 3.25 34.75 11.75v16.5L20 36.75 5.25 28.25v-16.5L20 3.25Z"
+        fill="var(--accent-soft)"
+        stroke="var(--accent)"
+        strokeWidth="1.8"
         strokeLinejoin="round"
       />
       <path
-        d="M20 10.4 29 15.6v10.2l-9 5.2-9-5.2V15.6l9-5.2Z"
-        fill="color-mix(in srgb, var(--accent) 18%, transparent)"
-        stroke={`url(#${gradientId})`}
-        strokeWidth="1.35"
+        d="M20 10.75 28.5 15.65v9.7L20 30.25l-8.5-4.9v-9.7l8.5-4.9Z"
+        fill="var(--accent)"
+        stroke="var(--accent)"
+        strokeWidth="1.4"
         strokeLinejoin="round"
       />
-      <circle cx="20" cy="21" r="2.7" fill="var(--accent)" />
-      <circle cx="20" cy="21" r="5.2" stroke="var(--accent)" strokeOpacity="0.32" strokeWidth="1" />
-      <path d="M20 4.4v5.1" stroke="var(--accent)" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="20" cy="20.5" r="2.6" fill="var(--accent-contrast)" />
     </svg>
   );
 }

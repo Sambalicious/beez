@@ -3,14 +3,15 @@ import { Link, useParams } from 'react-router-dom';
 import type { DashboardResponse, TopicMastery, TimelineEvent } from '@beez/contracts';
 import { Archive, Brain, CalendarClock, Clock, Flame } from 'lucide-react';
 import { ARIA, copy, LABEL, label, fill } from '../../../shared/copy/copy';
-import { errorMessage } from '../../../shared/api/client';
+import { errorMessage } from '../../../shared/errors';
 import { formatDate, formatPercent, pluralize } from '../../../shared/format';
 import { Button } from '../../../shared/ui/button';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { EmptyState, ErrorPanel, PageHeading, SectionHeading } from '../../../shared/ui/states';
 import { StatusChip } from '../../../shared/ui/status-chip';
 import { useDashboard } from '../hooks/useDashboard';
-import { RECALL_STATUS_SPEC, TIMELINE_TYPE_SPEC, timelineHref } from '../domain/dashboard-labels';
+import { timelineHref } from '../domain/timeline-links';
+import { RECALL_STATUS_SPEC, TIMELINE_TYPE_SPEC } from './dashboard-presenters';
 
 const INITIAL_TOPIC_LIMIT = 10;
 
@@ -107,16 +108,16 @@ export function ProgressPage() {
 
       <div className="flex flex-col gap-5 md:gap-7">
         <div className="grid gap-4 md:grid-cols-2">
-          <section className="card metric-card p-5" data-tone="accent-two" aria-labelledby="metric-streak">
+          <section className="card metric-card p-5" aria-labelledby="metric-streak">
             <div className="flex items-center gap-3">
-              <span className="icon-tile h-9 w-9 rounded-[var(--radius-sm)]" data-tone="info">
+              <span className="icon-tile h-9 w-9" data-tone="info">
                 <Flame size={18} strokeWidth={1.75} aria-hidden="true" />
               </span>
               <h2 id="metric-streak" className="type-label m-0 text-muted">
                 {copy('dashboard.metric.streak')}
               </h2>
             </div>
-            <p className="type-display tabular m-0 mt-5 text-[42px] leading-none">
+            <p className="type-display tabular m-0 mt-4 text-[36px] leading-none">
               {label('daysValue', { days: data.streak.currentDays })}
             </p>
             <p className="type-label tabular m-0 mt-2 text-muted">
@@ -135,12 +136,12 @@ export function ProgressPage() {
             aria-label={fill(ARIA.dashboardDueLink, { dueCount: data.dueReviewsCount })}
           >
             <div className="flex items-center gap-3">
-              <span className="icon-tile h-9 w-9 rounded-[var(--radius-sm)]" data-tone="warning">
+              <span className="icon-tile h-9 w-9" data-tone="warning">
                 <CalendarClock size={18} strokeWidth={1.75} aria-hidden="true" />
               </span>
               <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.due')}</h2>
             </div>
-            <p className="type-display tabular m-0 mt-5 text-[42px] leading-none">
+            <p className="type-display tabular m-0 mt-4 text-[36px] leading-none">
               {label('dueValue', { count: data.dueReviewsCount })}
             </p>
             <p className="m-0 mt-2">
@@ -174,14 +175,14 @@ export function ProgressPage() {
 
           <section className="card metric-card p-5" data-tone="success" aria-labelledby="metric-retired">
             <div className="flex items-center gap-3">
-              <span className="icon-tile h-9 w-9 rounded-[var(--radius-sm)]" data-tone="success">
+              <span className="icon-tile h-9 w-9" data-tone="success">
                 <Archive size={18} strokeWidth={1.75} aria-hidden="true" />
               </span>
               <h2 id="metric-retired" className="type-label m-0 text-muted">
                 {copy('dashboard.metric.retired')}
               </h2>
             </div>
-            <p className="type-display tabular m-0 mt-5 text-[42px] leading-none">{data.retiredReviewsCount}</p>
+            <p className="type-display tabular m-0 mt-4 text-[36px] leading-none">{data.retiredReviewsCount}</p>
             <p className="type-label m-0 mt-2 text-muted tabular">
               {label('retiredNailed', { count: data.retiredReviewsCount })}
             </p>
@@ -209,7 +210,7 @@ function RecallCardBody({
   return (
     <>
       <div className="flex items-center gap-3">
-        <span className="icon-tile h-9 w-9 rounded-[var(--radius-sm)]" data-tone={tone === 'warning' ? 'warning' : tone === 'success' ? 'success' : 'info'}>
+        <span className="icon-tile h-9 w-9" data-tone={tone === 'warning' ? 'warning' : tone === 'success' ? 'success' : 'info'}>
           <Brain size={18} strokeWidth={1.75} aria-hidden="true" />
         </span>
         <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.recall')}</h2>
@@ -251,7 +252,7 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
                   <span className="type-mono shrink-0 text-accent">{percent}%</span>
                 </div>
                 <div
-                  className="mt-2 h-2 w-full overflow-hidden rounded-[var(--radius-pill)] bg-subtle"
+                  className="mt-2 h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-subtle"
                   role="progressbar"
                   aria-label={topic.topic}
                   aria-valuemin={0}
@@ -259,8 +260,8 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
                   aria-valuenow={percent}
                 >
                   <div
-                    className="h-full rounded-[var(--radius-pill)] bg-[linear-gradient(90deg,var(--accent-2),var(--accent))]"
-                    style={{ width: `${percent}%` }}
+                    className="h-full w-full origin-left rounded-[var(--radius-pill)] bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
+                    style={{ transform: `scaleX(${percent / 100})` }}
                   />
                 </div>
                 <p className="type-label tabular m-0 mt-1.5 text-muted">

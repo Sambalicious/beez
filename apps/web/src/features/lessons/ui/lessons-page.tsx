@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { LessonSummary } from '@beez/contracts';
 import { ArrowUpRight, BookOpen, CheckCircle2, Sparkles, TriangleAlert } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
-import { errorMessage, isApiError } from '../../../shared/api/client';
+import { errorMessage, isApiError } from '../../../shared/errors';
 import { formatDate } from '../../../shared/format';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
@@ -89,7 +89,7 @@ export function LessonsPage() {
       <PageHeading>{copy('lessons.header.title')}</PageHeading>
 
       <div className="flex flex-col gap-6">
-        <section className="card card-feature flex flex-col gap-4 p-5 md:p-7" aria-labelledby="lesson-generator-heading">
+        <section className="card flex flex-col gap-4 p-5 md:p-6" aria-labelledby="lesson-generator-heading">
           <div className="flex items-center gap-3.5">
             <span className="icon-tile">
               <Sparkles size={19} strokeWidth={1.75} aria-hidden="true" />
@@ -219,15 +219,9 @@ function LessonRow({ workspaceId, lesson }: { workspaceId: string; lesson: Lesso
   return (
     <Link
       to={`/w/${workspaceId}/lessons/${lesson.id}`}
-      className="card card-interactive group relative flex min-w-0 flex-col gap-3 overflow-hidden p-5"
+      className="card card-interactive group flex min-w-0 flex-col gap-3 p-5"
       aria-label={`${lesson.numberPadded} ${lesson.title}`}
     >
-      <span
-        aria-hidden="true"
-        className="stage-watermark pointer-events-none absolute -right-1 -bottom-4 hidden text-[92px] sm:block"
-      >
-        {lesson.numberPadded}
-      </span>
       <div className="relative flex items-center justify-between gap-2">
         <span className="type-mono inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-line bg-subtle px-2.5 py-1 text-accent">
           {lesson.numberPadded}
@@ -243,8 +237,8 @@ function LessonRow({ workspaceId, lesson }: { workspaceId: string; lesson: Lesso
           </span>
         </div>
       </div>
-      <h2 className="type-h1 relative m-0 line-clamp-2 text-[23px] [overflow-wrap:anywhere]">{lesson.title}</h2>
-      <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1 type-label text-muted">
+      <h2 className="type-h1 m-0 line-clamp-2 text-[20px] [overflow-wrap:anywhere]">{lesson.title}</h2>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 type-label text-muted">
         {lesson.topicTag ? <span className="break-words">{lesson.topicTag}</span> : null}
         {lesson.topicTag ? <span aria-hidden="true">·</span> : null}
         <span className="tabular">{formatDate(lesson.mtimeIso)}</span>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { CreateWorkspaceResponse, RefineMissionResponse } from '@beez/contracts';
 import { Sparkles } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
-import { errorMessage, fieldErrors } from '../../../shared/api/client';
+import { errorMessage, fieldErrors } from '../../../shared/errors';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
 import { Dialog } from '../../../shared/ui/dialog';
@@ -20,6 +20,7 @@ import {
   type MissionErrors,
   type MissionFormValues,
 } from '../domain/mission-form';
+import { missionFieldErrorCopy } from './mission-error-copy';
 import { ListField } from './list-field';
 
 interface CreateWorkspaceDialogProps {
@@ -44,7 +45,7 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCreated }: CreateW
   const handleRefine = () => {
     setRefineError(null);
     if (!values.why.trim()) {
-      setErrors((current) => ({ ...current, why: copy('form.field.error', { fieldName: 'Why' }) }));
+      setErrors((current) => ({ ...current, why: { code: 'required' } }));
       return;
     }
     refineMutation.mutate(toRefineRequest(values), {
@@ -104,7 +105,7 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCreated }: CreateW
           label={LABEL.name}
           value={values.name}
           maxLength={120}
-          error={errors.name}
+          error={missionFieldErrorCopy('name', errors.name)}
           onChange={(event) => setField('name', event.target.value)}
         />
         <TextAreaField
@@ -112,29 +113,29 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCreated }: CreateW
           value={values.why}
           maxLength={4000}
           rows={4}
-          error={errors.why}
+          error={missionFieldErrorCopy('why', errors.why)}
           onChange={(event) => setField('why', event.target.value)}
         />
         <ListField
           labelText={LABEL.successLooksLike}
           items={values.successCriteria}
-          error={errors.successCriteria}
+          error={missionFieldErrorCopy('successCriteria', errors.successCriteria)}
           onChange={(items) => setField('successCriteria', items)}
         />
         <ListField
           labelText={LABEL.constraints}
           items={values.constraints}
-          error={errors.constraints}
+          error={missionFieldErrorCopy('constraints', errors.constraints)}
           onChange={(items) => setField('constraints', items)}
         />
         <ListField
           labelText={LABEL.outOfScope}
           items={values.outOfScope}
-          error={errors.outOfScope}
+          error={missionFieldErrorCopy('outOfScope', errors.outOfScope)}
           onChange={(items) => setField('outOfScope', items)}
         />
 
-        <div className="card flex flex-col gap-3 bg-subtle p-4">
+        <div className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-line bg-subtle p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="type-label m-0 text-muted">
               Optional. Uses your AI provider and swaps the draft only when you accept.
@@ -176,7 +177,7 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCreated }: CreateW
           ) : null}
         </div>
 
-        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-raised/95 px-5 py-4 backdrop-blur-sm md:-mx-6 md:-mb-6 md:px-6">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-raised px-5 py-4 md:-mx-6 md:-mb-6 md:px-6">
           <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={createMutation.isPending}>
             {LABEL.cancel}
           </Button>

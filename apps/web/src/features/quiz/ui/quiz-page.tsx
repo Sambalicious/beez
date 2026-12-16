@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CompleteQuizResponse, QuizAttempt, QuizQuestionPublic, SubmitAnswerRequest } from '@beez/contracts';
 import { ArrowLeft } from 'lucide-react';
 import { copy, LABEL, label } from '../../../shared/copy/copy';
-import { errorMessage, isApiError } from '../../../shared/api/client';
+import { errorMessage, isApiError } from '../../../shared/errors';
 import { useDelayedFlag } from '../../../shared/hooks/useDelayedFlag';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
@@ -13,7 +13,7 @@ import { ErrorPanel } from '../../../shared/ui/states';
 import { useQuiz } from '../hooks/useQuiz';
 import { useSubmitAnswer } from '../hooks/useSubmitAnswer';
 import { useCompleteQuiz } from '../hooks/useCompleteQuiz';
-import { quizModeLabel } from '../domain/quiz-format';
+import { quizModeLabel } from './quiz-copy';
 import { QuizAnswerForm } from './quiz-answer-form';
 import { QuizFeedbackPanel } from './quiz-feedback-panel';
 import { QuizSummaryPanel } from './quiz-summary-panel';
@@ -233,12 +233,7 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
         </span>
       </div>
 
-      <div className="mb-3 flex items-center gap-2.5" aria-hidden="true">
-        <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_12px_var(--accent)]" />
-        <span className="h-px w-10 bg-gradient-to-r from-accent/80 via-accent/40 to-transparent" />
-      </div>
-
-      <h1 tabIndex={-1} className="type-display m-0 mb-4 break-words text-[30px] md:text-[34px]">
+      <h1 tabIndex={-1} className="type-display m-0 mb-4 break-words text-[28px]">
         {modeLabel}
       </h1>
 
@@ -251,14 +246,14 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
         aria-valuenow={answeredCount}
       >
         <div
-          className="h-full rounded-[var(--radius-pill)] bg-[linear-gradient(90deg,var(--accent-2),var(--accent))] transition-[width] duration-300 ease-[var(--ease-out)]"
-          style={{ width: `${progressPercent}%` }}
+          className="h-full w-full origin-left rounded-[var(--radius-pill)] bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
+          style={{ transform: `scaleX(${progressPercent / 100})` }}
         />
       </div>
 
-      <section className="card card-feature flex flex-col gap-5 p-5 md:p-7" aria-labelledby="quiz-question-prompt">
+      <section className="card flex flex-col gap-5 p-5 md:p-7" aria-labelledby="quiz-question-prompt">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="type-eyebrow text-[10px]">{label('questionHeading', { n: activeIndex + 1 })}</span>
+          <span className="type-label text-muted">{label('questionHeading', { n: activeIndex + 1 })}</span>
           {activeQuestion.reviewItemNumber !== null ? (
             <span className="type-mono rounded-[var(--radius-pill)] border border-line bg-raised px-2.5 py-0.5 text-muted">
               #{activeQuestion.reviewItemNumber}
@@ -266,7 +261,7 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
           ) : null}
         </div>
 
-        <h2 id="quiz-question-prompt" className="type-h1 m-0 break-words text-[26px] md:text-[29px]">
+        <h2 id="quiz-question-prompt" className="type-h1 m-0 break-words text-[24px]">
           {activeQuestion.prompt}
         </h2>
 

@@ -26,11 +26,11 @@ import {
   type WorkspaceDetail,
   type WorkspaceSummary,
 } from '@beez/contracts';
-import { AppError, diskWriteError, validationError } from './errors';
-import { ensureDirSync, randomToken } from './fs-utils';
-import { renderMission } from './parsers/mission';
-import { serializeReview } from './parsers/review';
-import { slugify } from './parsers/topic';
+import { AppError, diskWriteError, validationError } from '../errors';
+import { ensureDirSync, randomToken } from '../fs-utils';
+import { renderMission } from '../parsers/mission';
+import { serializeReview } from '../parsers/review';
+import { slugify } from '../parsers/topic';
 import {
   deleteWorkspaceRows,
   getWorkspaceCounts,
@@ -41,16 +41,16 @@ import {
   reindexWorkspace,
   withTransaction,
   type WorkspaceRecord,
-} from './db';
+} from '../db';
 import {
   nowIso,
   localDateNow,
   requireWorkspaceRecordOnly,
   directoryExists,
   type Services,
-} from './context';
-import { workspaceRootPath, workspacesDir } from './store';
-import { refineMissionResponseSchema, untrustedBlock } from './ai/prompts';
+} from '../context';
+import { workspaceRootPath, workspacesDir } from '../store';
+import { refineMissionResponseSchema, untrustedBlock } from '../ai/prompts';
 
 const INITIAL_REVIEW = serializeReview({ preamble: '# Spaced Review Tracker\n\n', active: [], retired: [], parseWarnings: [] });
 const INITIAL_NOTES = '# Working Notes\n\n## Session log\n';

@@ -1,5 +1,6 @@
 import type { ReadFileResponse } from '@beez/contracts';
-import { ApiError, apiFetch, isApiError } from '../../../shared/api/client';
+import { apiFetch } from '../../../shared/api/client';
+import { ApiError, isApiError } from '../../../shared/errors';
 
 function candidatePaths(relativePath: string): string[] {
   const clean = relativePath.replace(/^\/+/, '');

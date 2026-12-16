@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, ListChecks, MessageSquare, Printer, ShieldAlert } from 'lucide-react';
 import { ARIA, copy, LABEL } from '../../../shared/copy/copy';
-import { errorMessage, isApiError } from '../../../shared/api/client';
+import { errorMessage, isApiError } from '../../../shared/errors';
 import { isHttpsUrl, openExternalSafe } from '../../../shared/desktop/bridge';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
@@ -176,13 +176,13 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
 
   return (
     <div className="mx-auto w-full max-w-[740px]">
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <div className="mb-4 flex flex-col gap-3">
         <div className="min-w-0">
           <Button variant="link" render={<Link to={`/w/${workspaceId}/lessons`} />}>
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
             {LABEL.lessonsBack}
           </Button>
-          <h1 tabIndex={-1} className="type-h1 m-0 mt-1 break-words text-[30px]">
+          <h1 tabIndex={-1} className="type-h1 m-0 mt-1.5 break-words text-[26px]">
             {lesson.numberPadded} · {lesson.title}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -225,7 +225,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
       ) : null}
 
       {lesson.primarySource ? (
-        <div className="card mb-5 flex flex-col gap-1.5 p-4 pl-5">
+        <div className="card mb-5 flex flex-col gap-1.5 p-4">
           <p className="type-label m-0 text-muted">{LABEL.primarySource}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="type-h2 break-words">{lesson.primarySource.title}</span>

@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ArrowLeft, FileText } from 'lucide-react';
 import { LABEL } from '../../../shared/copy/copy';
-import { errorMessage, isApiError } from '../../../shared/api/client';
+import { errorMessage, isApiError } from '../../../shared/errors';
 import { Button } from '../../../shared/ui/button';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Skeleton } from '../../../shared/ui/skeleton';
@@ -33,7 +33,7 @@ export function ReferencePage() {
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
           {LABEL.lessonsBack}
         </Button>
-        <h1 tabIndex={-1} className="type-h1 m-0 mt-1 flex items-center gap-2.5 break-words text-[30px]">
+        <h1 tabIndex={-1} className="type-h1 m-0 mt-1.5 flex items-center gap-2.5 break-words text-[26px]">
           <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
           <span className="break-words">{displayName}</span>
         </h1>

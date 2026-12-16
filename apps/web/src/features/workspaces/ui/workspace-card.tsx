@@ -4,7 +4,7 @@ import { LABEL } from '../../../shared/copy/copy';
 import { formatDate } from '../../../shared/format';
 import { Button } from '../../../shared/ui/button';
 import { StatusChip } from '../../../shared/ui/status-chip';
-import { workspaceCountLine } from '../domain/workspace-summary';
+import { workspaceCountLine } from './workspace-summary';
 
 interface WorkspaceCardProps {
   workspace: WorkspaceSummary;
@@ -26,11 +26,11 @@ export function WorkspaceCard({ workspace, isActive, onSelect, onRemove }: Works
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3.5">
-          <span className="icon-tile" data-tone={isActive ? 'warning' : undefined}>
+          <span className="icon-tile">
             <FolderKanban size={20} strokeWidth={1.75} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h2 className="type-h1 m-0 min-w-0 text-[23px] [overflow-wrap:anywhere]">
+            <h2 className="type-h1 m-0 min-w-0 text-[20px] [overflow-wrap:anywhere]">
               <button
                 type="button"
                 className="text-left underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -50,13 +50,13 @@ export function WorkspaceCard({ workspace, isActive, onSelect, onRemove }: Works
         </div>
         <span
           aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-line bg-subtle text-muted transition-colors group-hover:border-accent/40 group-hover:bg-accent-soft group-hover:text-accent"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-line bg-subtle text-muted transition-colors group-hover:border-line-strong group-hover:text-ink"
         >
           <ArrowUpRight size={17} strokeWidth={1.75} />
         </span>
       </div>
 
-      <div className="flex flex-col gap-1.5 rounded-[var(--radius-sm)] border border-line bg-subtle/55 px-3.5 py-3">
+      <div className="flex flex-col gap-1.5 rounded-[var(--radius-sm)] border border-line bg-subtle px-3.5 py-3">
         <p className="type-label m-0 text-muted tabular">{workspaceCountLine(workspace)}</p>
         <p className="type-label m-0 text-muted tabular">{lastSession}</p>
       </div>

@@ -2,7 +2,7 @@ import type { QuizAttempt } from '@beez/contracts';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { LABEL, label } from '../../../shared/copy/copy';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
-import { missedVerdictText, nailedVerdictText, reviewUpdateText } from '../domain/quiz-format';
+import { missedVerdictText, nailedVerdictText, reviewUpdateText } from './quiz-copy';
 
 export function QuizFeedbackPanel({ attempt }: { attempt: QuizAttempt }) {
   const nailed = attempt.verdict === 'nailed';

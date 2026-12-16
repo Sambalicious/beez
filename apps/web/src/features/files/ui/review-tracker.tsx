@@ -1,7 +1,7 @@
 import type { ReviewItem } from '@beez/contracts';
 import { CheckCircle2, Clock, TriangleAlert } from 'lucide-react';
 import { LABEL } from '../../../shared/copy/copy';
-import { errorMessage } from '../../../shared/api/client';
+import { errorMessage } from '../../../shared/errors';
 import { formatDate } from '../../../shared/format';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Skeleton } from '../../../shared/ui/skeleton';

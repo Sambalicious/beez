@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { FolderOpen } from 'lucide-react';
 import { ARIA, copy, LABEL, fill } from '../../../shared/copy/copy';
-import { errorMessage, isApiError } from '../../../shared/api/client';
-import { getDesktopBridge } from '../../../shared/desktop/bridge';
+import { errorMessage, isApiError } from '../../../shared/errors';
 import { useBeforeUnloadWarning } from '../../../shared/hooks/useBeforeUnloadWarning';
 import { useUnsavedLinkGuard } from '../../../shared/hooks/useUnsavedLinkGuard';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
@@ -14,11 +12,11 @@ import { SelectField } from '../../../shared/ui/field';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '../../../shared/ui/tabs';
 import { ErrorPanel, PageHeading } from '../../../shared/ui/states';
-import { getWorkspace } from '../../workspaces/api/workspaces-api';
-import { workspaceKeys } from '../../workspaces/hooks/workspaceKeys';
 import { useFileContent } from '../hooks/useFileContent';
+import { useRevealWorkspace } from '../hooks/useRevealWorkspace';
 import { useFiles } from '../hooks/useFiles';
-import { filterFiles, groupFiles } from '../domain/files-labels';
+import { filterFiles, groupFiles } from '../domain/file-rules';
+import { FILE_GROUP_LABELS } from './file-group-label';
 import { FileEditor } from './file-editor';
 import { FileTree } from './file-tree';
 import { ReviewTracker } from './review-tracker';
@@ -30,10 +28,8 @@ export function FilesPage() {
   const { workspaceId = '' } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const queryClient = useQueryClient();
   const filesQuery = useFiles(workspaceId);
-
-  const bridge = getDesktopBridge();
+  const { canReveal, revealWorkspace } = useRevealWorkspace(workspaceId);
   const [editorDirty, setEditorDirty] = useState(false);
   const [pendingTarget, setPendingTarget] = useState<PendingTarget | null>(null);
   const [filter, setFilter] = useState('');
@@ -87,19 +83,6 @@ export function FilesPage() {
     setPendingTarget(null);
   };
 
-  const revealWorkspace = async () => {
-    if (!bridge) return;
-    try {
-      const response = await queryClient.fetchQuery({
-        queryKey: workspaceKeys.detail(workspaceId),
-        queryFn: ({ signal }) => getWorkspace(workspaceId, signal),
-      });
-      await bridge.revealWorkspace(response.workspace.rootPath);
-    } catch {
-      // Missing folders surface through the workspace hub alert.
-    }
-  };
-
   const filteredGroups = groupFiles(filterFiles(files, filter));
 
   return (
@@ -111,9 +94,9 @@ export function FilesPage() {
             onClick={() => {
               void revealWorkspace();
             }}
-            disabled={!bridge}
+            disabled={!canReveal}
             aria-label={ARIA.filesReveal}
-            title={bridge ? ARIA.filesReveal : LABEL.revealInFinderUnavailable}
+            title={canReveal ? ARIA.filesReveal : LABEL.revealInFinderUnavailable}
           >
             <FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />
             {LABEL.revealInFinder}
@@ -179,7 +162,7 @@ export function FilesPage() {
                     value={selectedPath}
                     placeholder={LABEL.fileSelectLabel}
                     entries={filteredGroups.map((group) => ({
-                      label: group.label,
+                      label: FILE_GROUP_LABELS[group.group],
                       options: group.files.map((file) => ({ value: file.path, label: file.name })),
                     }))}
                     onValueChange={requestSelectPath}

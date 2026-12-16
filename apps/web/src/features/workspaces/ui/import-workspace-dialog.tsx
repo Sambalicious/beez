@@ -2,14 +2,14 @@ import { useState, type FormEvent } from 'react';
 import type { ImportWorkspaceResponse } from '@beez/contracts';
 import { FolderOpen, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
-import { isApiError } from '../../../shared/api/client';
+import { isApiError } from '../../../shared/errors';
 import { getDesktopBridge } from '../../../shared/desktop/bridge';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
 import { Dialog } from '../../../shared/ui/dialog';
 import { TextField } from '../../../shared/ui/field';
 import { useImportWorkspace } from '../hooks/useImportWorkspace';
-import { importErrorCopy } from '../domain/import-errors';
+import { importErrorCopy } from './import-error-copy';
 
 interface ImportWorkspaceDialogProps {
   open: boolean;
@@ -98,7 +98,7 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
             Copying teach files into a managed workspace...
           </p>
         ) : null}
-        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-raised/95 px-5 py-4 backdrop-blur-sm md:-mx-6 md:-mb-6 md:px-6">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-raised px-5 py-4 md:-mx-6 md:-mb-6 md:px-6">
           {bridge ? (
             <Button variant="secondary" onClick={handleChooseFolder} disabled={importMutation.isPending}>
               <FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />

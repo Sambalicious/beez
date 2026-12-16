@@ -3,7 +3,7 @@ import type { AiProviderConfigSummary, AiProviderId } from '@beez/contracts';
 import { CheckCircle2, CircleDot, Cpu, Info, TriangleAlert, XCircle } from 'lucide-react';
 import { cn } from 'cn';
 import { copy, LABEL, fill } from '../../../shared/copy/copy';
-import { errorMessage, isApiError } from '../../../shared/api/client';
+import { errorMessage, isApiError } from '../../../shared/errors';
 import { getDesktopBridge } from '../../../shared/desktop/bridge';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
@@ -127,15 +127,15 @@ export function SettingsPage() {
             <span id="ai-engine-heading">{LABEL.engineHeading}</span>
           </SectionHeading>
 
-          <div className="card card-feature flex flex-col gap-4 p-5 md:p-6">
+          <div className="card flex flex-col gap-4 p-5 md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-3.5">
                 <span className="icon-tile">
                   <Cpu size={20} strokeWidth={1.75} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="type-eyebrow m-0 text-[10px]">{LABEL.activeProviderHeading}</p>
-                  <p className="type-h1 m-0 mt-1.5 break-words text-[24px]">
+                  <p className="type-label m-0 text-muted">{LABEL.activeProviderHeading}</p>
+                  <p className="type-h1 m-0 mt-1 break-words text-[22px]">
                     {activeProvider?.label ?? status.provider}
                   </p>
                 </div>
@@ -164,7 +164,7 @@ export function SettingsPage() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <h3 className="type-eyebrow m-0 mt-1 text-[10px]">{LABEL.providersHeading}</h3>
+            <h3 className="type-h2 m-0 mt-1 text-muted">{LABEL.providersHeading}</h3>
             {providerError ? <AlertPanel tone="danger">{providerError}</AlertPanel> : null}
 
             {status.providers.map((provider) => (
@@ -273,7 +273,7 @@ function ProviderCard({
 
   return (
     <article
-      className={cn('card flex flex-col gap-3 p-5', provider.active && 'card-feature')}
+      className={cn('card flex flex-col gap-3 p-5', provider.active && 'border-line-strong')}
       aria-label={provider.label}
       data-active={provider.active ? 'true' : 'false'}
     >

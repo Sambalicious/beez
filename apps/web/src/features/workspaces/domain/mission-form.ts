@@ -1,5 +1,4 @@
 import type { CreateWorkspaceRequest, RefineMissionRequest } from '@beez/contracts';
-import { copy } from '../../../shared/copy/copy';
 
 export interface MissionFormValues {
   name: string;
@@ -10,7 +9,15 @@ export interface MissionFormValues {
 }
 
 export type MissionField = keyof MissionFormValues;
-export type MissionErrors = Partial<Record<MissionField, string>>;
+
+export type MissionFieldError =
+  | { code: 'required' }
+  | { code: 'maxLength'; max: number }
+  | { code: 'maxItems'; max: number }
+  | { code: 'itemMaxLength'; max: number }
+  | { code: 'server'; message: string };
+
+export type MissionErrors = Partial<Record<MissionField, MissionFieldError>>;
 
 export const EMPTY_MISSION_FORM: MissionFormValues = {
   name: '',
@@ -18,14 +25,6 @@ export const EMPTY_MISSION_FORM: MissionFormValues = {
   successCriteria: [],
   constraints: [],
   outOfScope: [],
-};
-
-export const MISSION_FIELD_LABELS: Record<MissionField, string> = {
-  name: 'Name',
-  why: 'Why',
-  successCriteria: 'Success looks like',
-  constraints: 'Constraints',
-  outOfScope: 'Out of scope',
 };
 
 const LIMITS = {
@@ -44,18 +43,18 @@ export function validateMissionForm(values: MissionFormValues): MissionErrors {
   const name = values.name.trim();
   const why = values.why.trim();
 
-  if (!name) errors.name = copy('form.field.error', { fieldName: 'Name' });
-  else if (name.length > LIMITS.name) errors.name = `Name must be at most ${LIMITS.name} characters.`;
+  if (!name) errors.name = { code: 'required' };
+  else if (name.length > LIMITS.name) errors.name = { code: 'maxLength', max: LIMITS.name };
 
-  if (!why) errors.why = copy('form.field.error', { fieldName: 'Why' });
-  else if (why.length > LIMITS.why) errors.why = `Why must be at most ${LIMITS.why} characters.`;
+  if (!why) errors.why = { code: 'required' };
+  else if (why.length > LIMITS.why) errors.why = { code: 'maxLength', max: LIMITS.why };
 
   for (const field of ['successCriteria', 'constraints', 'outOfScope'] as const) {
     const cleaned = cleanList(values[field]);
     if (cleaned.length > LIMITS.items) {
-      errors[field] = `${MISSION_FIELD_LABELS[field]} can have at most ${LIMITS.items} items.`;
+      errors[field] = { code: 'maxItems', max: LIMITS.items };
     } else if (cleaned.some((item) => item.length > LIMITS.item)) {
-      errors[field] = `${MISSION_FIELD_LABELS[field]} items must be at most ${LIMITS.item} characters.`;
+      errors[field] = { code: 'itemMaxLength', max: LIMITS.item };
     }
   }
 
@@ -80,7 +79,7 @@ export function applyServerFieldErrors(serverErrors: Record<string, string>): Mi
   const errors: MissionErrors = {};
   for (const field of ['name', 'why', 'successCriteria', 'constraints', 'outOfScope'] as const) {
     const message = serverErrors[field];
-    if (message) errors[field] = message;
+    if (message) errors[field] = { code: 'server', message };
   }
   return errors;
 }

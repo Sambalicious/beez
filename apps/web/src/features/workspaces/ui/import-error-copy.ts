@@ -1,5 +1,5 @@
 import type { ErrorCode } from '@beez/contracts';
-import { ApiError, errorMessage, type ApiErrorCode } from '../../../shared/api/client';
+import { ApiError, errorMessage, type ApiErrorCode } from '../../../shared/errors';
 import { copy, type CopyKey } from '../../../shared/copy/copy';
 
 const IMPORT_ERROR_COPY = {
