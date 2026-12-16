@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { renderApp, screen, waitFor } from './render';
+import { renderApp, screen, waitFor, within } from './render';
 import { apiError, server } from './server';
 import { lessonDetail, lessonSummary, offlineAiStatus } from './fixtures';
 
@@ -134,6 +134,52 @@ describe('lesson library and generator', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: '0011 · GitHub Actions CI' }),
     ).toBeInTheDocument();
+  });
+
+  it('deletes a lesson after confirmation, keeps the dialog open on failure, and removes the card on success', async () => {
+    const user = userEvent.setup();
+    const lesson = lessonSummary();
+    let lessons = [lesson];
+    const deletes: string[] = [];
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons })),
+      http.delete('*/v1/workspaces/road-to-devops/lessons/:lessonId', ({ params }) => {
+        deletes.push(String(params.lessonId));
+        if (deletes.length === 1) {
+          return apiError(500, 'DISK_WRITE_FAILED', 'Could not write to disk.');
+        }
+        lessons = lessons.filter((item) => item.id !== params.lessonId);
+        return HttpResponse.json({ deleted: true, lessonId: '0010', filename: lesson.filename });
+      }),
+    );
+    renderApp(LESSONS_PATH);
+
+    expect(await screen.findByRole('link', { name: /^0010 / })).toBeInTheDocument();
+    const deleteButtonName = 'Delete lesson 0010: Docker Compose Fundamentals';
+    await user.click(screen.getByRole('button', { name: deleteButtonName }));
+    let dialog = await screen.findByRole('alertdialog', { name: 'Delete lesson?' });
+    expect(
+      within(dialog).getByText(
+        `This permanently deletes lessons/${lesson.filename} from this workspace's managed folder. It cannot be undone.`,
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(deletes).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: deleteButtonName }));
+    dialog = await screen.findByRole('alertdialog', { name: 'Delete lesson?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete lesson' }));
+    expect(await within(dialog).findByText('Could not write to disk.')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'Delete lesson?' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^0010 / })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete lesson' }));
+    expect(await screen.findByText(`Deleted lessons/${lesson.filename}.`)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^0010 / })).not.toBeInTheDocument());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No lessons in this workspace yet' })).toBeInTheDocument();
+    expect(deletes).toEqual(['0010', '0010']);
   });
 
   it('shows the generation conflict message on 409 and the retryable error panel on AI failure (S03_020, S03_022)', async () => {

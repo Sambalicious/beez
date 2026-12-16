@@ -1,4 +1,5 @@
 import type {
+  DeleteLessonResponse,
   GenerateLessonRequest,
   GenerateLessonResponse,
   GetLessonResponse,
@@ -20,6 +21,10 @@ export function generateLesson(workspaceId: string, body: GenerateLessonRequest)
 
 export function getLesson(workspaceId: string, lessonId: string, signal?: AbortSignal): Promise<GetLessonResponse> {
   return apiFetch<GetLessonResponse>(`${base(workspaceId)}/${encodeURIComponent(lessonId)}`, { signal });
+}
+
+export function deleteLesson(workspaceId: string, lessonId: string): Promise<DeleteLessonResponse> {
+  return apiFetch<DeleteLessonResponse>(`${base(workspaceId)}/${encodeURIComponent(lessonId)}`, { method: 'DELETE' });
 }
 
 export function askLessonQuestion(

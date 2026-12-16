@@ -54,6 +54,12 @@ export const GenerateLessonResponseSchema = z.object({
   lesson: LessonSummarySchema,
 });
 
+export const DeleteLessonResponseSchema = z.object({
+  deleted: z.boolean(),
+  lessonId: z.string(),
+  filename: z.string(),
+});
+
 export const LessonQaRequestSchema = z.object({
   question: z.string().trim().min(1).max(2000),
 });
@@ -72,5 +78,6 @@ export type LessonDetail = z.infer<typeof LessonDetailSchema>;
 export type GetLessonResponse = z.infer<typeof GetLessonResponseSchema>;
 export type GenerateLessonRequest = z.infer<typeof GenerateLessonRequestSchema>;
 export type GenerateLessonResponse = z.infer<typeof GenerateLessonResponseSchema>;
+export type DeleteLessonResponse = z.infer<typeof DeleteLessonResponseSchema>;
 export type LessonQaRequest = z.infer<typeof LessonQaRequestSchema>;
 export type LessonQaResponse = z.infer<typeof LessonQaResponseSchema>;

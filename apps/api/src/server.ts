@@ -37,6 +37,7 @@ import { getToday, skipStage3 } from './engine/today';
 import { completeQuiz, createQuiz, getQuiz, submitAnswer } from './engine/quizzes';
 import {
   answerLessonQuestion,
+  deleteLesson,
   generateLesson,
   getLesson,
   listLessons,
@@ -382,6 +383,20 @@ function buildApp(options: ApiOptions): BuiltApp {
       );
     }
     return c.json(getLesson(services, workspaceId, lessonId), 200);
+  });
+
+  app.delete('/v1/workspaces/:workspaceId/lessons/:lessonId', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const lessonId = c.req.param('lessonId') ?? '';
+    if (!/^\d{4}$/.test(lessonId)) {
+      throw new AppError(
+        404,
+        'LESSON_NOT_FOUND',
+        `Lesson ${lessonId} was not found in this workspace. Return to Lessons to pick another file.`,
+        { lessonId },
+      );
+    }
+    return c.json(await deleteLesson(services, workspaceId, lessonId), 200);
   });
 
   app.post('/v1/workspaces/:workspaceId/lessons/:lessonId/qa', async (c) => {

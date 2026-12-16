@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { LessonSummary } from '@beez/contracts';
-import { ArrowUpRight, BookOpen, CheckCircle2, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CheckCircle2, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
 import { errorMessage, isApiError } from '../../../shared/errors';
 import { formatDate } from '../../../shared/format';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
+import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { TextField } from '../../../shared/ui/field';
 import { SkeletonCard } from '../../../shared/ui/skeleton';
 import { EmptyState, ErrorPanel, PageHeading, SectionHeading } from '../../../shared/ui/states';
@@ -14,6 +15,7 @@ import { StatusChip } from '../../../shared/ui/status-chip';
 import { useToast } from '../../../shared/ui/toast';
 import { useAiStatus } from '../../ai/hooks/useAiStatus';
 import { useLessons } from '../hooks/useLessons';
+import { useDeleteLesson } from '../hooks/useDeleteLesson';
 import { useGenerateLesson } from '../hooks/useGenerateLesson';
 
 type GenerateErrorState =
@@ -31,9 +33,12 @@ export function LessonsPage() {
   const lessonsQuery = useLessons(workspaceId);
   const aiStatus = useAiStatus();
   const generateMutation = useGenerateLesson();
+  const deleteMutation = useDeleteLesson();
 
   const [topic, setTopic] = useState('');
   const [generateError, setGenerateError] = useState<GenerateErrorState>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LessonSummary | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const offline = aiStatus.data?.available === false;
   const conflict = generateError?.kind === 'conflict';
@@ -82,6 +87,31 @@ export function LessonsPage() {
   const handleGenerate = () => {
     if (!canGenerate) return;
     submitGenerate();
+  };
+
+  const closeDeleteDialog = () => {
+    if (deleteMutation.isPending) return;
+    setDeleteTarget(null);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget || deleteMutation.isPending) return;
+    const target = deleteTarget;
+    setDeleteError(null);
+    deleteMutation.mutate(
+      { workspaceId, lessonId: target.id },
+      {
+        onSuccess: (response) => {
+          pushToast({ message: copy('lessons.toast.deleted', { filename: response.filename }), tone: 'success' });
+          setDeleteTarget(null);
+          setDeleteError(null);
+        },
+        onError: (error) => {
+          setDeleteError(errorMessage(error, copy('lessons.error.delete')));
+        },
+      },
+    );
   };
 
   return (
@@ -205,44 +235,95 @@ export function LessonsPage() {
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
             {lessons.map((lesson) => (
-              <LessonRow key={lesson.id} workspaceId={workspaceId} lesson={lesson} />
+              <LessonRow
+                key={lesson.id}
+                workspaceId={workspaceId}
+                lesson={lesson}
+                onDelete={(target) => {
+                  setDeleteError(null);
+                  setDeleteTarget(target);
+                }}
+              />
             ))}
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) closeDeleteDialog();
+        }}
+        title={copy('lessons.delete.title')}
+        body={
+          <div className="flex flex-col gap-3">
+            <p className="m-0">
+              {copy('lessons.delete.body', { filename: deleteTarget?.filename ?? '' })}
+            </p>
+            {deleteError ? <AlertPanel tone="danger">{deleteError}</AlertPanel> : null}
+          </div>
+        }
+        confirmLabel={copy('lessons.action.delete')}
+        tone="danger"
+        pending={deleteMutation.isPending}
+        onConfirm={confirmDelete}
+        onCancel={closeDeleteDialog}
+      />
     </div>
   );
 }
 
-function LessonRow({ workspaceId, lesson }: { workspaceId: string; lesson: LessonSummary }) {
+function LessonRow({
+  workspaceId,
+  lesson,
+  onDelete,
+}: {
+  workspaceId: string;
+  lesson: LessonSummary;
+  onDelete: (lesson: LessonSummary) => void;
+}) {
   const quizzed = lesson.status === 'quizzed';
   return (
-    <Link
-      to={`/w/${workspaceId}/lessons/${lesson.id}`}
-      className="card card-interactive group flex min-w-0 flex-col gap-3 p-5"
-      aria-label={`${lesson.numberPadded} ${lesson.title}`}
-    >
-      <div className="relative flex items-center justify-between gap-2">
-        <span className="type-mono inline-flex items-center gap-1.5 rounded-full bg-fill px-2.5 py-1 text-ink">
-          {lesson.numberPadded}
-        </span>
-        <div className="flex items-center gap-2">
-          <StatusChip
-            tone={quizzed ? 'success' : 'info'}
-            icon={quizzed ? CheckCircle2 : BookOpen}
-            label={quizzed ? LABEL.quizzedStatus : LABEL.savedStatus}
-          />
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-fill text-muted transition-colors group-hover:bg-accent-soft group-hover:text-ink">
-            <ArrowUpRight size={15} strokeWidth={2} aria-hidden="true" />
+    <article className="card card-interactive group relative flex min-w-0 flex-col gap-3 p-5">
+      <Link
+        to={`/w/${workspaceId}/lessons/${lesson.id}`}
+        className="flex min-w-0 flex-col gap-3 after:absolute after:inset-0 after:rounded-[var(--radius-md)] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
+        aria-label={`${lesson.numberPadded} ${lesson.title}`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="type-mono inline-flex items-center gap-1.5 rounded-full bg-fill px-2.5 py-1 text-ink">
+            {lesson.numberPadded}
           </span>
+          <div className="flex items-center gap-2">
+            <StatusChip
+              tone={quizzed ? 'success' : 'info'}
+              icon={quizzed ? CheckCircle2 : BookOpen}
+              label={quizzed ? LABEL.quizzedStatus : LABEL.savedStatus}
+            />
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-fill text-muted transition-colors group-hover:bg-accent-soft group-hover:text-ink">
+              <ArrowUpRight size={15} strokeWidth={2} aria-hidden="true" />
+            </span>
+          </div>
         </div>
-      </div>
-      <h2 className="type-h1 m-0 line-clamp-2 text-[20px] [overflow-wrap:anywhere]">{lesson.title}</h2>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 type-label text-muted">
-        {lesson.topicTag ? <span className="break-words">{lesson.topicTag}</span> : null}
-        {lesson.topicTag ? <span aria-hidden="true">·</span> : null}
-        <span className="tabular">{formatDate(lesson.mtimeIso)}</span>
-      </div>
-    </Link>
+        <h2 className="type-h1 m-0 line-clamp-2 text-[20px] [overflow-wrap:anywhere]">{lesson.title}</h2>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-28 type-label text-muted">
+          {lesson.topicTag ? <span className="break-words">{lesson.topicTag}</span> : null}
+          {lesson.topicTag ? <span aria-hidden="true">·</span> : null}
+          <span className="tabular">{formatDate(lesson.mtimeIso)}</span>
+        </div>
+      </Link>
+      <Button
+        variant="subtle-danger"
+        onClick={() => onDelete(lesson)}
+        aria-label={copy('lessons.action.deleteNamed', {
+          numberPadded: lesson.numberPadded,
+          title: lesson.title,
+        })}
+        className="absolute bottom-3 right-3.5 z-10 min-h-[32px] px-2.5 py-1 text-[13px]"
+      >
+        <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+        {copy('lessons.action.delete')}
+      </Button>
+    </article>
   );
 }

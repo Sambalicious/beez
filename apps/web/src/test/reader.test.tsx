@@ -115,6 +115,59 @@ describe('lesson reader', () => {
     expect(screen.getByRole('button', { name: 'Maximize lesson' })).toBeInTheDocument();
   });
 
+  it('deletes the current lesson after confirmation and returns to the lessons library', async () => {
+    mockLessons();
+    const user = userEvent.setup();
+    const deletes: string[] = [];
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () =>
+        HttpResponse.json({
+          lessons: [
+            lessonSummary({
+              id: '0009',
+              number: 9,
+              numberPadded: '0009',
+              slug: 'containers-and-docker-fundamentals',
+              filename: '0009-containers-and-docker-fundamentals.html',
+              path: 'lessons/0009-containers-and-docker-fundamentals.html',
+              title: 'Containers & Docker Fundamentals',
+            }),
+          ],
+        }),
+      ),
+      http.delete('*/v1/workspaces/road-to-devops/lessons/:lessonId', ({ params }) => {
+        deletes.push(String(params.lessonId));
+        return HttpResponse.json({
+          deleted: true,
+          lessonId: '0010',
+          filename: '0010-docker-compose-fundamentals.html',
+        });
+      }),
+    );
+    renderApp(READER_PATH);
+
+    await screen.findByRole('heading', { level: 1, name: '0010 · Docker Compose Fundamentals' });
+    await user.click(screen.getByRole('button', { name: 'Delete lesson' }));
+    let dialog = await screen.findByRole('alertdialog', { name: 'Delete lesson?' });
+    expect(
+      within(dialog).getByText(
+        "This permanently deletes lessons/0010-docker-compose-fundamentals.html from this workspace's managed folder. It cannot be undone.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(deletes).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Delete lesson' }));
+    dialog = await screen.findByRole('alertdialog', { name: 'Delete lesson?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete lesson' }));
+
+    expect(await screen.findByText('Deleted lessons/0010-docker-compose-fundamentals.html.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lessons' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '0009 Containers & Docker Fundamentals' })).toBeInTheDocument();
+    expect(deletes).toEqual(['0010']);
+  });
+
   it('opens the Ask teacher sheet at a wider desktop width', async () => {
     mockLessons();
     const user = userEvent.setup();

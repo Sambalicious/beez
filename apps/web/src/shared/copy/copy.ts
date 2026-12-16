@@ -66,6 +66,13 @@ export const COPY = {
   'lessons.empty.heading': 'No lessons in this workspace yet',
   'lessons.empty.action': 'Generate first lesson',
   'lessons.toast.generated': 'Saved lessons/{filename}.',
+  'lessons.action.delete': 'Delete lesson',
+  'lessons.action.deleteNamed': 'Delete lesson {numberPadded}: {title}',
+  'lessons.delete.title': 'Delete lesson?',
+  'lessons.delete.body':
+    "This permanently deletes lessons/{filename} from this workspace's managed folder. It cannot be undone.",
+  'lessons.toast.deleted': 'Deleted lessons/{filename}.',
+  'lessons.error.delete': 'Could not delete this lesson. Check workspace permissions and try again.',
   'lessons.error.generate':
     'Lesson generation failed. No partial file was written. Check your AI provider and try again.',
   'lessons.offline.note':

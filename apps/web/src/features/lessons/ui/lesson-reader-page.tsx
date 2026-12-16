@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -13,6 +14,7 @@ import {
   Minus,
   Printer,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import { ARIA, copy, LABEL } from '../../../shared/copy/copy';
 import { useTheme } from '../../../shared/hooks/useTheme';
@@ -20,14 +22,18 @@ import { errorMessage, isApiError } from '../../../shared/errors';
 import { isHttpsUrl, openExternalSafe } from '../../../shared/desktop/bridge';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
+import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { IconButton } from '../../../shared/ui/icon-button';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { ErrorPanel } from '../../../shared/ui/states';
 import { StatusChip } from '../../../shared/ui/status-chip';
+import { useToast } from '../../../shared/ui/toast';
 import { useAiStatus } from '../../ai/hooks/useAiStatus';
 import { useCreateQuiz } from '../../quiz/hooks/useCreateQuiz';
 import { encodeReferencePath } from '../domain/lesson-links';
+import { useDeleteLesson } from '../hooks/useDeleteLesson';
 import { useLesson } from '../hooks/useLesson';
+import { lessonsKeys } from '../hooks/lessonsKeys';
 import { useLessonMessages } from '../hooks/useLessonMessages';
 import { useLessonQa } from '../hooks/useLessonQa';
 import { LessonQaDrawer, type QaMessage } from './lesson-qa-drawer';
@@ -43,17 +49,31 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
   const lessonQuery = useLesson(workspaceId, lessonId);
   const aiStatus = useAiStatus();
   const createQuizMutation = useCreateQuiz();
+  const deleteMutation = useDeleteLesson();
   const qaMutation = useLessonQa(workspaceId, lessonId);
+  const { pushToast } = useToast();
 
+  const queryClient = useQueryClient();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const frameLoadedRef = useRef(false);
   const nextMessageId = useRef(0);
+  const deletedRef = useRef(false);
   const [panelMode, setPanelMode] = useState<'normal' | 'minimized' | 'maximized'>('normal');
   const [qaOpen, setQaOpen] = useState(false);
   const [messages, setMessages] = useState<QaMessage[]>([]);
   const [qaError, setQaError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (deletedRef.current) {
+        queryClient.removeQueries({ queryKey: lessonsKeys.detail(workspaceId, lessonId) });
+      }
+    };
+  }, [lessonId, queryClient, workspaceId]);
 
   const offline = aiStatus.data?.available === false;
 
@@ -174,6 +194,31 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
     iframeRef.current?.contentWindow?.postMessage({ type: 'beez:print' }, '*');
   };
 
+  const closeDeleteDialog = () => {
+    if (deleteMutation.isPending) return;
+    setDeleteOpen(false);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = () => {
+    if (deleteMutation.isPending) return;
+    setDeleteError(null);
+    deleteMutation.mutate(
+      { workspaceId, lessonId },
+      {
+        onSuccess: (response) => {
+          deletedRef.current = true;
+          pushToast({ message: copy('lessons.toast.deleted', { filename: response.filename }), tone: 'success' });
+          setDeleteOpen(false);
+          navigate(`/w/${workspaceId}/lessons`);
+        },
+        onError: (error) => {
+          setDeleteError(errorMessage(error, copy('lessons.error.delete')));
+        },
+      },
+    );
+  };
+
   const startLessonQuiz = () => {
     setActionError(null);
     createQuizMutation.mutate(
@@ -250,6 +295,16 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
           <Button onClick={() => setQaOpen(true)} aria-expanded={qaOpen}>
             <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
             {copy('reader.action.ask')}
+          </Button>
+          <Button
+            variant="subtle-danger"
+            onClick={() => {
+              setDeleteError(null);
+              setDeleteOpen(true);
+            }}
+          >
+            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+            {copy('lessons.action.delete')}
           </Button>
         </div>
       </div>
@@ -360,6 +415,25 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
         error={qaError}
         offline={offline}
         onAsk={handleAsk}
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={(next) => {
+          if (!next) closeDeleteDialog();
+        }}
+        title={copy('lessons.delete.title')}
+        body={
+          <div className="flex flex-col gap-3">
+            <p className="m-0">{copy('lessons.delete.body', { filename: lesson.filename })}</p>
+            {deleteError ? <AlertPanel tone="danger">{deleteError}</AlertPanel> : null}
+          </div>
+        }
+        confirmLabel={copy('lessons.action.delete')}
+        tone="danger"
+        pending={deleteMutation.isPending}
+        onConfirm={confirmDelete}
+        onCancel={closeDeleteDialog}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chmodSync, lstatSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   createTestContext,
@@ -170,6 +170,74 @@ describe('lesson listing and reading (S03_008 - S03_015)', () => {
       const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0009');
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('PATH_FORBIDDEN');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+});
+
+describe('lesson deletion', () => {
+  it('deletes one lesson file, updates the list and counts, and leaves other lessons intact', async () => {
+    const ctx = await createTestContext();
+    try {
+      await importFixture(ctx);
+      const deleted = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001', {
+        method: 'DELETE',
+      });
+      expect(deleted.status).toBe(200);
+      expect(deleted.body).toEqual({
+        deleted: true,
+        lessonId: '0001',
+        filename: '0001-alpha-lesson.html',
+      });
+
+      const dir = workspaceDir(ctx, 'workspace');
+      expect(existsSync(join(dir, 'lessons', '0001-alpha-lesson.html'))).toBe(false);
+      expect(existsSync(join(dir, 'lessons', '0002-no-title.html'))).toBe(true);
+
+      const list = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons');
+      expect(list.body.lessons.map((lesson: any) => lesson.id)).toEqual(['0002']);
+      const detail = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001');
+      expect(detail.status).toBe(404);
+      const workspace = await requestJson(ctx.app, '/v1/workspaces/workspace');
+      expect(workspace.body.workspace.counts.lessons).toBe(1);
+
+      const again = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001', {
+        method: 'DELETE',
+      });
+      expect(again.status).toBe(404);
+      expect(again.body.error.code).toBe('LESSON_NOT_FOUND');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('rejects malformed ids, missing workspaces, and escaping symlinks without touching outside files', async () => {
+    const ctx = await createTestContext();
+    try {
+      await importFixture(ctx);
+      const outside = join(ctx.dataDir, 'outside.html');
+      writeFileSync(outside, '<h1>Outside</h1>');
+      symlinkSync(outside, join(workspaceDir(ctx, 'workspace'), 'lessons', '0009-escape.html'));
+
+      const escape = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0009', {
+        method: 'DELETE',
+      });
+      expect(escape.status).toBe(403);
+      expect(escape.body.error.code).toBe('PATH_FORBIDDEN');
+      expect(existsSync(outside)).toBe(true);
+
+      const malformed = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/abc', {
+        method: 'DELETE',
+      });
+      expect(malformed.status).toBe(404);
+      expect(malformed.body.error.code).toBe('LESSON_NOT_FOUND');
+
+      const missing = await requestJson(ctx.app, '/v1/workspaces/nope/lessons/0001', {
+        method: 'DELETE',
+      });
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('WORKSPACE_NOT_FOUND');
     } finally {
       await ctx.cleanup();
     }

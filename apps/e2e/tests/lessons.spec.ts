@@ -194,6 +194,62 @@ test('new workspace shows lesson library empty state with Generate first lesson 
   ).toBeVisible();
 });
 
+test('delete lesson removes the file and card after confirmation, from the library and from the reader', async ({ page }) => {
+  const ws = await importFixture('previous-day');
+
+  await test.step('cancelling keeps the lesson in the library', async () => {
+    await openWorkspaceRoute(page, ws.id, 'lessons');
+    await expect(page.getByRole('link', { name: /0010 Docker Compose Fundamentals/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete lesson 0010: Docker Compose Fundamentals' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Delete lesson?' });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByText(
+        "This permanently deletes lessons/0010-docker-compose-fundamentals.html from this workspace's managed folder. It cannot be undone.",
+      ),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('link', { name: /0010 Docker Compose Fundamentals/ })).toBeVisible();
+    expect((await listLessons(ws.id)).map((l) => l.id)).toContain('0010');
+  });
+
+  await test.step('deleting from the library removes the card and file', async () => {
+    await page.getByRole('button', { name: 'Delete lesson 0010: Docker Compose Fundamentals' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Delete lesson?' });
+    const deleted = page.waitForResponse(
+      (res) => res.request().method() === 'DELETE' && res.url().endsWith('/lessons/0010'),
+    );
+    await dialog.getByRole('button', { name: 'Delete lesson' }).click();
+    expect((await deleted).status()).toBe(200);
+    await expect(page.getByText('Deleted lessons/0010-docker-compose-fundamentals.html.').first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /0010 Docker Compose Fundamentals/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /^\d{4} / })).toHaveCount(9);
+    expect((await listLessons(ws.id)).map((l) => l.id)).not.toContain('0010');
+    expect(
+      fs.existsSync(path.join(managedWorkspaceDir(ws.id), 'lessons', '0010-docker-compose-fundamentals.html')),
+    ).toBe(false);
+  });
+
+  await test.step('deleting from the reader returns to the library', async () => {
+    await openWorkspaceRoute(page, ws.id, 'lessons/0009');
+    await expect(
+      page.getByRole('heading', { level: 1, name: '0009 · Containers and Docker Fundamentals' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Delete lesson', exact: true }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Delete lesson?' });
+    await dialog.getByRole('button', { name: 'Delete lesson' }).click();
+    await expect(page).toHaveURL(new RegExp(`/w/${ws.id}/lessons/?$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Lessons' })).toBeVisible();
+    await expect(page.getByText('Deleted lessons/0009-containers-and-docker-fundamentals.html.').first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /^\d{4} / })).toHaveCount(8);
+    expect((await listLessons(ws.id)).map((l) => l.id)).not.toContain('0009');
+    expect(
+      fs.existsSync(path.join(managedWorkspaceDir(ws.id), 'lessons', '0009-containers-and-docker-fundamentals.html')),
+    ).toBe(false);
+  });
+});
+
 test('generate lesson from ZPD, take lesson check, write learning record 0003 and append under existing today session log [S03_001, S03_002, S03_005, S03_006, S03_019, S03_021]', async ({ page }) => {
   const dates = readDates();
   const ws = await importFixture('same-day');

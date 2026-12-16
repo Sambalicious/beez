@@ -10,6 +10,7 @@ import {
 import { join } from 'node:path';
 import {
   LIMITS,
+  type DeleteLessonResponse,
   type GenerateLessonRequest,
   type GenerateLessonResponse,
   type GetLessonResponse,
@@ -19,7 +20,7 @@ import {
   type LessonSummary,
   type ListLessonsResponse,
 } from '@beez/contracts';
-import { AppError } from '../errors';
+import { AppError, diskWriteError } from '../errors';
 import { atomicWriteFileSync, ensureDirSync } from '../fs-utils';
 import {
   getLessonDbRows,
@@ -192,6 +193,25 @@ function findLessonFile(rootPath: string, lessonId: string): LessonFileInfo {
     mtimeIso: stat.mtime.toISOString(),
     raw,
   };
+}
+
+export async function deleteLesson(
+  services: Services,
+  workspaceId: string,
+  lessonId: string,
+): Promise<DeleteLessonResponse> {
+  requireWorkspace(services, workspaceId);
+  return withWorkspaceLock(workspaceId, () => {
+    const workspace = requireWorkspace(services, workspaceId);
+    const file = findLessonFile(workspace.rootPath, lessonId);
+    try {
+      rmSync(file.absolutePath, { force: true });
+    } catch (cause) {
+      throw diskWriteError(cause);
+    }
+    reindexWorkspace(services.db, workspaceId, { touch: true, nowIso: nowIso(services) });
+    return { deleted: true, lessonId: file.numberPadded, filename: file.filename };
+  });
 }
 
 export function getLesson(services: Services, workspaceId: string, lessonId: string): GetLessonResponse {
