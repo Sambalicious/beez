@@ -1,5 +1,6 @@
 import type {
   AiStatusResponse,
+  CourseRun,
   CompleteQuizResponse,
   DashboardResponse,
   DueReviewPreview,
@@ -275,6 +276,24 @@ export function lessonDetail(overrides: Partial<LessonDetail> = {}): LessonDetai
     ],
     sanitizedHtml:
       '<!DOCTYPE html><html><head><title>Docker Compose Fundamentals</title></head><body><h1>Docker Compose Fundamentals</h1><p>Lesson body text.</p></body></html>',
+    ...overrides,
+  };
+}
+
+export function courseRun(overrides: Partial<CourseRun> = {}): CourseRun {
+  return {
+    id: 'run-1',
+    courseUrl: 'https://www.udemy.com/course/demo-web-course/',
+    courseTitle: 'Demo Web Course',
+    status: 'running',
+    totalSections: 2,
+    completedSections: 0,
+    skippedSections: [],
+    currentSection: { id: 'sec-1', number: 1, title: 'HTML Foundations' },
+    stopRequested: false,
+    lastError: null,
+    startedAt: '2026-12-15T10:00:00.000Z',
+    updatedAt: '2026-12-15T10:00:00.000Z',
     ...overrides,
   };
 }

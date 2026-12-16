@@ -41,6 +41,59 @@ async function bodyText(page: Page): Promise<string> {
   return page.locator('body').innerText();
 }
 
+const DEMO_COURSE_URL = 'https://www.udemy.com/course/demo-web-course/';
+
+function writeSavedDemoCourse(workspaceId: string): void {
+  const beezDir = path.join(managedWorkspaceDir(workspaceId), '.beez');
+  fs.mkdirSync(beezDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(beezDir, 'udemy-courses.json'),
+    JSON.stringify(
+      {
+        version: 1,
+        courses: {
+          [DEMO_COURSE_URL]: {
+            url: DEMO_COURSE_URL,
+            slug: 'demo-web-course',
+            title: 'Demo Web Course',
+            headline: 'Build a small site step by step with real pages.',
+            outcomes: ['Structure pages with HTML', 'Style pages with CSS'],
+            sections: [
+              {
+                id: 'sec-1',
+                title: 'HTML Foundations',
+                description: 'Learn how a page is structured with elements and attributes.',
+                lectures: [
+                  {
+                    title: 'How HTML tags work',
+                    summary: 'Tags mark up headings, paragraphs, and lists.',
+                  },
+                ],
+              },
+              {
+                id: 'sec-2',
+                title: 'CSS Basics',
+                description: null,
+                lectures: [
+                  {
+                    title: 'Selectors and rules',
+                    summary: 'Target elements and change their colour and spacing.',
+                  },
+                ],
+              },
+            ],
+            progress: {},
+            fetchedAt: '2026-12-15T10:00:00.000Z',
+            updatedAt: '2026-12-15T10:00:00.000Z',
+          },
+        },
+      },
+      null,
+      2,
+    ),
+  );
+}
+
 async function openLessonFromLibrary(page: Page, workspaceId: string, title: RegExp): Promise<void> {
   await openWorkspaceRoute(page, workspaceId, 'lessons');
   await expect(page.getByRole('heading', { level: 1, name: 'Lessons' })).toBeVisible();
@@ -199,6 +252,68 @@ test('lesson generator validates a public Udemy course link before generating', 
   ).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/w/${ws.id}/lessons/?$`));
   expect((await listLessons(ws.id)).map((l) => l.id)).toHaveLength(10);
+});
+
+test('generates every unfinished section of a saved public Udemy outline and shows completion', async ({ page }) => {
+  const ws = await importFixture('previous-day');
+  writeSavedDemoCourse(ws.id);
+  await openWorkspaceRoute(page, ws.id, 'lessons');
+  await expect(page.getByRole('link', { name: /0010 Docker Compose Fundamentals/ })).toBeVisible();
+
+  await page.getByLabel('Topic focus (optional)').fill('Use a restaurant menu example');
+  await page.getByLabel('Udemy course link (optional)').fill(`${DEMO_COURSE_URL}?utm_source=e2e`);
+  await page.getByRole('button', { name: 'Generate whole course', exact: true }).click();
+
+  await expect(page.getByRole('heading', { level: 2, name: 'Demo Web Course' })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Whole-course progress' })).toBeVisible();
+  await expect(
+    page.getByText('All 2 sections in this course now have lessons.'),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('link', { name: /0011 GitHub Actions CI/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /0012 GitHub Actions CI/ })).toBeVisible();
+
+  const lessonIds = (await listLessons(ws.id)).map((lesson) => lesson.id);
+  expect(lessonIds).toEqual(expect.arrayContaining(['0011', '0012']));
+  const state = JSON.parse(
+    fs.readFileSync(
+      path.join(managedWorkspaceDir(ws.id), '.beez', 'udemy-courses.json'),
+      'utf8',
+    ),
+  );
+  expect(state.courses[DEMO_COURSE_URL].progress['sec-1'].lessonId).toBe('0011');
+  expect(state.courses[DEMO_COURSE_URL].progress['sec-2'].lessonId).toBe('0012');
+
+  const plans = readStubRequests().filter((request) => request.task === 'generateLesson');
+  expect(plans.some((request) => (request.userText ?? '').includes('Section 1 of 2: HTML Foundations'))).toBe(true);
+  expect(plans.some((request) => (request.userText ?? '').includes('Section 2 of 2: CSS Basics'))).toBe(true);
+  expect(plans.every((request) => (request.userText ?? '').includes('Use a restaurant menu example'))).toBe(true);
+});
+
+test('whole-course run pauses on a failed section and retries from the lesson library', async ({ page }) => {
+  const ws = await importFixture('previous-day');
+  writeSavedDemoCourse(ws.id);
+  setForce({ generateLesson: '503' });
+  await openWorkspaceRoute(page, ws.id, 'lessons');
+  await expect(page.getByRole('link', { name: /0010 Docker Compose Fundamentals/ })).toBeVisible();
+
+  await page.getByLabel('Udemy course link (optional)').fill(DEMO_COURSE_URL);
+  await page.getByRole('button', { name: 'Generate whole course', exact: true }).click();
+
+  await expect(page.getByText('Paused', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Paused at section 1 of 2: HTML Foundations')).toBeVisible();
+  await expect(page.getByText('Ollama is not running. Start Ollama and try again.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry section', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue to next section', exact: true })).toBeVisible();
+  expect((await listLessons(ws.id)).map((lesson) => lesson.id)).not.toContain('0011');
+
+  setForce(null);
+  await page.getByRole('button', { name: 'Retry section', exact: true }).click();
+  await expect(
+    page.getByText('All 2 sections in this course now have lessons.'),
+  ).toBeVisible({ timeout: 20_000 });
+  expect((await listLessons(ws.id)).map((lesson) => lesson.id)).toEqual(
+    expect.arrayContaining(['0011', '0012']),
+  );
 });
 
 test('new workspace shows lesson library empty state with Generate first lesson [S03_010]', async ({ page }) => {

@@ -21,6 +21,7 @@ export function useGenerateLesson(
     onSuccess: (...params) => {
       const { workspaceId } = params[1];
       void queryClient.invalidateQueries({ queryKey: lessonsKeys.all(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: lessonsKeys.courseRun(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
       options?.onSuccess?.(...params);

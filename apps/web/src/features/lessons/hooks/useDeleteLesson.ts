@@ -27,6 +27,7 @@ export function useDeleteLesson(
         type: 'inactive',
       });
       void queryClient.invalidateQueries({ queryKey: lessonsKeys.list(workspaceId) });
+      void queryClient.invalidateQueries({ queryKey: lessonsKeys.courseRun(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: todayKeys.all(workspaceId) });
       void queryClient.invalidateQueries({ queryKey: workspaceKeys.all });

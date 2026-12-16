@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { renderApp, screen, waitFor, within } from './render';
 import { apiError, server } from './server';
-import { lessonDetail, lessonSummary, offlineAiStatus } from './fixtures';
+import { courseRun, lessonDetail, lessonSummary, offlineAiStatus } from './fixtures';
 
 const LESSONS_PATH = '/w/road-to-devops/lessons';
 
@@ -210,6 +210,296 @@ describe('lesson library and generator', () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generate lesson' })).toBeEnabled();
     expect(screen.getByRole('link', { name: /0010/ })).toBeInTheDocument();
+  });
+
+  it('starts a whole-course run from the Udemy link, shows progress, refreshes lessons, and shows completion', async () => {
+    const user = userEvent.setup();
+    let startBody: unknown = null;
+    let started = false;
+    let runGets = 0;
+    const eleventh = lessonSummary({
+      id: '0011',
+      number: 11,
+      numberPadded: '0011',
+      slug: 'html-foundations',
+      filename: '0011-html-foundations.html',
+      path: 'lessons/0011-html-foundations.html',
+      title: 'HTML Foundations',
+    });
+    const twelfth = lessonSummary({
+      id: '0012',
+      number: 12,
+      numberPadded: '0012',
+      slug: 'css-basics',
+      filename: '0012-css-basics.html',
+      path: 'lessons/0012-css-basics.html',
+      title: 'CSS Basics',
+    });
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () =>
+        HttpResponse.json({ lessons: started ? [twelfth, eleventh] : [lessonSummary()] }),
+      ),
+      http.get('*/v1/workspaces/road-to-devops/lessons/course-run', () => {
+        if (!started) return HttpResponse.json({ run: null });
+        runGets += 1;
+        if (runGets === 1) {
+          return HttpResponse.json({
+            run: courseRun({
+              id: 'run-live',
+              status: 'completed',
+              completedSections: 2,
+              currentSection: null,
+            }),
+          });
+        }
+        return HttpResponse.json({ run: null });
+      }),
+      http.post('*/v1/workspaces/road-to-devops/lessons/course-run/start', async ({ request }) => {
+        startBody = await request.json();
+        started = true;
+        return HttpResponse.json({ run: courseRun({ id: 'run-live' }) }, { status: 202 });
+      }),
+    );
+    renderApp(LESSONS_PATH);
+
+    await screen.findByRole('link', { name: /0010/ });
+    await user.type(
+      screen.getByLabelText('Topic focus (optional)'),
+      'Use a menu example',
+    );
+    await user.type(
+      screen.getByLabelText('Udemy course link (optional)'),
+      'https://www.udemy.com/course/demo-web-course/',
+    );
+    await user.click(screen.getByRole('button', { name: 'Generate whole course' }));
+
+    await waitFor(() =>
+      expect(startBody).toEqual({
+        courseUrl: 'https://www.udemy.com/course/demo-web-course/',
+        topicFocus: 'Use a menu example',
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Demo Web Course' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Running')).toBeInTheDocument();
+    expect(screen.getByText('0 of 2 lessons generated')).toBeInTheDocument();
+    expect(screen.getByText('Section 1 of 2: HTML Foundations')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop run' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate whole course' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Generate lesson' })).toBeDisabled();
+    expect(screen.getByRole('progressbar', { name: 'Whole-course progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    );
+
+    expect(
+      await screen.findByText('All 2 sections in this course now have lessons.', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('2 of 2 lessons generated')).toBeInTheDocument();
+    expect(screen.getAllByText('Complete').length).toBeGreaterThan(0);
+    expect(screen.getByRole('progressbar', { name: 'Whole-course progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '2',
+    );
+    expect(await screen.findByRole('link', { name: /0011 HTML Foundations/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /0012 CSS Basics/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stop run' })).not.toBeInTheDocument();
+  });
+
+  it('pauses on failure, retries the section, then continues to the next section and reports skipped work', async () => {
+    const user = userEvent.setup();
+    const firstSection = { id: 'sec-1', number: 1, title: 'HTML Foundations' };
+    const failure = {
+      code: 'AI_UNAVAILABLE',
+      message: 'Ollama is not running. Start Ollama and try again.',
+    };
+    const pausedRun = () =>
+      courseRun({
+        id: 'run-paused',
+        status: 'paused',
+        completedSections: 0,
+        currentSection: firstSection,
+        lastError: failure,
+      });
+    let phase: 'paused' | 'retryRunning' | 'pausedAgain' | 'continued' = 'paused';
+    const resumeBodies: unknown[] = [];
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons: [lessonSummary()] })),
+      http.get('*/v1/workspaces/road-to-devops/lessons/course-run', () => {
+        if (phase === 'paused') return HttpResponse.json({ run: pausedRun() });
+        if (phase === 'retryRunning') {
+          phase = 'pausedAgain';
+          return HttpResponse.json({ run: pausedRun() });
+        }
+        if (phase === 'pausedAgain') return HttpResponse.json({ run: pausedRun() });
+        return HttpResponse.json({ run: null });
+      }),
+      http.post('*/v1/workspaces/road-to-devops/lessons/course-run/resume', async ({ request }) => {
+        resumeBodies.push(await request.json());
+        if (resumeBodies.length === 1) {
+          phase = 'retryRunning';
+          return HttpResponse.json(
+            {
+              run: courseRun({
+                id: 'run-paused',
+                status: 'running',
+                completedSections: 0,
+                currentSection: firstSection,
+                lastError: null,
+              }),
+            },
+            { status: 202 },
+          );
+        }
+        phase = 'continued';
+        return HttpResponse.json(
+          {
+            run: courseRun({
+              id: 'run-paused',
+              status: 'completed',
+              completedSections: 1,
+              skippedSections: [firstSection],
+              currentSection: null,
+            }),
+          },
+          { status: 202 },
+        );
+      }),
+    );
+    renderApp(LESSONS_PATH);
+
+    await screen.findByRole('link', { name: /0010/ });
+    expect(await screen.findByText('Paused')).toBeInTheDocument();
+    expect(screen.getByText('Paused at section 1 of 2: HTML Foundations')).toBeInTheDocument();
+    expect(screen.getByText(failure.message)).toBeInTheDocument();
+    const retryButton = screen.getByRole('button', { name: 'Retry section' });
+    const continueButton = screen.getByRole('button', { name: 'Continue to next section' });
+    expect(continueButton).toBeInTheDocument();
+
+    await user.click(retryButton);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Retry section' })).toBeEnabled(),
+    );
+    expect(resumeBodies[0]).toEqual({ mode: 'retry' });
+
+    await waitFor(
+      () =>
+        expect(screen.getByRole('button', { name: 'Continue to next section' })).toBeEnabled(),
+      { timeout: 5000 },
+    );
+    await user.click(screen.getByRole('button', { name: 'Continue to next section' }));
+
+    expect(await screen.findByText('1 of 2 lessons generated. 1 section skipped.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2 lessons generated, 1 section skipped')).toBeInTheDocument();
+    expect(resumeBodies).toEqual([{ mode: 'retry' }, { mode: 'continue' }]);
+    expect(screen.queryByRole('button', { name: 'Retry section' })).not.toBeInTheDocument();
+  });
+
+  it('offers Resume for an interrupted run, stops a running run, and offers Resume again', async () => {
+    const user = userEvent.setup();
+    const secondSection = { id: 'sec-2', number: 2, title: 'CSS Basics' };
+    const interrupted = courseRun({
+      id: 'run-interrupted',
+      status: 'interrupted',
+      completedSections: 1,
+      currentSection: secondSection,
+    });
+    let currentRun = interrupted;
+    let stopCalls = 0;
+    let resumeBody: unknown = null;
+    let getAfterStop = 0;
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons: [lessonSummary()] })),
+      http.get('*/v1/workspaces/road-to-devops/lessons/course-run', () => {
+        if (stopCalls > 0) {
+          getAfterStop += 1;
+          if (getAfterStop >= 1) {
+            currentRun = courseRun({
+              id: 'run-interrupted',
+              status: 'stopped',
+              completedSections: 1,
+              currentSection: secondSection,
+            });
+          }
+        }
+        return HttpResponse.json({ run: currentRun });
+      }),
+      http.post('*/v1/workspaces/road-to-devops/lessons/course-run/resume', async ({ request }) => {
+        resumeBody = await request.json();
+        currentRun = courseRun({
+          id: 'run-interrupted',
+          status: 'running',
+          completedSections: 1,
+          currentSection: secondSection,
+        });
+        return HttpResponse.json({ run: currentRun }, { status: 202 });
+      }),
+      http.post('*/v1/workspaces/road-to-devops/lessons/course-run/stop', () => {
+        stopCalls += 1;
+        currentRun = courseRun({
+          id: 'run-interrupted',
+          status: 'running',
+          completedSections: 1,
+          currentSection: secondSection,
+          stopRequested: true,
+        });
+        return HttpResponse.json({ run: currentRun });
+      }),
+    );
+    renderApp(LESSONS_PATH);
+
+    await screen.findByRole('link', { name: /0010/ });
+    expect(await screen.findByText('Interrupted')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Beez closed before this run finished. Resume to continue from section 2 of 2: CSS Basics.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Resume run' }));
+    expect(await screen.findByText('Running')).toBeInTheDocument();
+    expect(resumeBody).toEqual({ mode: 'retry' });
+    const stopButton = screen.getByRole('button', { name: 'Stop run' });
+    await user.click(stopButton);
+    expect(stopCalls).toBe(1);
+    expect(
+      await screen.findByText('Stopping after the current lesson finishes...'),
+    ).toBeInTheDocument();
+    const stoppingButton = screen.getByRole('button', { name: 'Stopping...' });
+    expect(stoppingButton).toBeDisabled();
+
+    expect(
+      await screen.findByText(
+        'Run stopped. Resume to continue from section 2 of 2: CSS Basics.',
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Stopped')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume run' })).toBeEnabled();
+  });
+
+  it('shows a whole-course start error and keeps the generator usable', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons: [lessonSummary()] })),
+      http.post('*/v1/workspaces/road-to-devops/lessons/course-run/start', () =>
+        apiError(400, 'VALIDATION_ERROR', 'Enter a public Udemy course link.'),
+      ),
+    );
+    renderApp(LESSONS_PATH);
+
+    await screen.findByRole('link', { name: /0010/ });
+    await user.type(
+      screen.getByLabelText('Udemy course link (optional)'),
+      'https://example.com/course/not-udemy',
+    );
+    await user.click(screen.getByRole('button', { name: 'Generate whole course' }));
+
+    expect(await screen.findByText('Enter a public Udemy course link.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate whole course' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Generate lesson' })).toBeEnabled();
   });
 
   it('deletes a lesson after confirmation, keeps the dialog open on failure, and removes the card on success', async () => {

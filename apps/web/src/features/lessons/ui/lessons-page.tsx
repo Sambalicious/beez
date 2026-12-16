@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { LessonSummary } from '@beez/contracts';
-import { ArrowUpRight, BookOpen, CheckCircle2, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CheckCircle2, Layers, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
 import { errorMessage, isApiError } from '../../../shared/errors';
 import { formatDate } from '../../../shared/format';
@@ -15,8 +15,11 @@ import { StatusChip } from '../../../shared/ui/status-chip';
 import { useToast } from '../../../shared/ui/toast';
 import { useAiStatus } from '../../ai/hooks/useAiStatus';
 import { useLessons } from '../hooks/useLessons';
+import { useCourseRun } from '../hooks/useCourseRun';
 import { useDeleteLesson } from '../hooks/useDeleteLesson';
 import { useGenerateLesson } from '../hooks/useGenerateLesson';
+import { useStartCourseRun } from '../hooks/useStartCourseRun';
+import { CourseRunPanel } from './course-run-panel';
 
 type GenerateErrorState =
   | { kind: 'failed' }
@@ -32,21 +35,35 @@ export function LessonsPage() {
   const navigate = useNavigate();
   const { pushToast } = useToast();
   const lessonsQuery = useLessons(workspaceId);
+  const courseRunQuery = useCourseRun(workspaceId);
   const aiStatus = useAiStatus();
   const generateMutation = useGenerateLesson();
+  const startCourseMutation = useStartCourseRun();
   const deleteMutation = useDeleteLesson();
 
   const [topic, setTopic] = useState('');
   const [courseUrl, setCourseUrl] = useState('');
   const [generateError, setGenerateError] = useState<GenerateErrorState>(null);
+  const [courseError, setCourseError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LessonSummary | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const lessons = lessonsQuery.data?.lessons ?? [];
+  const run = courseRunQuery.data?.run ?? null;
+  const runActive = run?.status === 'running';
   const offline = aiStatus.data?.available === false;
   const conflict = generateError?.kind === 'conflict';
+  const generating = generateMutation.isPending;
+  const startingCourse = startCourseMutation.isPending;
+  const isEmpty = !lessonsQuery.isPending && !lessonsQuery.isError && lessons.length === 0;
+  const canGenerate = !generating && !startingCourse && !runActive && !offline && !conflict;
+  const canStartCourse =
+    !generating && !startingCourse && !runActive && !offline && courseUrl.trim().length > 0;
 
   const submitGenerate = () => {
+    if (generating || startingCourse || runActive || offline) return;
     setGenerateError(null);
+    setCourseError(null);
     const focus = topic.trim();
     const courseLink = courseUrl.trim();
     generateMutation.mutate(
@@ -82,10 +99,26 @@ export function LessonsPage() {
     );
   };
 
-  const lessons = lessonsQuery.data?.lessons ?? [];
-  const generating = generateMutation.isPending;
-  const isEmpty = !lessonsQuery.isPending && !lessonsQuery.isError && lessons.length === 0;
-  const canGenerate = !generating && !offline && !conflict;
+  const submitWholeCourse = () => {
+    const courseLink = courseUrl.trim();
+    const focus = topic.trim();
+    setCourseError(null);
+    setGenerateError(null);
+    startCourseMutation.mutate(
+      {
+        workspaceId,
+        body: {
+          courseUrl: courseLink,
+          topicFocus: focus.length > 0 ? focus : null,
+        },
+      },
+      {
+        onError: (error) => {
+          setCourseError(errorMessage(error, copy('lessons.courseRun.error.start')));
+        },
+      },
+    );
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -96,6 +129,11 @@ export function LessonsPage() {
   const handleGenerate = () => {
     if (!canGenerate) return;
     submitGenerate();
+  };
+
+  const handleGenerateWholeCourse = () => {
+    if (!canStartCourse) return;
+    submitWholeCourse();
   };
 
   const closeDeleteDialog = () => {
@@ -143,7 +181,7 @@ export function LessonsPage() {
               value={topic}
               maxLength={MAX_TOPIC_LENGTH}
               helper={LABEL.topicHelper}
-              disabled={generating || offline}
+              disabled={generating || startingCourse || offline}
               onChange={(event) => setTopic(event.target.value)}
             />
             <TextField
@@ -154,22 +192,34 @@ export function LessonsPage() {
               maxLength={MAX_COURSE_URL_LENGTH}
               placeholder={copy('lessons.generator.coursePlaceholder')}
               helper={copy('lessons.generator.courseHelper')}
-              disabled={generating || offline}
+              disabled={generating || startingCourse || offline}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              onChange={(event) => setCourseUrl(event.target.value)}
+              onChange={(event) => {
+                setCourseUrl(event.target.value);
+                if (courseError) setCourseError(null);
+              }}
             />
             {!isEmpty ? (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button
                   type="submit"
                   loading={generating}
-                  disabled={offline || conflict}
+                  disabled={offline || conflict || startingCourse || runActive}
                   aria-describedby={offline ? 'lessons-offline-note' : undefined}
                 >
                   <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
                   {copy('lessons.generator.action')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={handleGenerateWholeCourse}
+                  loading={startingCourse}
+                  disabled={!canStartCourse}
+                >
+                  <Layers size={16} strokeWidth={2} aria-hidden="true" />
+                  {copy('lessons.generator.courseAction')}
                 </Button>
               </div>
             ) : null}
@@ -200,6 +250,7 @@ export function LessonsPage() {
                     setGenerateError(null);
                     submitGenerate();
                   }}
+                  disabled={offline || startingCourse || runActive}
                 >
                   {LABEL.tryAgain}
                 </Button>
@@ -213,7 +264,11 @@ export function LessonsPage() {
             <AlertPanel
               tone="danger"
               action={
-                <Button variant="secondary" onClick={submitGenerate} disabled={offline}>
+                <Button
+                  variant="secondary"
+                  onClick={submitGenerate}
+                  disabled={offline || startingCourse || runActive}
+                >
                   {LABEL.tryAgain}
                 </Button>
               }
@@ -225,7 +280,16 @@ export function LessonsPage() {
           {generateError?.kind === 'other' ? (
             <AlertPanel tone="danger">{generateError.message}</AlertPanel>
           ) : null}
+
+          {courseError ? <AlertPanel tone="danger">{courseError}</AlertPanel> : null}
         </section>
+
+        {run ? <CourseRunPanel workspaceId={workspaceId} run={run} /> : null}
+        {courseRunQuery.isError ? (
+          <AlertPanel tone="danger">
+            {errorMessage(courseRunQuery.error, copy('lessons.courseRun.error.status'))}
+          </AlertPanel>
+        ) : null}
 
         {lessonsQuery.isPending ? (
           <div className="grid gap-4 md:grid-cols-2">
@@ -245,14 +309,25 @@ export function LessonsPage() {
           <EmptyState
             heading={copy('lessons.empty.heading')}
             actions={
-              <Button
-                onClick={handleGenerate}
-                loading={generating}
-                disabled={offline || conflict}
-                aria-describedby={offline ? 'lessons-offline-note' : undefined}
-              >
-                {copy('lessons.empty.action')}
-              </Button>
+              <>
+                <Button
+                  onClick={handleGenerate}
+                  loading={generating}
+                  disabled={offline || conflict || startingCourse || runActive}
+                  aria-describedby={offline ? 'lessons-offline-note' : undefined}
+                >
+                  {copy('lessons.empty.action')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={handleGenerateWholeCourse}
+                  loading={startingCourse}
+                  disabled={!canStartCourse}
+                >
+                  <Layers size={16} strokeWidth={2} aria-hidden="true" />
+                  {copy('lessons.generator.courseAction')}
+                </Button>
+              </>
             }
           />
         ) : (

@@ -88,6 +88,10 @@ function generationSet(services: Services): Set<string> {
   return set;
 }
 
+export function isLessonGenerationInProgress(services: Services, workspaceId: string): boolean {
+  return generationSet(services).has(workspaceId);
+}
+
 function rowToSummary(row: Record<string, unknown>): LessonSummary {
   return {
     id: String(row.number_padded),
@@ -298,10 +302,16 @@ function learningRecordsDigest(rootPath: string): string {
   return parts.join('\n');
 }
 
+export interface GenerateLessonOptions {
+  /** Internal exact-section override used by whole-course runs so skipped sections stay skipped. */
+  sectionId?: string;
+}
+
 export async function generateLesson(
   services: Services,
   workspaceId: string,
   input: GenerateLessonRequest,
+  options: GenerateLessonOptions = {},
 ): Promise<GenerateLessonResponse> {
   requireWorkspace(services, workspaceId);
   const locks = generationSet(services);
@@ -320,7 +330,13 @@ export async function generateLesson(
 
     let courseSelection: CourseLessonSelection | null = null;
     if (courseUrl) {
-      courseSelection = await resolveCourseLessonSelection(services, workspaceId, rootPath, courseUrl);
+      courseSelection = await resolveCourseLessonSelection(
+        services,
+        workspaceId,
+        rootPath,
+        courseUrl,
+        options.sectionId,
+      );
     }
 
     const mission = readTextFileIfExists(join(rootPath, 'MISSION.md'));

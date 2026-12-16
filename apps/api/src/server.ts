@@ -14,7 +14,9 @@ import {
   ImportWorkspaceRequestSchema,
   LessonQaRequestSchema,
   RefineMissionRequestSchema,
+  ResumeCourseRunRequestSchema,
   SaveFileRequestSchema,
+  StartCourseRunRequestSchema,
   SelectAiProviderRequestSchema,
   SkipStage3RequestSchema,
   SubmitAnswerRequestSchema,
@@ -42,6 +44,13 @@ import {
   getLesson,
   listLessons,
 } from './engine/lessons';
+import {
+  getCourseRun,
+  isCourseRunActive,
+  resumeCourseRun,
+  startCourseRun,
+  stopCourseRun,
+} from './engine/course-runs';
 import {
   listReviews,
   listWorkspaceFiles,
@@ -377,8 +386,50 @@ function buildApp(options: ApiOptions): BuiltApp {
 
   app.post('/v1/workspaces/:workspaceId/lessons/generate', async (c) => {
     const workspaceId = c.req.param('workspaceId') ?? '';
+    if (isCourseRunActive(services, workspaceId)) {
+      throw new AppError(
+        409,
+        'GENERATION_IN_PROGRESS',
+        'A whole-course run is in progress for this workspace.',
+      );
+    }
     const input = await readJson(c, GenerateLessonRequestSchema);
     return c.json(await generateLesson(services, workspaceId, input), 201);
+  });
+
+  app.get('/v1/workspaces/:workspaceId/lessons/course-run', (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    return c.json(getCourseRun(services, workspaceId), 200);
+  });
+
+  app.post('/v1/workspaces/:workspaceId/lessons/course-run/start', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const input = await readJson(c, StartCourseRunRequestSchema, {
+      friendly: (path, code) => {
+        if (path === 'courseUrl') {
+          if (code === 'too_small' || code === 'invalid_type') {
+            return 'Enter a public Udemy course link.';
+          }
+          if (code === 'too_big') return 'Udemy course link must be at most 500 characters.';
+        }
+        if (path === 'topicFocus' && code === 'too_big') {
+          return 'Topic focus must be at most 200 characters.';
+        }
+        return null;
+      },
+    });
+    return c.json(await startCourseRun(services, workspaceId, input), 202);
+  });
+
+  app.post('/v1/workspaces/:workspaceId/lessons/course-run/resume', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const input = await readJson(c, ResumeCourseRunRequestSchema, { allowEmpty: true });
+    return c.json(await resumeCourseRun(services, workspaceId, input), 202);
+  });
+
+  app.post('/v1/workspaces/:workspaceId/lessons/course-run/stop', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    return c.json(await stopCourseRun(services, workspaceId), 200);
   });
 
   app.get('/v1/workspaces/:workspaceId/lessons/:lessonId', (c) => {

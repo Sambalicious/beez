@@ -38,7 +38,7 @@ export interface CourseLessonSelection {
 const COURSES_FILE = 'udemy-courses.json';
 const INVALID_COURSE_URL_MESSAGE =
   'Enter a public Udemy course link like https://www.udemy.com/course/your-course/.';
-const COURSE_FETCH_FAILED_MESSAGE =
+export const COURSE_FETCH_FAILED_MESSAGE =
   'Could not read the public Udemy course outline. Check that the link points to a public Udemy course and try again.';
 
 function coursesFilePath(rootPath: string): string {
@@ -171,69 +171,112 @@ export function clearCourseProgressForLesson(rootPath: string, lessonId: string)
   if (changed) writeCoursesState(rootPath, state);
 }
 
+export function parseCourseUrlOrThrow(rawUrl: string): NormalizedUdemyCourseUrl {
+  const normalized = normalizeUdemyCourseUrl(rawUrl);
+  if (!normalized) {
+    throw validationError({ courseUrl: INVALID_COURSE_URL_MESSAGE }, INVALID_COURSE_URL_MESSAGE);
+  }
+  return normalized;
+}
+
+export function getStoredCourse(rootPath: string, courseUrl: string): StoredUdemyCourse | null {
+  return readCoursesState(rootPath).courses[courseUrl] ?? null;
+}
+
+export function findNextUnfinishedSection(
+  course: StoredUdemyCourse,
+  skippedSectionIds: ReadonlySet<string> = new Set(),
+): { section: UdemySection; sectionIndex: number } | null {
+  const sectionIndex = course.sections.findIndex(
+    (section) => !course.progress[section.id] && !skippedSectionIds.has(section.id),
+  );
+  if (sectionIndex === -1) return null;
+  return { section: course.sections[sectionIndex]!, sectionIndex };
+}
+
+export function courseCompleteError(course: Pick<UdemyCourseOutline, 'title' | 'url'>): AppError {
+  return new AppError(
+    409,
+    'COURSE_COMPLETE',
+    `All sections in "${course.title}" already have lessons. Clear a lesson or generate without the course link to continue another topic.`,
+    { courseUrl: course.url },
+  );
+}
+
+export async function ensureStoredCourse(
+  services: Services,
+  workspaceId: string,
+  rootPath: string,
+  rawUrl: string,
+): Promise<StoredUdemyCourse> {
+  const normalized = parseCourseUrlOrThrow(rawUrl);
+  const existing = readCoursesState(rootPath).courses[normalized.url];
+  if (existing) return existing;
+
+  let page;
+  try {
+    page = await services.fetchCoursePage(normalized.url);
+  } catch {
+    throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
+      courseUrl: normalized.url,
+    });
+  }
+  const parsedFinalUrl = (() => {
+    try {
+      return new URL(page.finalUrl);
+    } catch {
+      return null;
+    }
+  })();
+  const finalHost = parsedFinalUrl?.hostname.toLowerCase();
+  if (finalHost && finalHost !== 'www.udemy.com' && finalHost !== 'udemy.com') {
+    throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
+      courseUrl: normalized.url,
+    });
+  }
+  const outline = parseUdemyCoursePage(page.html, normalized);
+  if (!outline) {
+    throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
+      courseUrl: normalized.url,
+    });
+  }
+  const fetchedAt = nowIso(services);
+  return withWorkspaceLock(workspaceId, () => {
+    try {
+      return saveFetchedCourse(rootPath, outline, fetchedAt);
+    } catch (cause) {
+      throw diskWriteError(cause);
+    }
+  });
+}
+
 export async function resolveCourseLessonSelection(
   services: Services,
   workspaceId: string,
   rootPath: string,
   rawUrl: string,
+  sectionId?: string,
 ): Promise<CourseLessonSelection> {
-  const normalized: NormalizedUdemyCourseUrl | null = normalizeUdemyCourseUrl(rawUrl);
-  if (!normalized) {
-    throw validationError({ courseUrl: INVALID_COURSE_URL_MESSAGE }, INVALID_COURSE_URL_MESSAGE);
-  }
-
-  let course = readCoursesState(rootPath).courses[normalized.url];
-  if (!course) {
-    let page;
-    try {
-      page = await services.fetchCoursePage(normalized.url);
-    } catch {
-      throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
-        courseUrl: normalized.url,
-      });
-    }
-    const parsedFinalUrl = (() => {
-      try {
-        return new URL(page.finalUrl);
-      } catch {
-        return null;
-      }
-    })();
-    const finalHost = parsedFinalUrl?.hostname.toLowerCase();
-    if (finalHost && finalHost !== 'www.udemy.com' && finalHost !== 'udemy.com') {
-      throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
-        courseUrl: normalized.url,
-      });
-    }
-    const outline = parseUdemyCoursePage(page.html, normalized);
-    if (!outline) {
-      throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
-        courseUrl: normalized.url,
-      });
-    }
-    const fetchedAt = nowIso(services);
-    course = await withWorkspaceLock(workspaceId, () => {
-      let saved: StoredUdemyCourse;
-      try {
-        saved = saveFetchedCourse(rootPath, outline, fetchedAt);
-      } catch (cause) {
-        throw diskWriteError(cause);
-      }
-      return saved;
+  const normalized = parseCourseUrlOrThrow(rawUrl);
+  await ensureStoredCourse(services, workspaceId, rootPath, normalized.url);
+  const latest = getStoredCourse(rootPath, normalized.url);
+  if (!latest) {
+    throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
+      courseUrl: normalized.url,
     });
   }
-
-  const latest = readCoursesState(rootPath).courses[normalized.url] ?? course;
-  const sectionIndex = latest.sections.findIndex((section) => !latest.progress[section.id]);
-  if (sectionIndex === -1) {
-    throw new AppError(
-      409,
-      'COURSE_COMPLETE',
-      `All sections in "${latest.title}" already have lessons. Clear a lesson or generate without the course link to continue another topic.`,
-      { courseUrl: latest.url },
-    );
+  if (sectionId) {
+    const sectionIndex = latest.sections.findIndex((section) => section.id === sectionId);
+    if (sectionIndex === -1) {
+      throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
+        courseUrl: normalized.url,
+      });
+    }
+    return { course: latest, section: latest.sections[sectionIndex]!, sectionIndex };
   }
-  return { course: latest, section: latest.sections[sectionIndex]!, sectionIndex };
+  const next = findNextUnfinishedSection(latest);
+  if (!next) throw courseCompleteError(latest);
+  return { course: latest, section: next.section, sectionIndex: next.sectionIndex };
 }
 
 export function recordCourseLessonProgress(

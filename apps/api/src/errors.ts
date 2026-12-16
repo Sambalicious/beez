@@ -20,6 +20,8 @@ export const DEFAULT_ERROR_MESSAGES: Record<ErrorCode, string> = {
   COURSE_FETCH_FAILED:
     'Could not read the public Udemy course outline. Check that the link points to a public Udemy course and try again.',
   COURSE_COMPLETE: 'All sections in this Udemy course already have lessons.',
+  COURSE_RUN_NOT_FOUND: 'No whole-course run was found for this workspace.',
+  COURSE_RUN_NOT_RESUMABLE: 'This whole-course run is already finished.',
   QUIZ_ALREADY_COMPLETED: 'This quiz has already been completed.',
   INVALID_WORKSPACE:
     'No recognizable /teach files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',

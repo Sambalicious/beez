@@ -56,6 +56,60 @@ export const GenerateLessonResponseSchema = z.object({
   lesson: LessonSummarySchema,
 });
 
+export const COURSE_RUN_STATUSES = [
+  'running',
+  'paused',
+  'interrupted',
+  'completed',
+  'stopped',
+] as const;
+
+export const CourseRunStatusSchema = z.enum(COURSE_RUN_STATUSES);
+
+export const CourseRunSectionSchema = z.object({
+  id: z.string(),
+  number: z.number().int().positive(),
+  title: z.string(),
+});
+
+export const CourseRunErrorSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+});
+
+export const CourseRunSchema = z.object({
+  id: z.string(),
+  courseUrl: z.string(),
+  courseTitle: z.string(),
+  status: CourseRunStatusSchema,
+  totalSections: z.number().int().nonnegative(),
+  completedSections: z.number().int().nonnegative(),
+  skippedSections: z.array(CourseRunSectionSchema),
+  currentSection: CourseRunSectionSchema.nullable(),
+  stopRequested: z.boolean(),
+  lastError: CourseRunErrorSchema.nullable(),
+  startedAt: IsoDateTimeSchema,
+  updatedAt: IsoDateTimeSchema,
+});
+
+export const StartCourseRunRequestSchema = z.object({
+  courseUrl: z.string().trim().min(1).max(500),
+  topicFocus: z.string().max(200).nullable().optional(),
+});
+
+export const ResumeCourseRunRequestSchema = z.object({
+  /** Retry the failed section, or skip it for this run and continue with the next section. */
+  mode: z.enum(['retry', 'continue']).optional(),
+});
+
+export const CourseRunResponseSchema = z.object({
+  run: CourseRunSchema,
+});
+
+export const GetCourseRunResponseSchema = z.object({
+  run: CourseRunSchema.nullable(),
+});
+
 export const DeleteLessonResponseSchema = z.object({
   deleted: z.boolean(),
   lessonId: z.string(),
@@ -80,6 +134,14 @@ export type LessonDetail = z.infer<typeof LessonDetailSchema>;
 export type GetLessonResponse = z.infer<typeof GetLessonResponseSchema>;
 export type GenerateLessonRequest = z.infer<typeof GenerateLessonRequestSchema>;
 export type GenerateLessonResponse = z.infer<typeof GenerateLessonResponseSchema>;
+export type CourseRunStatus = z.infer<typeof CourseRunStatusSchema>;
+export type CourseRunSection = z.infer<typeof CourseRunSectionSchema>;
+export type CourseRunError = z.infer<typeof CourseRunErrorSchema>;
+export type CourseRun = z.infer<typeof CourseRunSchema>;
+export type StartCourseRunRequest = z.infer<typeof StartCourseRunRequestSchema>;
+export type ResumeCourseRunRequest = z.infer<typeof ResumeCourseRunRequestSchema>;
+export type CourseRunResponse = z.infer<typeof CourseRunResponseSchema>;
+export type GetCourseRunResponse = z.infer<typeof GetCourseRunResponseSchema>;
 export type DeleteLessonResponse = z.infer<typeof DeleteLessonResponseSchema>;
 export type LessonQaRequest = z.infer<typeof LessonQaRequestSchema>;
 export type LessonQaResponse = z.infer<typeof LessonQaResponseSchema>;

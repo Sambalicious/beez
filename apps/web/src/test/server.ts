@@ -15,6 +15,7 @@ export function apiError(
 export const defaultHandlers = [
   http.get('*/v1/ai/status', () => HttpResponse.json(aiStatus())),
   http.get('*/v1/workspaces', () => HttpResponse.json({ workspaces: [] })),
+  http.get('*/v1/workspaces/:workspaceId/lessons/course-run', () => HttpResponse.json({ run: null })),
 ];
 
 export const server = setupServer(...defaultHandlers);
