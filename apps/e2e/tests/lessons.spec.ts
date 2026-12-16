@@ -7,7 +7,7 @@ import {
   importFixture,
   listLessons,
 } from '../support/api';
-import { openWorkspaceRoute } from '../support/app';
+import { clickLessonLink, openWorkspaceRoute } from '../support/app';
 import {
   countStubRequests,
   managedWorkspaceDir,
@@ -101,7 +101,7 @@ test('lesson library order, sandboxed reader, in-app links, blocked link, missin
 
   await test.step('relative sibling lesson link navigates in-app [S03_013]', async () => {
     const frame = page.frameLocator('iframe');
-    await frame.getByRole('link', { name: /Containers and Docker Fundamentals/ }).click();
+    await clickLessonLink(frame.getByRole('link', { name: /Containers and Docker Fundamentals/ }), page);
     await expect(page).toHaveURL(new RegExp(`/w/${ws.id}/lessons/0009/?$`));
     await expect(page.frameLocator('iframe').getByRole('heading', { name: 'Containers and Docker Fundamentals' })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Containers and Docker Fundamentals/ }).first()).toBeVisible();
@@ -109,7 +109,7 @@ test('lesson library order, sandboxed reader, in-app links, blocked link, missin
 
   await test.step('relative reference link opens glossary in-app [S03_013]', async () => {
     const frame = page.frameLocator('iframe');
-    await frame.getByRole('link', { name: 'Glossary', exact: true }).click();
+    await clickLessonLink(frame.getByRole('link', { name: 'Glossary', exact: true }), page);
     await expect.poll(async () => page.url()).toContain(`/w/${ws.id}/`);
     await expect(page.getByText(/Compose network|Glossary/).first()).toBeVisible();
     expect(page.url()).toMatch(/glossary/i);
@@ -119,7 +119,7 @@ test('lesson library order, sandboxed reader, in-app links, blocked link, missin
     await openWorkspaceRoute(page, ws.id, 'lessons/0010');
     const frame = page.frameLocator('iframe');
     await expect(frame.getByRole('heading', { name: 'Docker Compose Fundamentals' })).toBeVisible();
-    await frame.getByRole('link', { name: /Blocked escape link/ }).click();
+    await clickLessonLink(frame.getByRole('link', { name: /Blocked escape link/ }), page);
     await expect(
       page.getByText('Link blocked. Only sibling lessons, workspace references, and HTTPS links can open here.'),
     ).toBeVisible();

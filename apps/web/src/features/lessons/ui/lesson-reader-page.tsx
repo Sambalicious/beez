@@ -1,12 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, ListChecks, MessageSquare, Printer, ShieldAlert } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  ChevronUp,
+  ExternalLink,
+  ListChecks,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Minus,
+  Printer,
+  ShieldAlert,
+} from 'lucide-react';
 import { ARIA, copy, LABEL } from '../../../shared/copy/copy';
 import { useTheme } from '../../../shared/hooks/useTheme';
 import { errorMessage, isApiError } from '../../../shared/errors';
 import { isHttpsUrl, openExternalSafe } from '../../../shared/desktop/bridge';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
+import { IconButton } from '../../../shared/ui/icon-button';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { ErrorPanel } from '../../../shared/ui/states';
 import { StatusChip } from '../../../shared/ui/status-chip';
@@ -34,6 +48,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const frameLoadedRef = useRef(false);
   const nextMessageId = useRef(0);
+  const [panelMode, setPanelMode] = useState<'normal' | 'minimized' | 'maximized'>('normal');
   const [qaOpen, setQaOpen] = useState(false);
   const [messages, setMessages] = useState<QaMessage[]>([]);
   const [qaError, setQaError] = useState<string | null>(null);
@@ -286,14 +301,53 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
         </AlertPanel>
       ) : null}
 
-      <div className="paper-frame">
+      <div className="paper-frame lesson-panel" data-mode={panelMode}>
+        <div className="lesson-panel-bar">
+          <div className="flex min-w-0 items-center gap-2">
+            <BookOpen size={16} strokeWidth={2} className="shrink-0 text-muted" aria-hidden="true" />
+            <span className="type-label truncate text-muted">
+              {panelMode === 'minimized' ? copy('reader.lesson.minimized') : copy('reader.lesson.label')}
+              {panelMode === 'minimized' ? <span className="text-ink"> · {lesson.title}</span> : null}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <IconButton
+              label={panelMode === 'minimized' ? ARIA.lessonRestore : ARIA.lessonMinimize}
+              aria-pressed={panelMode === 'minimized'}
+              onClick={() => setPanelMode((mode) => (mode === 'minimized' ? 'normal' : 'minimized'))}
+            >
+              {panelMode === 'minimized' ? (
+                <ChevronUp size={16} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Minus size={16} strokeWidth={2} aria-hidden="true" />
+              )}
+            </IconButton>
+            <IconButton
+              label={panelMode === 'maximized' ? ARIA.lessonUnmaximize : ARIA.lessonMaximize}
+              aria-pressed={panelMode === 'maximized'}
+              onClick={() => setPanelMode((mode) => (mode === 'maximized' ? 'normal' : 'maximized'))}
+            >
+              {panelMode === 'maximized' ? (
+                <Minimize2 size={16} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={16} strokeWidth={2} aria-hidden="true" />
+              )}
+            </IconButton>
+          </div>
+        </div>
         <iframe
           ref={iframeRef}
           srcDoc={lesson.sanitizedHtml}
           sandbox="allow-scripts allow-modals"
           title="Lesson content"
           onLoad={handleFrameLoad}
-          className="block h-[calc(100vh-320px)] min-h-[420px] w-full border-0"
+          className={
+            panelMode === 'minimized'
+              ? 'hidden'
+              : panelMode === 'maximized'
+                ? 'block min-h-0 w-full flex-1 border-0'
+                : 'block h-[calc(100vh-410px)] min-h-[280px] w-full border-0'
+          }
         />
       </div>
 

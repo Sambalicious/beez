@@ -1,6 +1,7 @@
 import { _electron as electron, expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { clickLessonLink } from '../support/app';
 import { E2E_ROOT, TMP } from '../support/paths';
 
 const mainCjs = path.resolve(E2E_ROOT, '../desktop/dist/main.cjs');
@@ -146,7 +147,7 @@ test('Electron production lesson reader: nonce bridge runs under static CSP, fol
       .toBe('rgb(255, 255, 255)');
     await expect.poll(() => frame.locator('html').evaluate((el) => el.dataset.theme)).toBe('light');
 
-    await frame.getByRole('link', { name: 'Go to second lesson' }).click();
+    await clickLessonLink(frame.getByRole('link', { name: 'Go to second lesson' }), page);
     await expect(page).toHaveURL(new RegExp(`/w/${workspace.id}/lessons/0002/?$`));
     await expect(frame.getByRole('heading', { name: 'Second lesson' })).toBeVisible({ timeout: 15_000 });
   } finally {

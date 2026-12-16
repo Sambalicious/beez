@@ -65,7 +65,7 @@ export function LessonQaDrawer({
       title={copy('reader.qa.title')}
       side="right"
       closeLabel={ARIA.drawerClose}
-      className="md:max-w-[360px]"
+      className="md:w-[560px] md:max-w-[92vw]"
     >
       <div className="flex h-full min-h-0 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">

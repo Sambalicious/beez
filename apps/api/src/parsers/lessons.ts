@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { posix } from 'node:path';
 import {
   html as parse5Html,
@@ -209,10 +209,12 @@ function attachChild(parent: Parse5ParentNode, child: Parse5ChildNode): void {
   parent.childNodes.push(child);
 }
 
-function generateNonce(): string {
-  return (globalThis.crypto?.randomUUID?.() ?? String(Math.random()))
-    .replace(/-/g, '')
-    .slice(0, 24);
+// Secret per-process salt keeps bridge nonces unpredictable while making the same
+// sanitized lesson produce the same HTML on every request, so refetches do not reload the iframe.
+const BRIDGE_NONCE_SALT = randomBytes(32).toString('hex');
+
+function generateNonce(seed: string): string {
+  return createHash('sha256').update(BRIDGE_NONCE_SALT).update(seed).digest('hex').slice(0, 32);
 }
 
 export function sanitizeHtmlFragment(html: string): string {
@@ -274,7 +276,7 @@ export function sanitizeLessonHtml(rawHtml: string): string {
   // Generated lessons keep their template across releases; restyle legacy Beez template pages in memory.
   upgradeLegacyGeneratedLesson(rawHtml, htmlRoot, head);
 
-  const nonce = generateNonce();
+  const nonce = generateNonce(serialize(doc));
   const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none';`;
 
   const meta = createHtmlElement('meta', [
@@ -287,7 +289,8 @@ export function sanitizeLessonHtml(rawHtml: string): string {
   const script = createHtmlElement('script', [{ name: 'nonce', value: nonce }]);
   const scriptText: Parse5ChildNode = { nodeName: '#text', value: BRIDGE_SCRIPT, parentNode: script };
   script.childNodes.push(scriptText);
-  attachChild(body, script);
+  // Run the link/theme bridge before the lesson body parses so early link clicks are intercepted.
+  attachChild(head, script);
 
   return serialize(doc);
 }
@@ -515,6 +518,21 @@ const LESSON_CSS = `
       color: var(--muted);
       margin-bottom: 0.35rem;
     }
+    .lesson-art { margin: 0 0 1.75rem; }
+    .lesson-art img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: #f6efe3;
+    }
+    .lesson-art figcaption {
+      margin-top: 0.6rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      line-height: 1.45;
+    }
     @media (max-width: 520px) {
       .wrap { padding: 2rem 1.15rem 3rem; }
       h1 { font-size: 1.95rem; }
@@ -536,7 +554,7 @@ const LESSON_CSS = `
       body { background: #fff; }
       .wrap { max-width: none; margin: 0; padding: 0; }
       a { color: var(--ink); text-decoration: underline; }
-      pre, table, .callout, .follow-up { break-inside: avoid; }
+      pre, table, .callout, .follow-up, .lesson-art { break-inside: avoid; }
       h1, h2 { break-after: avoid; }
       @page { margin: 18mm 16mm; }
     }

@@ -140,6 +140,17 @@ describe('lesson HTML sanitizer (SEC-002)', () => {
     expect(output).toContain('Why does this work?');
   });
 
+  it('keeps the same bridge nonce for unchanged lesson content and changes it for different content', () => {
+    const first = sanitizeLessonHtml('<p>Stable lesson body.</p>');
+    const second = sanitizeLessonHtml('<p>Stable lesson body.</p>');
+    const other = sanitizeLessonHtml('<p>Different lesson body.</p>');
+
+    expect(first).toBe(second);
+    expect(other).not.toBe(first);
+    expect(first).toMatch(/script-src 'nonce-[a-f0-9]{32}'/);
+    expect(first).toContain('<script nonce="');
+  });
+
   it('leaves imported lesson templates untouched and unmarked', () => {
     const output = sanitizeLessonHtml(
       '<!DOCTYPE html><html><head><style>body { background: #fdfcf9; }</style></head><body><h1>Imported</h1></body></html>',

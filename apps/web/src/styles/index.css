@@ -414,6 +414,34 @@ select {
     background: var(--paper);
   }
 
+  .lesson-panel-bar {
+    display: flex;
+    min-height: 40px;
+    margin-bottom: 6px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px 0 10px;
+  }
+
+  .lesson-panel[data-mode="maximized"] {
+    position: fixed;
+    inset: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 35;
+    max-width: none;
+    margin: 0;
+    box-shadow: var(--shadow-overlay);
+  }
+
+  @media (max-width: 767px) {
+    .lesson-panel[data-mode="maximized"] {
+      inset: 8px;
+    }
+  }
+
   .stage-card {
     transition:
       border-color 180ms var(--ease-out),
@@ -706,4 +734,9 @@ select {
   [role="button"]:not([aria-disabled="true"]):active {
     transform: none;
   }
+}
+
+/* Unlayered so it outranks the wrapper's z-10 utility when a lesson is maximized. */
+.app-shell-content:has(.lesson-panel[data-mode="maximized"]) {
+  z-index: 34;
 }

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Navigate to the Workspace hub and wait for its heading. */
 export async function gotoHub(page: Page): Promise<void> {
@@ -39,4 +39,12 @@ export async function submitImportPath(page: Page, folderPath: string): Promise<
   const input = dialog.getByRole('textbox').first();
   await input.fill(folderPath);
   await dialog.getByRole('button', { name: /import/i }).last().click();
+}
+
+
+/** Click a link inside the sandboxed lesson iframe after scrolling settles. */
+export async function clickLessonLink(locator: Locator, page: Page): Promise<void> {
+  await locator.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(80);
+  await locator.click();
 }

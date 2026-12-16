@@ -84,6 +84,49 @@ describe('lesson reader', () => {
     expect(screen.getByRole('button', { name: 'Print or export lesson as PDF' })).toBeInTheDocument();
   });
 
+  it('minimizes and maximizes the lesson panel while keeping the lesson iframe mounted', async () => {
+    mockLessons();
+    const user = userEvent.setup();
+    renderApp(READER_PATH);
+
+    await screen.findByTitle('Lesson content');
+    const iframe = getIframe();
+    const panel = iframe.closest('.lesson-panel');
+    expect(panel).toHaveAttribute('data-mode', 'normal');
+
+    await user.click(screen.getByRole('button', { name: 'Minimize lesson' }));
+    expect(panel).toHaveAttribute('data-mode', 'minimized');
+    expect(getIframe()).toBe(iframe);
+    expect(iframe).toHaveClass('hidden');
+    expect(screen.getByText('Minimized')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Restore lesson' }));
+    expect(panel).toHaveAttribute('data-mode', 'normal');
+    expect(getIframe()).toBe(iframe);
+    expect(iframe).not.toHaveClass('hidden');
+
+    await user.click(screen.getByRole('button', { name: 'Maximize lesson' }));
+    expect(panel).toHaveAttribute('data-mode', 'maximized');
+    expect(getIframe()).toBe(iframe);
+    expect(iframe).toHaveClass('flex-1');
+
+    await user.click(screen.getByRole('button', { name: 'Restore lesson size' }));
+    expect(panel).toHaveAttribute('data-mode', 'normal');
+    expect(screen.getByRole('button', { name: 'Maximize lesson' })).toBeInTheDocument();
+  });
+
+  it('opens the Ask teacher sheet at a wider desktop width', async () => {
+    mockLessons();
+    const user = userEvent.setup();
+    renderApp(READER_PATH);
+
+    await screen.findByTitle('Lesson content');
+    await user.click(screen.getByRole('button', { name: 'Ask teacher' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Ask teacher' });
+    expect(drawer).toHaveClass('md:w-[560px]');
+    expect(drawer).toHaveClass('md:max-w-[92vw]');
+  });
+
   it('syncs the app theme into the sandboxed lesson iframe on load and theme change', async () => {
     mockLessons();
     const user = userEvent.setup();

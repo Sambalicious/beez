@@ -49,7 +49,7 @@ export function AppShell() {
         />
       </aside>
 
-      <div className="relative z-10 flex min-h-dvh min-w-0 flex-col xl:pl-[272px]">
+      <div className="app-shell-content relative z-10 flex min-h-dvh min-w-0 flex-col xl:pl-[272px]">
         <header className="app-topbar fixed inset-x-0 top-0 z-30 flex min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] items-center gap-1.5 px-2.5 pb-1 pt-[env(safe-area-inset-top,0px)] xl:hidden">
           <IconButton label={ARIA.navMenu} onClick={() => setDrawerOpen(true)}>
             <Menu size={21} strokeWidth={2} aria-hidden="true" />
