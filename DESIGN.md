@@ -4,7 +4,7 @@ The approved design baseline for Beez. Roles treat this file as policy: the Desi
 
 ## Product voice in one line
 
-A quiet graphite desk for daily retrieval: flat surfaces, crisp type, one warm accent, and motion that responds to the hand. It should read as a focused native utility, not a marketing page or a template dashboard.
+A quiet graphite desk for daily retrieval: flat surfaces, crisp type, a monochrome brand accent, and motion that responds to the hand. It should read as a focused native utility, not a marketing page or a template dashboard.
 
 ## Theme model
 
@@ -50,17 +50,17 @@ Dark theme is the baseline. Light theme is the alternate token set. Every token 
 | `--text-muted` | `#9A9DA4` | `#60636A` | Secondary copy, helpers, timestamps |
 | `--border` | `#26282D` | `#DEDFDD` | Card borders, dividers |
 | `--border-strong` | `#3D4047` | `#B4B6B3` | Input borders, active card outlines |
-| `--accent` | `#E9B04A` | `#8F5C08` | Primary action fill, active nav bar, links, focus ring, progress fill |
-| `--accent-hover` | `#F5C15F` | `#744906` | Primary action hover |
-| `--accent-soft` | `#2A2113` | `#F5EAD6` | Active nav background, selected option and file fill |
-| `--accent-contrast` | `#1C1305` | `#FFFFFF` | Text and icons on `--accent` |
+| `--accent` | `#F1F2F4` | `#17181A` | Primary action fill, active nav bar, links, focus ring, progress fill |
+| `--accent-hover` | `#FFFFFF` | `#000000` | Primary action hover |
+| `--accent-soft` | `#24262B` | `#E6E7E4` | Active nav background, selected option and file fill |
+| `--accent-contrast` | `#0E0F11` | `#FFFFFF` | Text and icons on `--accent` |
 | `--success` / `--success-soft` | `#5EC98E` / `#13251B` | `#1B6B43` / `#E5F3EA` | Nailed grade, retired items, connected status |
 | `--warning` / `--warning-soft` | `#E6914C` / `#2A1D12` | `#9A5315` / `#FBEFDF` | Due and overdue reviews, offline notices |
 | `--danger` / `--danger-soft` | `#F07272` / `#2B1617` | `#A9302C` / `#FBE8E6` | Missed or Shaky grade, errors, destructive confirmations |
 | `--info` / `--info-soft` | `#74AEF5` / `#142033` | `#1D5A8A` / `#E6F0F9` | Active stage, in-progress generation, informational status |
 | `--paper` | `#F6F6F4` | `#FFFFFF` | Lesson and reference iframe paper stock |
 
-Rules: every text/background pair meets WCAG AA (`4.5:1` body, `3:1` large text and UI boundaries). Colour is never the only signal; every status pairs with a Lucide icon and a word. Do not hardcode theme-specific colours inside components.
+Rules: brand elements are strictly monochrome ink and surface. `--success`, `--warning`, `--danger`, and `--info` (and their soft fills) are reserved for semantic status only, never branding or decoration. Every text/background pair meets WCAG AA (`4.5:1` body, `3:1` large text and UI boundaries). Colour is never the only signal; every status pairs with a Lucide icon and a word. Do not hardcode theme-specific colours inside components.
 
 ## Status tones
 
@@ -75,7 +75,7 @@ Rules: every text/background pair meets WCAG AA (`4.5:1` body, `3:1` large text 
 ## Components
 
 - Component library: Vercel UI SDK (`@ui-sdk/react`) for behavior and accessibility, composed shadcn-style with `cn` and `class-variance-authority`, styled with Tailwind v4 mapped to the tokens above. Dialogs and drawers use `@ui-sdk/react/dialog`; confirmations use `@ui-sdk/react/alert-dialog`; fields use `@ui-sdk/react/field`, `input`, `textarea`, and `select`; Files/Review switching and Appearance use `@ui-sdk/react/tabs`; notifications use `@ui-sdk/react/toast`.
-- Brand mark: flat inline `BrandMark` SVG: accent-soft hexagon with accent stroke, solid accent cell, contrast dot. No SVG gradients or decorative rings.
+- Brand mark: flat inline `BrandMark` SVG: a geometric `B` monogram knocked out of a solid rounded square in `currentColor` (ink), so it is white with a dark cutout on dark surfaces and black with a light cutout on light surfaces. Uses an SVG mask for a transparent cutout; no hexagon, honeycomb, bee motif, gradients, or decorative rings.
 - Icon set: `lucide-react`, `1.75-1.8px` stroke; `16px` inline and in buttons, `18-20px` in icon tiles.
 - Cards: `.card` is always flat (`background: var(--surface-raised)`, `1px solid var(--border)`, no shadow). `.card-interactive` changes only border and background colour on hover behind `@media (hover: hover) and (pointer: fine)`. `.stage-card` uses a solid `3px` left rail for stage tone and a stronger border for the active stage. `.icon-tile` is a flat solid tile with a muted border; tone variants tint border, soft background, and icon.
 - Controls: buttons use `min-h-10`, icon controls are `40px x 40px`, inputs and select triggers are `min-h-11`. Press feedback is `scale(0.97)` through `:active`, with `140-150ms` ease-out on transform. There is no translate-on-press and no hover lift.

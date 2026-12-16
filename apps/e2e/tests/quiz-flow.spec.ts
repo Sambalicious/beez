@@ -60,7 +60,9 @@ test('daily recall: empty-answer block, nailed and missed verdicts with re-expla
   await test.step('blank answer is blocked inline without an AI call [S02_023]', async () => {
     const gradeBefore = countStubRequests((r) => r.task === 'gradeAnswer');
     await page.getByRole('button', { name: 'Submit answer', exact: true }).click();
-    await expect(page.getByText('Enter an answer before submitting.')).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Enter an answer before submitting.' }).first(),
+    ).toBeVisible();
     await page.waitForTimeout(200);
     expect(countStubRequests((r) => r.task === 'gradeAnswer')).toBe(gradeBefore);
   });

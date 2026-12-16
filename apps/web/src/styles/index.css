@@ -3,7 +3,7 @@
 
 /*
  * Beez interface system.
- * Flat graphite surfaces, one warm accent, crisp type, no decorative gradients.
+ * Flat graphite surfaces, monochrome accent, crisp type, no decorative gradients.
  * Every colour, radius and motion token lives in this block.
  */
 :root {
@@ -16,10 +16,10 @@
   --text-muted: #9a9da4;
   --border: #26282d;
   --border-strong: #3d4047;
-  --accent: #e9b04a;
-  --accent-hover: #f5c15f;
-  --accent-soft: #2a2113;
-  --accent-contrast: #1c1305;
+  --accent: #f1f2f4;
+  --accent-hover: #ffffff;
+  --accent-soft: #24262b;
+  --accent-contrast: #0e0f11;
   --success: #5ec98e;
   --success-soft: #13251b;
   --warning: #e6914c;
@@ -51,9 +51,9 @@
   --text-muted: #60636a;
   --border: #dedfdd;
   --border-strong: #b4b6b3;
-  --accent: #8f5c08;
-  --accent-hover: #744906;
-  --accent-soft: #f5ead6;
+  --accent: #17181a;
+  --accent-hover: #000000;
+  --accent-soft: #e6e7e4;
   --accent-contrast: #ffffff;
   --success: #1b6b43;
   --success-soft: #e5f3ea;
