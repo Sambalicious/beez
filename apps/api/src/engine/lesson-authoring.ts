@@ -103,19 +103,29 @@ function normalizeHeading(value: string): string {
     .trim();
 }
 
-export function buildLessonPlanSystem(focus: string | null): string {
-  const topics = requestedLessonTopics(focus);
-  const topicRule = focus
-    ? 'Use the learner-provided topic focus from the user data as the lesson topic.'
-    : 'Choose the next best Zone of Proximal Development topic from the mission, learning records, notes, and resources.';
+export function buildLessonPlanSystem(
+  focus: string | null,
+  options: { courseSection?: boolean } = {},
+): string {
+  const courseMode = options.courseSection === true;
+  const topics = courseMode ? [] : requestedLessonTopics(focus);
+  const topicRule = courseMode
+    ? 'Use the Udemy course section provided in the user data as the lesson topic. Teach that exact section and its lecture list; do not drift to a different topic.'
+    : focus
+      ? 'Use the learner-provided topic focus from the user data as the lesson topic.'
+      : 'Choose the next best Zone of Proximal Development topic from the mission, learning records, notes, and resources.';
   const conceptRule =
     topics.length > 0
       ? `The learner asked for these ${topics.length} topics, in this order: ${topics.map((topic) => `"${topic}"`).join(', ')}. Explain every one of them inside one running scenario. Use exactly these headings for "concepts", in this order: ${topics.map((topic) => `"${topic}"`).join(', ')}. Each "brief" must tell the writer exactly what to explain about that topic in the scenario.`
       : 'Choose 3 or 4 core concepts that explain the topic. Give each a short concrete heading (2 to 6 words, never "Introduction to...", "Overview", or "Key Concepts") and a "brief" saying exactly what to explain about it in the running scenario.';
+  const courseRule = courseMode
+    ? 'The Udemy course outline in the user data is the syllabus source. Use its section title, section description, and lecture list as the scope; explain those real topics in simple English. If the user data includes an extra topic focus, fold it into this section instead of changing the topic. Use the Udemy course title, link, and section name for primarySource. Do not copy marketing promises or claim the learner will master a tool.'
+    : '';
 
   return [
     'You design ONE lesson that explains backend engineering clearly to a smart friend preparing for an interview. A lesson is not a list of definitions. You design the running example; a different writer drafts the sections.',
     topicRule,
+    ...(courseRule ? [courseRule] : []),
     conceptRule,
     'Design rules:',
     '1. scenario: pick ONE running scenario from the requested topic. Name a real system with a familiar Nigerian setting when it fits (for example a foodstuff shop taking orders and bank transfers with a dispatch rider, a POS queue, or a ticket booking site), how it works before the idea, the exact steps that happen, and what the team changes. Write 2 or 3 sentences (at least 20 words). Describe the setup BEFORE the idea is applied so the problem is visible.',

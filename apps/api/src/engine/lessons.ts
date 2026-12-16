@@ -42,6 +42,14 @@ import {
 import { classifyTopic, lookupOverride, slugify } from '../parsers/topic';
 import { readTextFileIfExists } from '../store';
 import {
+  clearCourseProgressForLesson,
+  courseSourceNote,
+  formatCoursePromptBlock,
+  recordCourseLessonProgress,
+  resolveCourseLessonSelection,
+  type CourseLessonSelection,
+} from './udemy';
+import {
   answerLessonQuestionResponseSchema,
   generateLessonPlanSchema,
   lessonConceptOutlineSchema,
@@ -209,6 +217,11 @@ export async function deleteLesson(
     } catch (cause) {
       throw diskWriteError(cause);
     }
+    try {
+      clearCourseProgressForLesson(workspace.rootPath, file.numberPadded);
+    } catch {
+      // The lesson file is already gone; a stale course progress entry can be repaired on the next generation.
+    }
     reindexWorkspace(services.db, workspaceId, { touch: true, nowIso: nowIso(services) });
     return { deleted: true, lessonId: file.numberPadded, filename: file.filename };
   });
@@ -298,37 +311,61 @@ export async function generateLesson(
     const workspace = requireWorkspace(services, workspaceId);
     const rootPath = workspace.rootPath;
     const focus = input.topicFocus?.trim() ? input.topicFocus.trim() : null;
-    const mission = readTextFileIfExists(join(rootPath, 'MISSION.md'));
-    const resources = readTextFileIfExists(join(rootPath, 'RESOURCES.md'));
-    const notes = readTextFileIfExists(join(rootPath, 'NOTES.md'));
-    const records = learningRecordsDigest(rootPath);
-
-    const userParts = [
-      focus
-        ? `Topic focus requested: ${untrustedBlock('topic focus', focus)}`
-        : 'Topic focus: none provided; select the next ZPD topic.',
-      mission ? untrustedBlock('MISSION.md', truncate(mission, 12000)) : '',
-      resources ? untrustedBlock('RESOURCES.md', truncate(resources, 16000)) : '',
-      records ? untrustedBlock('learning records', truncate(records, 12000)) : '',
-      notes ? untrustedBlock('NOTES.md', truncate(notes, 14000)) : '',
-    ].filter((part) => part.length > 0);
+    const courseUrl = input.courseUrl?.trim() ? input.courseUrl.trim() : null;
 
     if (input.replaceLessonId) {
       // Fail before spending model calls when the lesson to rewrite is missing or escapes the workspace.
       findLessonFile(rootPath, input.replaceLessonId);
     }
 
+    let courseSelection: CourseLessonSelection | null = null;
+    if (courseUrl) {
+      courseSelection = await resolveCourseLessonSelection(services, workspaceId, rootPath, courseUrl);
+    }
+
+    const mission = readTextFileIfExists(join(rootPath, 'MISSION.md'));
+    const resources = readTextFileIfExists(join(rootPath, 'RESOURCES.md'));
+    const notes = readTextFileIfExists(join(rootPath, 'NOTES.md'));
+    const records = learningRecordsDigest(rootPath);
+
+    const userParts = [
+      courseSelection
+        ? focus
+          ? `Extra topic focus requested: ${untrustedBlock('extra topic focus', focus)}`
+          : ''
+        : focus
+          ? `Topic focus requested: ${untrustedBlock('topic focus', focus)}`
+          : 'Topic focus: none provided; select the next ZPD topic.',
+      courseSelection ? formatCoursePromptBlock(courseSelection) : '',
+      mission ? untrustedBlock('MISSION.md', truncate(mission, 12000)) : '',
+      resources ? untrustedBlock('RESOURCES.md', truncate(resources, 16000)) : '',
+      records ? untrustedBlock('learning records', truncate(records, 12000)) : '',
+      notes ? untrustedBlock('NOTES.md', truncate(notes, 14000)) : '',
+    ].filter((part) => part.length > 0);
+
+    const planFocus = courseSelection ? null : focus;
     const plan = await services.gateway.generateStructured<GenerateLessonPlanAi>({
       task: 'generateLesson',
-      system: buildLessonPlanSystem(focus),
+      system: buildLessonPlanSystem(planFocus, { courseSection: courseSelection !== null }),
       user: userParts.join('\n\n'),
       schema: generateLessonPlanSchema,
       jsonSchema: lessonPlanJsonSchema(),
       temperature: 0.3,
       timeoutMs: 120000,
-      validate: (value) => lessonPlanIssues(value, focus),
+      validate: (value) => {
+        const issues = lessonPlanIssues(value, planFocus);
+        // In course mode the primary source is replaced with the canonical Udemy course below.
+        return courseSelection ? issues.filter((issue) => !issue.startsWith('primarySource.')) : issues;
+      },
       fallback: (value) => value,
     });
+    if (courseSelection) {
+      plan.primarySource = {
+        title: courseSelection.course.title.slice(0, 300),
+        url: courseSelection.course.url,
+        note: courseSourceNote(courseSelection),
+      };
+    }
     const allowedNumbers = lessonAllowedNumbers(plan);
 
     const sections: Array<{ heading: string; bodyHtml: string }> = [];
@@ -403,6 +440,21 @@ export async function generateLesson(
       ensureDirSync(lessonsDir);
       const absolutePath = join(lessonsDir, filename);
       atomicWriteFileSync(absolutePath, html);
+      const writtenAt = nowIso(services);
+      if (courseSelection) {
+        try {
+          recordCourseLessonProgress(freshRoot, courseSelection, numberPadded, writtenAt);
+        } catch (cause) {
+          if (!existing) {
+            try {
+              rmSync(absolutePath, { force: true });
+            } catch {
+              // Best effort rollback; the state write failure is still reported.
+            }
+          }
+          throw cause instanceof AppError ? cause : diskWriteError(cause);
+        }
+      }
       if (existing && existing.filename !== filename) {
         try {
           rmSync(existing.absolutePath, { force: true });
@@ -410,7 +462,6 @@ export async function generateLesson(
           // The new lesson is already saved; a leftover file under the old slug is harmless.
         }
       }
-      const writtenAt = nowIso(services);
       reindexWorkspace(services.db, workspaceId, { touch: true, nowIso: writtenAt });
       const stat = statSync(absolutePath);
       return {

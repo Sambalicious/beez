@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer } from '../../api/src/server.ts';
+import { fetchCoursePageInWindow, isCourseFetchContents } from './udemy-fetch.ts';
 
 const APP_NAME = 'Beez';
 const BACKGROUND_COLOR = '#0B0F0E';
@@ -52,12 +53,14 @@ function isAllowedUrl(rawUrl: string): boolean {
 
 function configureContents(contents: Electron.WebContents): void {
   contents.on('will-navigate', (event, url) => {
+    if (isCourseFetchContents(contents)) return;
     if (!isAllowedUrl(url)) {
       event.preventDefault();
       console.warn(`[desktop] blocked navigation to ${url}`);
     }
   });
   contents.on('will-redirect', (event, url) => {
+    if (isCourseFetchContents(contents)) return;
     if (!isAllowedUrl(url)) {
       event.preventDefault();
       console.warn(`[desktop] blocked redirect to ${url}`);
@@ -186,6 +189,7 @@ async function resolveLaunchTarget(): Promise<LaunchTarget> {
     port: 0,
     hostname: '127.0.0.1',
     webDistDir,
+    fetchCoursePage: fetchCoursePageInWindow,
   });
   console.log(`[desktop] in-process API listening on ${started.url} (data: ${dataDir})`);
   return { url: started.url, closeApi: started.close };

@@ -50,12 +50,15 @@ import {
 } from './engine/files';
 import { getDashboard } from './engine/dashboard';
 import { BRIDGE_SCRIPT_HASH } from './parsers/lessons';
+import { fetchCoursePageWithNode, type CoursePageFetcher } from './course-fetch';
 
 export interface ApiOptions {
   dataDir?: string;
   env?: Record<string, string | undefined>;
   now?: () => Date;
   webDistDir?: string;
+  /** Override how public Udemy course pages are fetched (the desktop app uses a hidden browser window). */
+  fetchCoursePage?: CoursePageFetcher;
 }
 
 export interface StartServerOptions extends ApiOptions {
@@ -209,7 +212,14 @@ function buildApp(options: ApiOptions): BuiltApp {
   const now = options.now ?? (() => new Date());
   const db = openDatabase(dataDir);
   const gateway = createAiGateway({ dataDir, env });
-  const services: Services = { dataDir, env, now, db, gateway };
+  const services: Services = {
+    dataDir,
+    env,
+    now,
+    db,
+    gateway,
+    fetchCoursePage: options.fetchCoursePage ?? fetchCoursePageWithNode,
+  };
 
   const app = new Hono();
 

@@ -17,6 +17,9 @@ export const DEFAULT_ERROR_MESSAGES: Record<ErrorCode, string> = {
   QUIZ_NOT_FOUND: 'Quiz session was not found.',
   QUESTION_NOT_FOUND: 'Question was not found in this quiz.',
   GENERATION_IN_PROGRESS: 'Lesson generation is already in progress for this workspace.',
+  COURSE_FETCH_FAILED:
+    'Could not read the public Udemy course outline. Check that the link points to a public Udemy course and try again.',
+  COURSE_COMPLETE: 'All sections in this Udemy course already have lessons.',
   QUIZ_ALREADY_COMPLETED: 'This quiz has already been completed.',
   INVALID_WORKSPACE:
     'No recognizable /teach files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',

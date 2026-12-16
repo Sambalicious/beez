@@ -5,6 +5,7 @@ import type { Db, WorkspaceRecord } from './db';
 import { getWorkspaceRow } from './db';
 import { formatLocalDate } from './dates';
 import { AppError } from './errors';
+import type { CoursePageFetcher } from './course-fetch';
 
 export interface Services {
   dataDir: string;
@@ -12,6 +13,7 @@ export interface Services {
   now: () => Date;
   db: Db;
   gateway: AiGateway;
+  fetchCoursePage: CoursePageFetcher;
 }
 
 export function localDateNow(services: Services): string {

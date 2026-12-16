@@ -184,6 +184,23 @@ test('AI offline disables lesson generation and Q&A while lessons stay readable 
   });
 });
 
+test('lesson generator validates a public Udemy course link before generating', async ({ page }) => {
+  const ws = await importFixture('previous-day');
+  await openWorkspaceRoute(page, ws.id, 'lessons');
+  await expect(page.getByRole('link', { name: /0010 Docker Compose Fundamentals/ })).toBeVisible();
+
+  const courseField = page.getByLabel('Udemy course link (optional)');
+  await expect(courseField).toHaveAttribute('placeholder', 'https://www.udemy.com/course/...');
+  await courseField.fill('https://example.com/course/not-udemy');
+  await page.getByRole('button', { name: 'Generate lesson', exact: true }).click();
+
+  await expect(
+    page.getByText('Enter a public Udemy course link like https://www.udemy.com/course/your-course/.'),
+  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/w/${ws.id}/lessons/?$`));
+  expect((await listLessons(ws.id)).map((l) => l.id)).toHaveLength(10);
+});
+
 test('new workspace shows lesson library empty state with Generate first lesson [S03_010]', async ({ page }) => {
   const name = `Empty Lessons ${Date.now()}`;
   const ws = await createWorkspaceOk({ name, why: 'Check the empty lesson library state.' });

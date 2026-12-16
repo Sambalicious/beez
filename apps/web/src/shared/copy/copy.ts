@@ -63,6 +63,10 @@ export const COPY = {
   'lessons.generator.heading': 'Generate a new lesson',
   'lessons.generator.label': 'Topic focus (optional)',
   'lessons.generator.action': 'Generate lesson',
+  'lessons.generator.courseLabel': 'Udemy course link (optional)',
+  'lessons.generator.coursePlaceholder': 'https://www.udemy.com/course/...',
+  'lessons.generator.courseHelper':
+    'Paste a public Udemy course link. Beez saves the public outline and generates the next unfinished section. Topic focus can still add a specific angle.',
   'lessons.empty.heading': 'No lessons in this workspace yet',
   'lessons.empty.action': 'Generate first lesson',
   'lessons.toast.generated': 'Saved lessons/{filename}.',

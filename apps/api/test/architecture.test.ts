@@ -85,6 +85,7 @@ describe('api clean architecture boundaries', () => {
       path.join(SRC_ROOT, 'store.ts'),
       path.join(SRC_ROOT, 'fs-utils.ts'),
       path.join(SRC_ROOT, 'lock.ts'),
+      path.join(SRC_ROOT, 'course-fetch.ts'),
       ...sourceFiles(path.join(SRC_ROOT, 'ai')),
     ];
     for (const file of adapterFiles) {
@@ -112,6 +113,7 @@ describe('api clean architecture boundaries', () => {
       .sort();
     expect(rootFiles).toEqual([
       'context.ts',
+      'course-fetch.ts',
       'dates.ts',
       'db.ts',
       'errors.ts',

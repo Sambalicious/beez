@@ -25,6 +25,7 @@ type GenerateErrorState =
   | null;
 
 const MAX_TOPIC_LENGTH = 200;
+const MAX_COURSE_URL_LENGTH = 500;
 
 export function LessonsPage() {
   const { workspaceId = '' } = useParams();
@@ -36,6 +37,7 @@ export function LessonsPage() {
   const deleteMutation = useDeleteLesson();
 
   const [topic, setTopic] = useState('');
+  const [courseUrl, setCourseUrl] = useState('');
   const [generateError, setGenerateError] = useState<GenerateErrorState>(null);
   const [deleteTarget, setDeleteTarget] = useState<LessonSummary | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -46,8 +48,15 @@ export function LessonsPage() {
   const submitGenerate = () => {
     setGenerateError(null);
     const focus = topic.trim();
+    const courseLink = courseUrl.trim();
     generateMutation.mutate(
-      { workspaceId, body: { topicFocus: focus.length > 0 ? focus : null } },
+      {
+        workspaceId,
+        body: {
+          topicFocus: focus.length > 0 ? focus : null,
+          ...(courseLink.length > 0 ? { courseUrl: courseLink } : {}),
+        },
+      },
       {
         onSuccess: (response) => {
           pushToast({ message: copy('lessons.toast.generated', { filename: response.lesson.filename }), tone: 'success' });
@@ -136,6 +145,20 @@ export function LessonsPage() {
               helper={LABEL.topicHelper}
               disabled={generating || offline}
               onChange={(event) => setTopic(event.target.value)}
+            />
+            <TextField
+              label={copy('lessons.generator.courseLabel')}
+              value={courseUrl}
+              type="url"
+              inputMode="url"
+              maxLength={MAX_COURSE_URL_LENGTH}
+              placeholder={copy('lessons.generator.coursePlaceholder')}
+              helper={copy('lessons.generator.courseHelper')}
+              disabled={generating || offline}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(event) => setCourseUrl(event.target.value)}
             />
             {!isEmpty ? (
               <div className="flex flex-wrap items-center gap-2 pt-1">

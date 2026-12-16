@@ -46,6 +46,8 @@ export const GetLessonResponseSchema = z.object({
 
 export const GenerateLessonRequestSchema = z.object({
   topicFocus: z.string().max(200).nullable().optional(),
+  /** Public Udemy course link whose next unfinished section becomes the lesson source. */
+  courseUrl: z.string().trim().max(500).nullable().optional(),
   /** Overwrite this existing lesson number in place instead of appending a new lesson. */
   replaceLessonId: z.string().regex(/^\d{4}$/).optional(),
 });

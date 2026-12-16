@@ -136,6 +136,82 @@ describe('lesson library and generator', () => {
     ).toBeInTheDocument();
   });
 
+  it('sends a public Udemy course link when generating a lesson', async () => {
+    const user = userEvent.setup();
+    let generateBody: unknown = null;
+    const eleventh = lessonSummary({
+      id: '0011',
+      number: 11,
+      numberPadded: '0011',
+      slug: 'html-foundations',
+      filename: '0011-html-foundations.html',
+      path: 'lessons/0011-html-foundations.html',
+      title: 'HTML Foundations',
+    });
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons: [] })),
+      http.post('*/v1/workspaces/road-to-devops/lessons/generate', async ({ request }) => {
+        generateBody = await request.json();
+        return HttpResponse.json({ lesson: eleventh }, { status: 201 });
+      }),
+      http.get('*/v1/workspaces/road-to-devops/lessons/0011', () =>
+        HttpResponse.json({
+          lesson: lessonDetail({
+            id: '0011',
+            number: 11,
+            numberPadded: '0011',
+            slug: 'html-foundations',
+            filename: '0011-html-foundations.html',
+            path: 'lessons/0011-html-foundations.html',
+            title: 'HTML Foundations',
+          }),
+        }),
+      ),
+    );
+    renderApp(LESSONS_PATH);
+
+    await screen.findByRole('heading', { name: 'No lessons in this workspace yet' });
+    const courseField = screen.getByLabelText('Udemy course link (optional)');
+    expect(courseField).toHaveAttribute('placeholder', 'https://www.udemy.com/course/...');
+    await user.type(courseField, 'https://www.udemy.com/course/demo-web-course/');
+    await user.click(screen.getByRole('button', { name: 'Generate first lesson' }));
+
+    await waitFor(() =>
+      expect(generateBody).toEqual({
+        topicFocus: null,
+        courseUrl: 'https://www.udemy.com/course/demo-web-course/',
+      }),
+    );
+    expect(await screen.findByText('Saved lessons/0011-html-foundations.html.')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '0011 · HTML Foundations' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the course outline error and keeps the generator usable when the Udemy page cannot be read', async () => {
+    const user = userEvent.setup();
+    const message =
+      'Could not read the public Udemy course outline. Check that the link points to a public Udemy course and try again.';
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons: [lessonSummary()] })),
+      http.post('*/v1/workspaces/road-to-devops/lessons/generate', () =>
+        apiError(502, 'COURSE_FETCH_FAILED', message),
+      ),
+    );
+    renderApp(LESSONS_PATH);
+
+    await screen.findByRole('link', { name: /0010/ });
+    await user.type(
+      screen.getByLabelText('Udemy course link (optional)'),
+      'https://www.udemy.com/course/demo-web-course/',
+    );
+    await user.click(screen.getByRole('button', { name: 'Generate lesson' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate lesson' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: /0010/ })).toBeInTheDocument();
+  });
+
   it('deletes a lesson after confirmation, keeps the dialog open on failure, and removes the card on success', async () => {
     const user = userEvent.setup();
     const lesson = lessonSummary();

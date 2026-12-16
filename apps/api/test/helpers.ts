@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Hono } from 'hono';
 import { createApp } from '../src/server';
+import type { CoursePageFetcher } from '../src/course-fetch';
 import type { GradeAnswerAi, EvaluateLearningRecordAi, GenerateLessonPlanAi, LessonConceptOutline } from '../src/ai/prompts';
 import type { LessonSectionRole } from '../src/engine/lesson-authoring';
 
@@ -415,6 +416,7 @@ export async function createTestContext(
     env?: Record<string, string | undefined>;
     stubTags?: string[];
     webDistDir?: string;
+    fetchCoursePage?: CoursePageFetcher;
   } = {},
 ): Promise<TestContext> {
   const dataDir = mkdtempSync(join(tmpdir(), 'beez-api-test-'));
@@ -436,6 +438,7 @@ export async function createTestContext(
     env,
     now: clock.now,
     ...(options.webDistDir ? { webDistDir: options.webDistDir } : {}),
+    ...(options.fetchCoursePage ? { fetchCoursePage: options.fetchCoursePage } : {}),
   });
   return {
     app,
