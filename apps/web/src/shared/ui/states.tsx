@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import clsx from 'clsx';
+import { cn } from 'cn';
 import { AlertPanel } from './alert-panel';
 import { Button } from './button';
 import { LABEL } from '../copy/copy';
@@ -13,7 +13,7 @@ interface PageHeadingProps {
 
 export function PageHeading({ children, meta, actions, className }: PageHeadingProps) {
   return (
-    <div className={clsx('mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between', className)}>
+    <div className={cn('mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between', className)}>
       <div className="min-w-0">
         <h1 tabIndex={-1} className="type-h1 m-0 break-words">
           {children}
@@ -63,7 +63,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ heading, body, actions, className }: EmptyStateProps) {
   return (
-    <div className={clsx('card flex flex-col items-start gap-3 p-6', className)}>
+    <div className={cn('card flex flex-col items-start gap-3 p-6', className)}>
       <h2 className="type-h2 m-0 break-words">{heading}</h2>
       {body ? <p className="type-body m-0 max-w-[560px] text-muted">{body}</p> : null}
       {actions ? <div className="mt-1 flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -72,5 +72,5 @@ export function EmptyState({ heading, body, actions, className }: EmptyStateProp
 }
 
 export function SectionHeading({ children, className }: { children: ReactNode; className?: string }) {
-  return <h2 className={clsx('type-h2 m-0 break-words', className)}>{children}</h2>;
+  return <h2 className={cn('type-h2 m-0 break-words', className)}>{children}</h2>;
 }

@@ -1,5 +1,5 @@
 import type { WorkspaceFileEntry } from '@beez/contracts';
-import clsx from 'clsx';
+import { cn } from 'cn';
 import { LABEL } from '../../../shared/copy/copy';
 import { TextField } from '../../../shared/ui/field';
 import { filterFiles, groupFiles } from '../domain/files-labels';
@@ -41,7 +41,7 @@ export function FileTree({ files, selectedPath, filter, onFilterChange, onSelect
                         onClick={() => onSelect(file.path)}
                         aria-current={selected ? 'true' : undefined}
                         title={file.path}
-                        className={clsx(
+                        className={cn(
                           'block w-full truncate rounded-sm px-2 py-1 text-left type-body transition-colors',
                           selected
                             ? 'bg-accent-soft font-medium text-ink'

@@ -79,13 +79,13 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
           action={
             isMissingQuiz || isMissingWorkspace ? (
               isMissingWorkspace ? (
-                <Link className="btn btn-secondary" to="/">
+                <Button variant="secondary" render={<Link to="/" />}>
                   {copy('shell.nav.workspaces')}
-                </Link>
+                </Button>
               ) : (
-                <Link className="btn btn-secondary" to={`/w/${workspaceId}/today`}>
+                <Button variant="secondary" render={<Link to={`/w/${workspaceId}/today`} />}>
                   {copy('quiz.action.back')}
-                </Link>
+                </Button>
               )
             ) : undefined
           }
@@ -99,9 +99,9 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
     return (
       <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
         <ErrorPanel message="Could not load this quiz. Try again." />
-        <Link className="btn btn-secondary self-start" to={`/w/${workspaceId}/today`}>
+        <Button variant="secondary" className="self-start" render={<Link to={`/w/${workspaceId}/today`} />}>
           {copy('quiz.action.back')}
-        </Link>
+        </Button>
       </div>
     );
   }
@@ -120,9 +120,9 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
     return (
       <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
         <p className="type-body m-0">{copy('quiz.summary.heading')}</p>
-        <Link className="btn btn-primary self-start" to={`/w/${workspaceId}/today`}>
+        <Button className="self-start" render={<Link to={`/w/${workspaceId}/today`} />}>
           {LABEL.backToToday}
-        </Link>
+        </Button>
       </div>
     );
   }
@@ -140,9 +140,9 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
     return (
       <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
         <ErrorPanel message="This quiz has no questions.">
-          <Link className="btn btn-secondary mt-3 inline-flex" to={`/w/${workspaceId}/today`}>
+          <Button variant="secondary" className="mt-3" render={<Link to={`/w/${workspaceId}/today`} />}>
             {copy('quiz.action.back')}
-          </Link>
+          </Button>
         </ErrorPanel>
       </div>
     );
@@ -224,10 +224,10 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
   return (
     <div className="mx-auto w-full max-w-[740px]">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <button type="button" className="btn-link" onClick={() => setLeaveOpen(true)}>
+        <Button variant="link" onClick={() => setLeaveOpen(true)}>
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
           {copy('quiz.action.back')}
-        </button>
+        </Button>
         <span className="type-mono text-muted">{label('questionCounter', { n: activeIndex + 1, m: total })}</span>
       </div>
 

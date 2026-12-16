@@ -121,7 +121,7 @@ describe("today's session", () => {
     renderApp(TODAY_PATH);
 
     await user.click(await screen.findByRole('button', { name: 'Skip to new material' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Skip recall and reviews?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Skip recall and reviews?' });
     expect(
       within(dialog).getByText(
         'Skipping weakens long-term retention. Due review items will remain queued until you complete them.',

@@ -140,7 +140,7 @@ Writes go to disk first, then `.beez/` JSON, then SQLite. SQLite is derived and 
 |---|---|
 | `packages/contracts` | Zod schemas, shared API types and limits (`@beez/contracts`) |
 | `apps/api` | Hono API on Node with `node:sqlite`, workspace store, parsers, session engine and AI gateway. In production it also serves the built web app |
-| `apps/web` | React 19 + Vite + React Router + TanStack Query + Tailwind CSS v4 UI |
+| `apps/web` | React 19 + Vite + React Router + TanStack Query + Tailwind CSS v4 + Vercel UI SDK (`@ui-sdk/react`) composed with shadcn `cn` |
 | `apps/desktop` | Electron main process, preload bridge, esbuild build script and electron-builder config |
 | `apps/e2e` | Playwright API, UI and Electron smoke tests |
 | `scripts/dev.mjs` | Dev orchestrator behind `pnpm dev` |

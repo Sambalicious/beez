@@ -72,7 +72,7 @@ Rules: a raw hex outside this table is a review finding. All text/background pai
 
 ## Components
 
-- Component library: hand-rolled primitives styled with Tailwind CSS v4 tokens (`@theme` mapped to CSS variables above), using native `<dialog>` or Radix Dialog/Popover primitives where focus trapping is required.
+- Component library: Vercel UI SDK (`@ui-sdk/react`) components for behavior and accessibility, composed shadcn-style with `cn` and `class-variance-authority`, styled with Tailwind CSS v4 tokens (`@theme` mapped to CSS variables above). Dialogs, drawers and confirmations use `@ui-sdk/react/dialog` and `@ui-sdk/react/alert-dialog`; fields use `@ui-sdk/react/field`, `input`, `textarea` and `select`; the Files/Review switcher uses `@ui-sdk/react/tabs`; notifications use `@ui-sdk/react/toast`.
 - Icon set: `lucide-react` at `1.75px` stroke width; sizes `16px` (inline/badges/buttons) and `20px` (navigation/headers).
 - Every interactive element has `:hover`, `:focus-visible` (`2px solid var(--accent)` with `2px` offset), `:active`, `:disabled` (`opacity: 0.55; cursor: not-allowed`), and a loading state. Focus rings are never removed.
 - Overlays (modal, confirmation dialog, Q&A drawer, popover): visible title of 6 words or fewer in the header on the same line as the close control, header holds no description, and a `1px solid var(--border)` divider separates header from body.

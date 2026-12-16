@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import clsx from 'clsx';
+import { cn } from 'cn';
 
 export type StatusTone = 'neutral' | 'info' | 'warning' | 'danger' | 'success';
 
@@ -22,7 +22,7 @@ interface StatusChipProps {
 export function StatusChip({ tone, icon: Icon, label, strong = false, className }: StatusChipProps) {
   return (
     <span
-      className={clsx(
+      className={cn(
         'inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 type-label whitespace-nowrap',
         strong ? 'font-semibold' : 'font-medium',
         TONE_CLASSES[tone],

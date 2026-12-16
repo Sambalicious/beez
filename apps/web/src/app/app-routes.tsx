@@ -1,5 +1,6 @@
 import { Link, Route, Routes } from 'react-router-dom';
 import { copy } from '../shared/copy/copy';
+import { Button } from '../shared/ui/button';
 import { EmptyState, PageHeading } from '../shared/ui/states';
 import { HubPage } from '../features/workspaces/ui/hub-page';
 import { TodayPage } from '../features/today/ui/today-page';
@@ -20,9 +21,7 @@ function NotFoundPage() {
         heading="Page not found"
         body="That route does not exist. Return to Workspaces to keep going."
         actions={
-          <Link className="btn btn-primary" to="/">
-            {copy('shell.nav.workspaces')}
-          </Link>
+          <Button render={<Link to="/" />}>{copy('shell.nav.workspaces')}</Button>
         }
       />
     </div>

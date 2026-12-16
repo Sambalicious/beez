@@ -1,101 +1,210 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { useId } from 'react';
-import clsx from 'clsx';
+import type { ComponentProps, ReactNode } from 'react';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field';
+import { Input as InputPrimitive } from '@ui-sdk/react/input';
+import { Textarea as TextareaPrimitive } from '@ui-sdk/react/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectTrigger,
+  SelectValue,
+  type ListData,
+} from '@ui-sdk/react/select';
+import { cn } from 'cn';
+import { Check, ChevronDown } from 'lucide-react';
 
-interface FieldShellProps {
+const CONTROL_CLASS =
+  'flex min-h-9 w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 type-body text-ink outline-none transition-colors placeholder:text-muted focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger';
+
+interface TextFieldProps extends Omit<ComponentProps<typeof InputPrimitive>, 'id' | 'className'> {
   label: string;
-  htmlFor: string;
   error?: string;
   helper?: ReactNode;
-  children: ReactNode;
+  fieldClassName?: string;
   className?: string;
 }
 
-function FieldShell({ label, htmlFor, error, helper, children, className }: FieldShellProps) {
+export function TextField({ label, error, helper, fieldClassName, className, ...rest }: TextFieldProps) {
   return (
-    <div className={clsx('min-w-0', className)}>
-      <label className="field-label" htmlFor={htmlFor}>
-        {label}
-      </label>
-      {children}
+    <Field invalid={error ? true : undefined} className={cn('flex min-w-0 flex-col gap-1', fieldClassName)}>
+      <FieldLabel className="type-label block text-ink">{label}</FieldLabel>
+      <InputPrimitive className={cn(CONTROL_CLASS, className)} {...rest} />
       {helper ? (
-        <p id={`${htmlFor}-helper`} className="mt-1 type-label text-muted">
-          {helper}
-        </p>
+        <FieldDescription className="type-label m-0 text-muted">{helper}</FieldDescription>
       ) : null}
       {error ? (
-        <p id={`${htmlFor}-error`} className="field-error" role="alert">
+        <FieldError match className="type-label m-0 font-medium text-danger" role="alert">
           {error}
-        </p>
+        </FieldError>
       ) : null}
-    </div>
+    </Field>
   );
 }
 
-interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+interface TextAreaFieldProps extends Omit<ComponentProps<typeof TextareaPrimitive>, 'id' | 'className'> {
   label: string;
   error?: string;
   helper?: ReactNode;
   fieldClassName?: string;
-}
-
-export function TextField({ label, error, helper, fieldClassName, className, ...rest }: TextFieldProps) {
-  const id = useId();
-  return (
-    <FieldShell label={label} htmlFor={id} error={error} helper={helper} className={fieldClassName}>
-      <input
-        id={id}
-        className={clsx('field-input', className)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : helper ? `${id}-helper` : undefined}
-        {...rest}
-      />
-    </FieldShell>
-  );
-}
-
-interface TextAreaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> {
-  label: string;
-  error?: string;
-  helper?: ReactNode;
-  fieldClassName?: string;
+  className?: string;
 }
 
 export function TextAreaField({ label, error, helper, fieldClassName, className, ...rest }: TextAreaFieldProps) {
-  const id = useId();
   return (
-    <FieldShell label={label} htmlFor={id} error={error} helper={helper} className={fieldClassName}>
-      <textarea
-        id={id}
-        className={clsx('field-textarea', className)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : helper ? `${id}-helper` : undefined}
-        {...rest}
-      />
-    </FieldShell>
+    <Field invalid={error ? true : undefined} className={cn('flex min-w-0 flex-col gap-1', fieldClassName)}>
+      <FieldLabel className="type-label block text-ink">{label}</FieldLabel>
+      <TextareaPrimitive className={cn(CONTROL_CLASS, 'min-h-28 resize-y', className)} {...rest} />
+      {helper ? (
+        <FieldDescription className="type-label m-0 text-muted">{helper}</FieldDescription>
+      ) : null}
+      {error ? (
+        <FieldError match className="type-label m-0 font-medium text-danger" role="alert">
+          {error}
+        </FieldError>
+      ) : null}
+    </Field>
   );
 }
 
-interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
+export interface SelectFieldOption {
+  value: string;
   label: string;
-  error?: string;
-  children: ReactNode;
-  fieldClassName?: string;
-  hideLabel?: boolean;
+  disabled?: boolean;
 }
 
-export function SelectField({ label, error, children, fieldClassName, hideLabel = false, className, ...rest }: SelectFieldProps) {
-  const id = useId();
+export interface SelectFieldGroup {
+  label: string;
+  options: SelectFieldOption[];
+}
+
+type SelectFieldEntry = SelectFieldOption | SelectFieldGroup;
+
+interface SelectFieldProps {
+  label: string;
+  value: string | null;
+  onValueChange: (value: string) => void;
+  entries: SelectFieldEntry[];
+  placeholder?: string;
+  error?: string;
+  fieldClassName?: string;
+  className?: string;
+  disabled?: boolean;
+}
+
+function isGroup(entry: SelectFieldEntry): entry is SelectFieldGroup {
+  return 'options' in entry;
+}
+
+export function SelectField({
+  label,
+  value,
+  onValueChange,
+  entries,
+  placeholder,
+  error,
+  fieldClassName,
+  className,
+  disabled = false,
+}: SelectFieldProps) {
+  const allGroups = entries.length > 0 && entries.every(isGroup);
+  const listData: ListData = allGroups
+    ? entries.filter(isGroup).map((entry) => ({
+        type: 'group' as const,
+        label: entry.label,
+        items: entry.options.map((option) => ({
+          value: option.value,
+          label: option.label,
+          disabled: option.disabled,
+        })),
+      }))
+    : entries
+        .flatMap((entry) => (isGroup(entry) ? entry.options : [entry]))
+        .map((option) => ({
+          value: option.value,
+          label: option.label,
+          disabled: option.disabled,
+        }));
+
   return (
-    <FieldShell label={label} htmlFor={id} error={error} className={fieldClassName}>
-      <select
-        id={id}
-        className={clsx('field-select', hideLabel && 'sr-only', className)}
-        aria-invalid={error ? true : undefined}
-        {...rest}
+    <Field
+      invalid={error ? true : undefined}
+      disabled={disabled}
+      className={cn('flex min-w-0 flex-col gap-1', fieldClassName)}
+    >
+      <FieldLabel className="type-label block text-ink">{label}</FieldLabel>
+      <Select
+        items={listData}
+        value={value || null}
+        onValueChange={(next) => {
+          if (typeof next === 'string') onValueChange(next);
+        }}
+        disabled={disabled}
+        placeholder={placeholder}
       >
-        {children}
-      </select>
-    </FieldShell>
+        <SelectTrigger
+          className={cn(
+            'flex min-h-9 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-left type-body text-ink outline-none transition-colors hover:bg-subtle focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-open:border-accent data-placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger',
+            className,
+          )}
+        >
+          <SelectValue className="min-w-0 flex-1 truncate" />
+          <ChevronDown size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
+        </SelectTrigger>
+        <SelectContent
+          sideOffset={4}
+          align="start"
+          className="z-50 max-h-[var(--available-height)] min-w-[var(--anchor-width)] overflow-x-hidden overflow-y-auto rounded-[var(--radius-sm)] border border-line bg-raised p-1 text-ink shadow-[var(--shadow-overlay)] outline-none transition-opacity duration-150 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0"
+        >
+          {entries.map((entry, entryIndex) => {
+            const optionClass =
+              'relative flex w-full cursor-pointer items-center rounded-[var(--radius-sm)] py-1.5 pr-8 pl-2 type-body outline-none select-none data-highlighted:bg-accent-soft data-highlighted:text-ink data-selected:font-medium data-disabled:pointer-events-none data-disabled:opacity-55';
+            if (isGroup(entry)) {
+              return (
+                <SelectGroup key={`${entry.label}-${entryIndex}`} className="flex flex-col">
+                  <SelectGroupLabel className="px-2 py-1 type-label text-muted">{entry.label}</SelectGroupLabel>
+                  {entry.options.map((option) => (
+                    <SelectItem
+                      key={option.value}
+                      value={option.value}
+                      disabled={option.disabled}
+                      label={option.label}
+                      className={optionClass}
+                    >
+                      <SelectItemText>{option.label}</SelectItemText>
+                      <SelectItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
+                        <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                      </SelectItemIndicator>
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              );
+            }
+            return (
+              <SelectItem
+                key={entry.value}
+                value={entry.value}
+                disabled={entry.disabled}
+                label={entry.label}
+                className={optionClass}
+              >
+                <SelectItemText>{entry.label}</SelectItemText>
+                <SelectItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
+                  <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                </SelectItemIndicator>
+              </SelectItem>
+            );
+          })}
+        </SelectContent>
+      </Select>
+      {error ? (
+        <FieldError match className="type-label m-0 font-medium text-danger" role="alert">
+          {error}
+        </FieldError>
+      ) : null}
+    </Field>
   );
 }

@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react';
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Toast, ToastClose, ToastRegion, ToastTitle, createToaster } from '@ui-sdk/react/toast';
+import { cn } from 'cn';
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
+import { ARIA } from '../copy/copy';
+import { buttonVariants } from './button';
 import type { StatusTone } from './status-chip';
+
+type ToastTone = Extract<StatusTone, 'success' | 'info' | 'danger'>;
 
 interface ToastInput {
   message: string;
-  tone?: Extract<StatusTone, 'success' | 'info' | 'danger'>;
-}
-
-interface ToastItem extends Required<ToastInput> {
-  id: number;
+  tone?: ToastTone;
 }
 
 interface ToastContextValue {
@@ -32,22 +34,29 @@ const TOAST_CLASSES = {
 
 const TOAST_DURATION_MS = 4000;
 
-export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const nextId = useRef(0);
+function toneForType(type: string): ToastTone {
+  if (type === 'error') return 'danger';
+  if (type === 'info') return 'info';
+  return 'success';
+}
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id));
-  }, []);
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toaster] = useState(() => createToaster({ duration: TOAST_DURATION_MS }));
+
+  useEffect(() => () => toaster.dismiss(), [toaster]);
 
   const pushToast = useCallback(
     (input: ToastInput) => {
-      nextId.current += 1;
-      const id = nextId.current;
-      setToasts((current) => [...current, { id, message: input.message, tone: input.tone ?? 'success' }]);
-      window.setTimeout(() => dismiss(id), TOAST_DURATION_MS);
+      const tone = input.tone ?? 'success';
+      if (tone === 'danger') {
+        toaster.error(input.message);
+      } else if (tone === 'info') {
+        toaster.info(input.message);
+      } else {
+        toaster.success(input.message);
+      }
     },
-    [dismiss],
+    [toaster],
   );
 
   const value = useMemo(() => ({ pushToast }), [pushToast]);
@@ -55,33 +64,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div
-        className="pointer-events-none fixed right-4 bottom-4 left-4 z-[60] flex flex-col items-end gap-2 md:left-auto md:max-w-sm"
-        aria-live="polite"
-        aria-atomic="false"
+      <ToastRegion
+        toaster={toaster}
+        side="bottom"
+        align="end"
+        aria-label={ARIA.toastRegion}
+        className="pointer-events-none z-[60] m-4 w-[min(24rem,calc(100vw-2rem))] [&>ol]:flex [&>ol]:flex-col-reverse [&>ol]:gap-2"
       >
-        {toasts.map((toast) => {
-          const Icon = TOAST_ICONS[toast.tone];
+        {(item) => {
+          const tone = toneForType(item.type);
+          const Icon = TOAST_ICONS[tone];
           return (
-            <div
-              key={toast.id}
-              role="status"
-              className={`toast-item pointer-events-auto flex w-full items-start gap-2 rounded-md px-4 py-3 type-body shadow-[var(--shadow-overlay)] ${TOAST_CLASSES[toast.tone]}`}
+            <Toast
+              className={cn(
+                'toast-item pointer-events-auto flex w-full items-start gap-2 rounded-md px-4 py-3 type-body shadow-[var(--shadow-overlay)]',
+                TOAST_CLASSES[tone],
+              )}
             >
               <Icon size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <p className="min-w-0 flex-1 break-words">{toast.message}</p>
-              <button
-                type="button"
-                className="btn-icon h-5 w-5 shrink-0"
-                aria-label="Dismiss notification"
-                onClick={() => dismiss(toast.id)}
+              <ToastTitle className="min-w-0 flex-1 break-words font-normal" />
+              <ToastClose
+                aria-label={ARIA.toastDismiss}
+                className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'h-5 w-5 shrink-0')}
               >
                 <X size={16} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
+              </ToastClose>
+            </Toast>
           );
-        })}
-      </div>
+        }}
+      </ToastRegion>
     </ToastContext.Provider>
   );
 }

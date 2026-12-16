@@ -92,7 +92,9 @@ test('switching workspaces from the hub updates Today, Lessons, Progress, and Fi
       await gotoHub(page);
       await page.getByRole('button', { name: `Open ${populated.displayName}`, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/w/${populated.id}/today/?$`));
-      await expect(page.getByLabel('Active workspace', { exact: true })).toHaveValue(populated.id);
+      await expect(
+        page.getByRole('combobox', { name: 'Active workspace', exact: true }),
+      ).toContainText(populated.displayName);
       await expect(page.getByText('2 due', { exact: true }).first()).toBeVisible();
       await expect(page.getByText(/Walk through the RunInstances error chain/)).toBeVisible();
 
@@ -109,7 +111,9 @@ test('switching workspaces from the hub updates Today, Lessons, Progress, and Fi
     await test.step('selecting the second workspace switches the indicator and Today session', async () => {
       await page.getByRole('button', { name: `Open ${target.displayName}`, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/w/${target.id}/today/?$`));
-      await expect(page.getByLabel('Active workspace', { exact: true })).toHaveValue(target.id);
+      await expect(
+        page.getByRole('combobox', { name: 'Active workspace', exact: true }),
+      ).toContainText(target.displayName);
       await expect(page.getByRole('heading', { level: 1, name: "Today's session" })).toBeVisible();
       await expect(page.getByText('No prior session to recall yet.')).toBeVisible();
       await expect(page.getByText('No reviews due today.')).toBeVisible();
@@ -168,7 +172,9 @@ test('switching workspaces from the hub updates Today, Lessons, Progress, and Fi
     await test.step('switching back restores the populated workspace on every surface', async () => {
       await page.getByRole('button', { name: `Open ${populated.displayName}`, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/w/${populated.id}/today/?$`));
-      await expect(page.getByLabel('Active workspace', { exact: true })).toHaveValue(populated.id);
+      await expect(
+        page.getByRole('combobox', { name: 'Active workspace', exact: true }),
+      ).toContainText(populated.displayName);
       await expect(page.getByText('2 due', { exact: true }).first()).toBeVisible();
       await expect(page.getByText(/Walk through the RunInstances error chain/)).toBeVisible();
       await expect(page.getByText('No prior session to recall yet.')).toHaveCount(0);
@@ -192,6 +198,28 @@ test('switching workspaces from the hub updates Today, Lessons, Progress, and Fi
       const editor = page.getByLabel('Content', { exact: true });
       await expect(editor).toHaveValue(new RegExp(escapeRegExp(populatedWhy)));
       await expect(editor).not.toHaveValue(new RegExp(escapeRegExp(targetWhy)));
+    });
+
+    await test.step('sidebar workspace select switches with pointer and keyboard', async () => {
+      const combo = page.getByRole('combobox', { name: 'Active workspace', exact: true });
+      await combo.click();
+      const listbox = page.getByRole('listbox');
+      await expect(listbox).toBeVisible();
+      await page.getByRole('option', { name: target.displayName, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/w/${target.id}/today/?$`));
+      await expect(combo).toContainText(target.displayName);
+
+      await combo.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(listbox).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(listbox).toBeHidden();
+      await expect(combo).toBeFocused();
+
+      await combo.click();
+      await page.getByRole('option', { name: populated.displayName, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/w/${populated.id}/today/?$`));
+      await expect(combo).toContainText(populated.displayName);
     });
   } finally {
     if (populated) await deleteWorkspace(populated.id);
@@ -483,7 +511,7 @@ test('switching to a workspace with a missing managed folder offers broken-entry
       .first(),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Remove broken entry', exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('heading', { name: 'Remove workspace?' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Remove workspace', exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -501,7 +529,7 @@ test('removing a workspace asks for confirmation and deletes only the managed co
   await gotoHub(page);
   const removeButton = page.getByRole('button', { name: `Remove ${name}`, exact: true });
   await removeButton.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('heading', { name: 'Remove workspace?' })).toBeVisible();
   await expect(dialog.getByText(/This deletes the managed copy of Remove Me Workspace/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Remove workspace', exact: true }).click();

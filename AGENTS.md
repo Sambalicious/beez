@@ -13,7 +13,7 @@ Beez is a local-first desktop learning app built around the `/teach` skill.
 - pnpm workspace. TypeScript everywhere, ESM.
 - `packages/contracts`: Zod schemas and shared API types. No runtime dependencies beyond Zod.
 - `apps/api`: Hono on Node, `node:sqlite`, filesystem teach-workspace access, AI providers.
-- `apps/web`: React 19 + Vite + React Router + TanStack Query + Tailwind CSS v4.
+- `apps/web`: React 19 + Vite + React Router + TanStack Query + Tailwind CSS v4 + `@ui-sdk/react` components composed shadcn-style with `cn` and `class-variance-authority`. No Radix.
 - `apps/desktop`: Electron shell + electron-builder packaging.
 - `apps/e2e`: Playwright API/UI/Electron smoke coverage.
 
@@ -30,6 +30,9 @@ Beez is a local-first desktop learning app built around the `/teach` skill.
 - AI failures degrade cleanly: browse/read/import/progress still work when the model is down.
 - Use the `slices` layout for web features: `domain/`, `api/`, `hooks/`, `ui/`. No new
   `model/` folders. Hook files are camelCase; other files keep the project's kebab-case.
+- Before changing shared UI, read `apps/web/node_modules/@ui-sdk/react/docs/llms.txt`.
+  Use `cn` from `cn` for class composition and style ui-sdk parts through `data-slot`
+  and state attributes.
 
 ## Commands
 - `pnpm install` (dependencies)

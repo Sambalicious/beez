@@ -1,7 +1,7 @@
-import clsx from 'clsx';
+import { cn } from 'cn';
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={clsx('skeleton', className)} aria-hidden="true" />;
+  return <div className={cn('skeleton', className)} aria-hidden="true" />;
 }
 
 export function SkeletonCard({ lines = 3 }: { lines?: number }) {
@@ -9,7 +9,7 @@ export function SkeletonCard({ lines = 3 }: { lines?: number }) {
     <div className="card p-4" aria-hidden="true">
       <Skeleton className="mb-3 h-4 w-1/3" />
       {Array.from({ length: lines }, (_, index) => (
-        <Skeleton key={index} className={clsx('mb-2 h-3', index === lines - 1 ? 'w-2/3' : 'w-full')} />
+        <Skeleton key={index} className={cn('mb-2 h-3', index === lines - 1 ? 'w-2/3' : 'w-full')} />
       ))}
     </div>
   );

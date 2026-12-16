@@ -8,7 +8,7 @@ import {
   Settings,
   type LucideIcon,
 } from 'lucide-react';
-import clsx from 'clsx';
+import { cn } from 'cn';
 import { copy, LABEL } from '../../shared/copy/copy';
 import { SelectField } from '../../shared/ui/field';
 import { useWorkspaces } from '../../features/workspaces/hooks/useWorkspaces';
@@ -55,24 +55,19 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
         {workspaces.length > 0 ? (
           <SelectField
             label={LABEL.activeWorkspace}
-            value={selectValue}
-            onChange={(event) => {
-              const nextId = event.target.value;
+            value={workspaces.some((workspace) => workspace.id === selectValue) ? selectValue : null}
+            placeholder={LABEL.activeWorkspace}
+            entries={workspaces.map((workspace) => ({
+              value: workspace.id,
+              label: workspace.displayName,
+            }))}
+            onValueChange={(nextId) => {
               if (!nextId) return;
               setActiveWorkspaceId(nextId);
               onSwitchWorkspace(nextId);
               onNavigate();
             }}
-          >
-            {!workspaces.some((workspace) => workspace.id === selectValue) ? (
-              <option value="">{LABEL.activeWorkspace}</option>
-            ) : null}
-            {workspaces.map((workspace) => (
-              <option key={workspace.id} value={workspace.id}>
-                {workspace.displayName}
-              </option>
-            ))}
-          </SelectField>
+          />
         ) : null}
       </div>
 
@@ -87,7 +82,7 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
                   end={item.end}
                   onClick={onNavigate}
                   className={({ isActive }) =>
-                    clsx(
+                    cn(
                       'flex items-center gap-2 rounded-sm px-2 py-2 type-body transition-colors',
                       isActive
                         ? 'bg-accent-soft font-medium text-accent'

@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import type { QuizQuestionPublic } from '@beez/contracts';
-import clsx from 'clsx';
+import { cn } from 'cn';
 import { copy, LABEL } from '../../../shared/copy/copy';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
@@ -51,14 +51,14 @@ export function QuizAnswerForm({
     >
       {question.kind === 'mcq' && question.options ? (
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-          <legend className="field-label">{copy('quiz.input.label')}</legend>
+          <legend className="type-label mb-1 block text-ink">{copy('quiz.input.label')}</legend>
           <div className="flex flex-col gap-2">
             {question.options.map((option, index) => {
               const checked = selectedOption === index;
               return (
                 <label
                   key={index}
-                  className={clsx(
+                  className={cn(
                     'flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 type-body transition-colors',
                     checked
                       ? 'border-accent bg-accent-soft'
@@ -80,7 +80,7 @@ export function QuizAnswerForm({
             })}
           </div>
           {validationError ? (
-            <p className="field-error" role="alert">
+            <p className="type-label m-0 mt-1 font-medium text-danger" role="alert">
               {validationError}
             </p>
           ) : null}

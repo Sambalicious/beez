@@ -88,10 +88,10 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
 
     return (
       <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
-        <Link className="btn-link" to={`/w/${workspaceId}/lessons`}>
+        <Button variant="link" render={<Link to={`/w/${workspaceId}/lessons`} />}>
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
           {LABEL.lessonsBack}
-        </Link>
+        </Button>
         <h1 tabIndex={-1} className="type-h1 m-0 break-words">
           {copy('lessons.header.title')}
         </h1>
@@ -99,9 +99,9 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
           <AlertPanel
             tone="danger"
             action={
-              <Link className="btn btn-secondary" to={`/w/${workspaceId}/lessons`}>
+              <Button variant="secondary" render={<Link to={`/w/${workspaceId}/lessons`} />}>
                 {LABEL.referenceBack}
-              </Link>
+              </Button>
             }
           >
             {copy('reader.error.notfound', { lessonId })}
@@ -110,9 +110,9 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
           <ErrorPanel
             message={errorMessage(error, 'Workspace was not found.')}
             action={
-              <Link className="btn btn-secondary" to="/">
+              <Button variant="secondary" render={<Link to="/" />}>
                 {copy('shell.nav.workspaces')}
-              </Link>
+              </Button>
             }
           />
         ) : tooLarge || forbidden ? (
@@ -178,10 +178,10 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
     <div className="mx-auto w-full max-w-[740px]">
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
-          <Link className="btn-link" to={`/w/${workspaceId}/lessons`}>
+          <Button variant="link" render={<Link to={`/w/${workspaceId}/lessons`} />}>
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
             {LABEL.lessonsBack}
-          </Link>
+          </Button>
           <h1 tabIndex={-1} className="type-h1 m-0 mt-2 break-words">
             {lesson.numberPadded} · {lesson.title}
           </h1>
@@ -230,16 +230,16 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="type-h2 break-words">{lesson.primarySource.title}</span>
             {lesson.primarySource.url && isHttpsUrl(lesson.primarySource.url) ? (
-              <button
-                type="button"
-                className="btn-link min-w-0 text-left"
+              <Button
+                variant="link"
+                className="min-w-0 text-left"
                 onClick={() => {
                   void openExternalSafe(lesson.primarySource?.url ?? '');
                 }}
               >
                 <span className="type-mono break-all">{lesson.primarySource.url}</span>
                 <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
-              </button>
+              </Button>
             ) : lesson.primarySource.url ? (
               <span className="type-mono break-all text-muted">{lesson.primarySource.url}</span>
             ) : null}

@@ -74,9 +74,9 @@ export function TodayPage() {
           }
           action={
             missingWorkspace ? (
-              <Link className="btn btn-secondary" to="/">
+              <Button variant="secondary" render={<Link to="/" />}>
                 {copy('shell.nav.workspaces')}
-              </Link>
+              </Button>
             ) : undefined
           }
         >
@@ -172,9 +172,9 @@ export function TodayPage() {
               tone="warning"
               icon={TriangleAlert}
               action={
-                <Link className="btn-link" to="/settings">
+                <Button variant="link" render={<Link to="/settings" />}>
                   {LABEL.openAiSettings}
-                </Link>
+                </Button>
               }
             >
               {copy('today.banner.offline')}
@@ -252,13 +252,13 @@ export function TodayPage() {
           }
         >
           {stage3.status === 'locked' ? (
-            <button type="button" className="btn-link" onClick={() => setSkipOpen(true)}>
+            <Button variant="link" onClick={() => setSkipOpen(true)}>
               {copy('today.stage3.skip')}
-            </button>
+            </Button>
           ) : (
-            <Link className="btn btn-primary" to={`/w/${workspaceId}/lessons`}>
+            <Button render={<Link to={`/w/${workspaceId}/lessons`} />}>
               {brandNew ? LABEL.generateFirstLesson : LABEL.continueNewMaterial}
-            </Link>
+            </Button>
           )}
         </StageCard>
       </div>

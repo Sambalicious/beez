@@ -12,6 +12,7 @@ import { Button } from '../../../shared/ui/button';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { SelectField } from '../../../shared/ui/field';
 import { Skeleton } from '../../../shared/ui/skeleton';
+import { Tabs, TabsList, TabsPanel, TabsTab } from '../../../shared/ui/tabs';
 import { ErrorPanel, PageHeading } from '../../../shared/ui/states';
 import { getWorkspace } from '../../workspaces/api/workspaces-api';
 import { workspaceKeys } from '../../workspaces/hooks/workspaceKeys';
@@ -122,84 +123,87 @@ export function FilesPage() {
         {copy('files.header.title')}
       </PageHeading>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-line">
-        <TabButton active={tab === 'files'} onClick={() => requestTab('files')}>
-          {LABEL.filesTab}
-        </TabButton>
-        <TabButton active={tab === 'reviews'} onClick={() => requestTab('reviews')}>
-          {LABEL.reviewsTab}
-        </TabButton>
-      </div>
+      <Tabs
+        value={tab}
+        onValueChange={(next) => {
+          if (next === 'files' || next === 'reviews') requestTab(next);
+        }}
+        className="mb-4"
+      >
+        <TabsList aria-label={LABEL.filesViews}>
+          <TabsTab value="files">{LABEL.filesTab}</TabsTab>
+          <TabsTab value="reviews">{LABEL.reviewsTab}</TabsTab>
+        </TabsList>
 
-      {tab === 'reviews' ? (
-        <ReviewTracker workspaceId={workspaceId} />
-      ) : filesQuery.isPending ? (
-        <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
-          <div className="hidden flex-col gap-2 xl:flex">
-            <Skeleton className="mb-2 h-9 w-full" />
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-          <div className="card flex flex-col gap-3 p-4">
-            <Skeleton className="h-5 w-1/3" />
-            <Skeleton className="h-[420px] w-full" />
-          </div>
-        </div>
-      ) : filesQuery.isError ? (
-        <ErrorPanel
-          message={errorMessage(filesQuery.error, copy('files.error.load'))}
-          onRetry={() => {
-            void filesQuery.refetch();
-          }}
-        />
-      ) : (
-        <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="hidden min-w-0 xl:block">
-            <FileTree
-              files={files}
-              selectedPath={selectedPath}
-              filter={filter}
-              onFilterChange={setFilter}
-              onSelect={requestSelectPath}
-            />
-          </aside>
+        <TabsPanel value="reviews">
+          <ReviewTracker workspaceId={workspaceId} />
+        </TabsPanel>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            {files.length > 0 ? (
-              <SelectField
-                label={LABEL.fileSelectLabel}
-                value={selectedPath ?? ''}
-                onChange={(event) => requestSelectPath(event.target.value)}
-                fieldClassName="xl:hidden"
-              >
-                {filteredGroups.map((group) => (
-                  <optgroup key={group.group} label={group.label}>
-                    {group.files.map((file) => (
-                      <option key={file.path} value={file.path}>
-                        {file.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </SelectField>
-            ) : null}
-
-            {selectedPath ? (
-              <FileContentPanel
-                key={selectedPath}
-                workspaceId={workspaceId}
-                path={selectedPath}
-                onDirtyChange={setEditorDirty}
-              />
-            ) : (
-              <div className="card p-6">
-                <p className="type-body m-0">{copy('files.empty.state')}</p>
+        <TabsPanel value="files">
+          {filesQuery.isPending ? (
+            <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
+              <div className="hidden flex-col gap-2 xl:flex">
+                <Skeleton className="mb-2 h-9 w-full" />
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
               </div>
-            )}
-          </div>
-        </div>
-      )}
+              <div className="card flex flex-col gap-3 p-4">
+                <Skeleton className="h-5 w-1/3" />
+                <Skeleton className="h-[420px] w-full" />
+              </div>
+            </div>
+          ) : filesQuery.isError ? (
+            <ErrorPanel
+              message={errorMessage(filesQuery.error, copy('files.error.load'))}
+              onRetry={() => {
+                void filesQuery.refetch();
+              }}
+            />
+          ) : (
+            <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
+              <aside className="hidden min-w-0 xl:block">
+                <FileTree
+                  files={files}
+                  selectedPath={selectedPath}
+                  filter={filter}
+                  onFilterChange={setFilter}
+                  onSelect={requestSelectPath}
+                />
+              </aside>
+
+              <div className="flex min-w-0 flex-col gap-4">
+                {files.length > 0 ? (
+                  <SelectField
+                    label={LABEL.fileSelectLabel}
+                    value={selectedPath}
+                    placeholder={LABEL.fileSelectLabel}
+                    entries={filteredGroups.map((group) => ({
+                      label: group.label,
+                      options: group.files.map((file) => ({ value: file.path, label: file.name })),
+                    }))}
+                    onValueChange={requestSelectPath}
+                    fieldClassName="xl:hidden"
+                  />
+                ) : null}
+
+                {selectedPath ? (
+                  <FileContentPanel
+                    key={selectedPath}
+                    workspaceId={workspaceId}
+                    path={selectedPath}
+                    onDirtyChange={setEditorDirty}
+                  />
+                ) : (
+                  <div className="card p-6">
+                    <p className="type-body m-0">{copy('files.empty.state')}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </TabsPanel>
+      </Tabs>
 
       <ConfirmDialog
         open={pendingTarget !== null}
@@ -215,32 +219,6 @@ export function FilesPage() {
         onCancel={() => setPendingTarget(null)}
       />
     </div>
-  );
-}
-
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={
-        active
-          ? 'border-b-2 border-accent px-3 py-2 type-body font-medium text-ink'
-          : 'border-b-2 border-transparent px-3 py-2 type-body text-muted hover:text-ink'
-      }
-    >
-      {children}
-    </button>
   );
 }
 

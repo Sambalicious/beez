@@ -5,6 +5,7 @@ import { Clock } from 'lucide-react';
 import { ARIA, copy, LABEL, label, fill } from '../../../shared/copy/copy';
 import { errorMessage } from '../../../shared/api/client';
 import { formatDate, formatPercent, pluralize } from '../../../shared/format';
+import { Button } from '../../../shared/ui/button';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { EmptyState, ErrorPanel, PageHeading, SectionHeading } from '../../../shared/ui/states';
 import { StatusChip } from '../../../shared/ui/status-chip';
@@ -79,12 +80,10 @@ export function ProgressPage() {
           body={copy('dashboard.empty.body')}
           actions={
             <>
-              <Link className="btn btn-primary" to={todayPath}>
-                {LABEL.startToday}
-              </Link>
-              <Link className="btn btn-secondary" to={lessonsPath}>
+              <Button render={<Link to={todayPath} />}>{LABEL.startToday}</Button>
+              <Button variant="secondary" render={<Link to={lessonsPath} />}>
                 {LABEL.generateLesson}
-              </Link>
+              </Button>
             </>
           }
         />
@@ -98,9 +97,7 @@ export function ProgressPage() {
     <div>
       <PageHeading
         actions={
-          <Link className="btn btn-primary" to={todayPath}>
-            {LABEL.startToday}
-          </Link>
+          <Button render={<Link to={todayPath} />}>{LABEL.startToday}</Button>
         }
       >
         {copy('dashboard.header.title')}
@@ -238,9 +235,9 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
         </ul>
       )}
       {hasMore ? (
-        <button type="button" className="btn-link mt-4" onClick={() => setShowAll((current) => !current)}>
+        <Button variant="link" className="mt-4" onClick={() => setShowAll((current) => !current)}>
           {showAll ? LABEL.showFewerTopics : LABEL.showAllTopics}
-        </button>
+        </Button>
       ) : null}
     </section>
   );

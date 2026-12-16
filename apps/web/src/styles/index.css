@@ -1,3 +1,4 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 
 :root {
@@ -141,168 +142,6 @@ body {
     border-top: 1px solid var(--border);
   }
 
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 36px;
-    padding: 8px 16px;
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-    font-family: var(--font-body);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.4;
-    text-decoration: none;
-    cursor: pointer;
-    transition:
-      background-color 120ms var(--ease-out),
-      border-color 120ms var(--ease-out),
-      color 120ms var(--ease-out),
-      opacity 120ms var(--ease-out),
-      transform 120ms var(--ease-out);
-  }
-
-  .btn:active:not(:disabled):not([aria-disabled="true"]) {
-    transform: translateY(1px);
-  }
-
-  .btn:disabled,
-  .btn[aria-disabled="true"] {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  .btn-primary {
-    background: var(--accent);
-    color: var(--accent-contrast);
-    border-color: var(--accent);
-  }
-
-  .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--accent-hover);
-    border-color: var(--accent-hover);
-  }
-
-  .btn-secondary {
-    background: var(--surface-raised);
-    color: var(--text);
-    border-color: var(--border-strong);
-  }
-
-  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--surface-subtle);
-  }
-
-  .btn-subtle-danger {
-    background: transparent;
-    color: var(--danger);
-    border-color: transparent;
-  }
-
-  .btn-subtle-danger:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--danger-soft);
-  }
-
-  .btn-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    font-family: var(--font-body);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.4;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
-  }
-
-  .btn-link:hover:not(:disabled) {
-    color: var(--accent-hover);
-  }
-
-  .btn-link:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  .btn-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
-  }
-
-  .btn-icon:hover:not(:disabled) {
-    background: var(--surface-subtle);
-    color: var(--text);
-  }
-
-  .btn-icon:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  .field-label {
-    display: block;
-    margin-bottom: 4px;
-    font-family: var(--font-body);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.4;
-    letter-spacing: 0.01em;
-    color: var(--text);
-  }
-
-  .field-input,
-  .field-textarea,
-  .field-select {
-    display: block;
-    width: 100%;
-    padding: 8px 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    background: var(--surface-raised);
-    color: var(--text);
-    font-family: var(--font-body);
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 1.55;
-  }
-
-  .field-textarea {
-    min-height: 112px;
-    resize: vertical;
-  }
-
-  .field-error {
-    margin-top: 4px;
-    color: var(--danger);
-    font-family: var(--font-body);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.4;
-    letter-spacing: 0.01em;
-  }
-
-  .field-input[aria-invalid="true"],
-  .field-textarea[aria-invalid="true"],
-  .field-select[aria-invalid="true"] {
-    border-color: var(--danger);
-  }
-
   .prose-lesson {
     font-family: var(--font-body);
     font-size: 14px;
@@ -417,81 +256,6 @@ h1:focus {
   }
 }
 
-@keyframes overlay-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes dialog-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(4px) scale(0.99);
-  }
-}
-
-@keyframes drawer-in {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes drawer-out {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-}
-
-@keyframes drawer-in-left {
-  from {
-    opacity: 0;
-    transform: translateX(-16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes drawer-out-left {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-16px);
-  }
-}
-
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -519,57 +283,6 @@ h1:focus {
   }
 }
 
-.dialog-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: color-mix(in srgb, var(--text) 36%, transparent);
-}
-
-.dialog-overlay[data-state="open"] {
-  animation: overlay-in 200ms var(--ease-out);
-}
-
-.dialog-overlay[data-state="closed"] {
-  animation: overlay-out 150ms var(--ease-out);
-}
-
-.dialog-content {
-  position: fixed;
-  z-index: 50;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-overlay);
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.dialog-content[data-state="open"] {
-  animation: dialog-in 200ms var(--ease-out);
-}
-
-.dialog-content[data-state="closed"] {
-  animation: dialog-out 150ms var(--ease-out);
-}
-
-.drawer-content[data-state="open"] {
-  animation: drawer-in 200ms var(--ease-out);
-}
-
-.drawer-content[data-state="closed"] {
-  animation: drawer-out 150ms var(--ease-out);
-}
-
-.drawer-content-left[data-state="open"] {
-  animation: drawer-in-left 200ms var(--ease-out);
-}
-
-.drawer-content-left[data-state="closed"] {
-  animation: drawer-out-left 150ms var(--ease-out);
-}
-
 .toast-item {
   animation: toast-in 200ms var(--ease-out);
 }
@@ -585,23 +298,8 @@ h1:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog-overlay[data-state="open"],
-  .dialog-content[data-state="open"],
-  .drawer-content[data-state="open"],
-  .drawer-content-left[data-state="open"],
   .toast-item {
     animation: overlay-in 180ms linear;
-  }
-
-  .dialog-overlay[data-state="closed"],
-  .dialog-content[data-state="closed"],
-  .drawer-content[data-state="closed"],
-  .drawer-content-left[data-state="closed"] {
-    animation: overlay-out 120ms linear;
-  }
-
-  .btn:active:not(:disabled) {
-    transform: none;
   }
 
   .spinner {

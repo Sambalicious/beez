@@ -140,7 +140,7 @@ test('skip to new material requires confirmation, unlocks Stage 3, and keeps due
 
   await test.step('dialog explains the retention trade-off and can be cancelled', async () => {
     await page.getByRole('button', { name: 'Skip to new material', exact: true }).or(page.getByRole('link', { name: 'Skip to new material', exact: true })).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByRole('heading', { name: 'Skip recall and reviews?' })).toBeVisible();
     await expect(
       dialog.getByText(
@@ -156,7 +156,7 @@ test('skip to new material requires confirmation, unlocks Stage 3, and keeps due
 
   await test.step('confirming the skip unlocks Stage 3 for today while Stage 1/2 stay pending', async () => {
     await page.getByRole('button', { name: 'Skip to new material', exact: true }).or(page.getByRole('link', { name: 'Skip to new material', exact: true })).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('alertdialog');
     await dialog.getByRole('button', { name: 'Skip for today', exact: true }).click();
     await expect(dialog).toBeHidden();
 

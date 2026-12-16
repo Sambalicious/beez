@@ -73,18 +73,18 @@ describe('workspace files and review tracker', () => {
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'REVIEW.md' }));
-    let dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+    let dialog = await screen.findByRole('alertdialog', { name: 'Discard unsaved changes?' });
     expect(
       within(dialog).getByText('Your edits to MISSION.md have not been saved.'),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('alertdialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument(),
     );
     expect(screen.getByLabelText('Content')).toHaveValue('# MISSION.md\n\nOriginal content. edited');
 
     await user.click(screen.getByRole('button', { name: 'REVIEW.md' }));
-    dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+    dialog = await screen.findByRole('alertdialog', { name: 'Discard unsaved changes?' });
     await user.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
 
     await waitFor(() => expect(screen.getByLabelText('Content')).toHaveValue('# REVIEW.md\n\nOriginal content.'));

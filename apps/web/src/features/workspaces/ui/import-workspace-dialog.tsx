@@ -74,6 +74,7 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
         if (!importMutation.isPending) onOpenChange(next);
       }}
       title={copy('hub.action.import')}
+      dismissible={!importMutation.isPending}
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <p className="type-body m-0 text-muted">

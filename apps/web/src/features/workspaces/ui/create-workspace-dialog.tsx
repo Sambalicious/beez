@@ -88,7 +88,15 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCreated }: CreateW
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!createMutation.isPending) onOpenChange(next); }} title={copy('hub.create.title')} size="lg">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!createMutation.isPending) onOpenChange(next);
+      }}
+      title={copy('hub.create.title')}
+      size="lg"
+      dismissible={!createMutation.isPending}
+    >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         {formError ? <AlertPanel tone="danger">{formError}</AlertPanel> : null}
 

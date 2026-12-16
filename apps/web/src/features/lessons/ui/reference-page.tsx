@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { ArrowLeft, FileText } from 'lucide-react';
 import { LABEL } from '../../../shared/copy/copy';
 import { errorMessage, isApiError } from '../../../shared/api/client';
+import { Button } from '../../../shared/ui/button';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { ErrorPanel } from '../../../shared/ui/states';
@@ -28,10 +29,10 @@ export function ReferencePage() {
   return (
     <div className="mx-auto w-full max-w-[740px]">
       <div className="mb-4">
-        <Link className="btn-link" to={`/w/${workspaceId}/lessons`}>
+        <Button variant="link" render={<Link to={`/w/${workspaceId}/lessons`} />}>
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
           {LABEL.lessonsBack}
-        </Link>
+        </Button>
         <h1 tabIndex={-1} className="type-h1 m-0 mt-2 flex items-center gap-2 break-words">
           <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
           <span className="break-words">{displayName}</span>
@@ -51,9 +52,9 @@ export function ReferencePage() {
           <AlertPanel
             tone="warning"
             action={
-              <Link className="btn btn-secondary" to={`/w/${workspaceId}/lessons`}>
+              <Button variant="secondary" render={<Link to={`/w/${workspaceId}/lessons`} />}>
                 {LABEL.referenceBack}
-              </Link>
+              </Button>
             }
           >
             {LABEL.referenceNotFound}
