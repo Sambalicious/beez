@@ -6,6 +6,7 @@ import { useFocusMainHeadingOnRouteChange } from '../../shared/hooks/useFocusMai
 import { IconButton } from '../../shared/ui/icon-button';
 import { SideDrawer } from '../../shared/ui/dialog';
 import { ThemeToggle } from '../../shared/ui/theme-toggle';
+import { FullscreenToggle } from '../../shared/ui/fullscreen-toggle';
 import { useWorkspaces } from '../../features/workspaces/hooks/useWorkspaces';
 import { useActiveWorkspaceId, setActiveWorkspaceId } from '../../features/workspaces/hooks/useActiveWorkspace';
 import { AiStatusPill } from './ai-status-pill';
@@ -55,6 +56,7 @@ export function AppShell() {
           </IconButton>
           <span className="type-body min-w-0 flex-1 truncate font-semibold">{topBarName}</span>
           <AiStatusPill />
+          <FullscreenToggle />
           <ThemeToggle />
         </header>
 

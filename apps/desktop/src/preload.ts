@@ -22,4 +22,15 @@ contextBridge.exposeInMainWorld('beezDesktop', {
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('beez:pick-folder'),
   revealWorkspace: (rootPath: string): Promise<void> => ipcRenderer.invoke('beez:reveal-workspace', rootPath),
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke('beez:open-external', url),
+  isFullscreen: (): Promise<boolean> => ipcRenderer.invoke('beez:is-fullscreen'),
+  toggleFullscreen: (): Promise<boolean> => ipcRenderer.invoke('beez:toggle-fullscreen'),
+  onFullscreenChange: (callback: (fullscreen: boolean) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, fullscreen: unknown) => {
+      callback(fullscreen === true);
+    };
+    ipcRenderer.on('beez:fullscreen-changed', listener);
+    return () => {
+      ipcRenderer.removeListener('beez:fullscreen-changed', listener);
+    };
+  },
 });

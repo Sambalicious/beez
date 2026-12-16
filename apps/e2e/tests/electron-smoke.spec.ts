@@ -63,6 +63,17 @@ test('Electron production shell smoke: in-process API, window title/heading, pre
     expect(typeof bridgeInfo.platform).toBe('string');
     expect(bridgeInfo.platform.length).toBeGreaterThan(0);
     expect(typeof bridgeInfo.appVersion).toBe('string');
+
+    const fullscreenBridge = await page.evaluate(async () => {
+      const bridge = (window as any).beezDesktop;
+      return {
+        hasMethods: typeof bridge?.isFullscreen === 'function' && typeof bridge?.toggleFullscreen === 'function',
+        initial: typeof bridge?.isFullscreen === 'function' ? await bridge.isFullscreen() : null,
+      };
+    });
+    expect(fullscreenBridge.hasMethods).toBe(true);
+    expect(typeof fullscreenBridge.initial).toBe('boolean');
+    await expect(page.getByRole('button', { name: 'Enter full screen' }).first()).toBeVisible();
   } finally {
     await app.close();
   }

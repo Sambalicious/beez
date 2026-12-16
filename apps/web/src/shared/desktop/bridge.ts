@@ -8,6 +8,9 @@ export interface BeezDesktopBridge {
   pickFolder(): Promise<string | null>;
   revealWorkspace(rootPath: string): Promise<void>;
   openExternal(url: string): Promise<void>;
+  isFullscreen(): Promise<boolean>;
+  toggleFullscreen(): Promise<boolean>;
+  onFullscreenChange(callback: (fullscreen: boolean) => void): () => void;
 }
 
 declare global {

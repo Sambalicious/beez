@@ -13,6 +13,7 @@ import { copy, LABEL } from '../../shared/copy/copy';
 import { BrandMark } from '../../shared/ui/brand-mark';
 import { SelectField } from '../../shared/ui/field';
 import { ThemeToggle } from '../../shared/ui/theme-toggle';
+import { FullscreenToggle } from '../../shared/ui/fullscreen-toggle';
 import { useWorkspaces } from '../../features/workspaces/hooks/useWorkspaces';
 import { useActiveWorkspaceId, setActiveWorkspaceId } from '../../features/workspaces/hooks/useActiveWorkspace';
 import { AiStatusPill } from './ai-status-pill';
@@ -125,6 +126,7 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
         <div className="min-w-0 flex-1">
           <AiStatusPill />
         </div>
+        <FullscreenToggle />
         <ThemeToggle />
       </div>
     </div>

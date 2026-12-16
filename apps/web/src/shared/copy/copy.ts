@@ -130,6 +130,8 @@ export const ARIA = {
   toastDismiss: 'Dismiss notification',
   themeToDark: 'Switch to dark theme',
   themeToLight: 'Switch to light theme',
+  fullscreenEnter: 'Enter full screen',
+  fullscreenExit: 'Exit full screen',
   readerPrint: 'Print or export lesson as PDF',
   filesReveal: 'Reveal workspace folder in Finder',
   dashboardDueLink: 'Open Today\'s session to review {dueCount} due items',

@@ -27,6 +27,20 @@ function dataDirectory(): string {
   return path.resolve(envValue('BEEZ_DATA_DIR') ?? app.getPath('userData'));
 }
 
+function configureDevDockIcon(): void {
+  if (process.platform !== 'darwin' || app.isPackaged || !app.dock) return;
+  const iconPath = path.resolve(__dirname, '..', 'build', 'icon.png');
+  if (fs.existsSync(iconPath)) app.dock.setIcon(iconPath);
+}
+
+function toggleMainWindowFullscreen(): boolean {
+  const win = mainWindow;
+  if (!win || win.isDestroyed() || !win.isFullScreenable()) return Boolean(win && !win.isDestroyed() && win.isFullScreen());
+  const next = !win.isFullScreen();
+  win.setFullScreen(next);
+  return next;
+}
+
 function isAllowedUrl(rawUrl: string): boolean {
   if (!allowedOrigin) return false;
   try {
@@ -75,6 +89,16 @@ function registerIpc(): void {
 
   ipcMain.on('beez:get-info', (event) => {
     event.returnValue = { platform: process.platform, appVersion: app.getVersion() };
+  });
+
+  ipcMain.handle('beez:is-fullscreen', (event) => {
+    if (!senderIsMainWindow(event) || !mainWindow || mainWindow.isDestroyed()) return false;
+    return mainWindow.isFullScreen();
+  });
+
+  ipcMain.handle('beez:toggle-fullscreen', (event) => {
+    if (!senderIsMainWindow(event)) return false;
+    return toggleMainWindowFullscreen();
   });
 
   ipcMain.handle('beez:pick-folder', async (event) => {
@@ -176,6 +200,7 @@ function createWindow(): BrowserWindow {
     minHeight: 640,
     title: APP_NAME,
     backgroundColor: BACKGROUND_COLOR,
+    fullscreenable: true,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -210,6 +235,17 @@ function createWindow(): BrowserWindow {
       win.webContents.closeDevTools();
     });
   }
+  win.on('enter-full-screen', () => {
+    if (!win.isDestroyed()) win.webContents.send('beez:fullscreen-changed', true);
+  });
+  win.on('leave-full-screen', () => {
+    if (!win.isDestroyed()) win.webContents.send('beez:fullscreen-changed', false);
+  });
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.key !== 'F11' || input.isAutoRepeat) return;
+    event.preventDefault();
+    toggleMainWindowFullscreen();
+  });
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
   });
@@ -225,6 +261,7 @@ function startWindowLifecycle(): void {
     async () => {
       lockDownSession();
       registerIpc();
+      configureDevDockIcon();
 
       try {
         const target = await resolveLaunchTarget();
