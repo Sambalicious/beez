@@ -64,10 +64,6 @@ export const evaluateLearningRecordResponseSchema = z.object({
 });
 export type EvaluateLearningRecordAi = z.infer<typeof evaluateLearningRecordResponseSchema>;
 
-export const lessonSectionRoles = ['problem', 'mechanism', 'workedExample', 'tradeoffs', 'check'] as const;
-export const lessonSectionRoleSchema = z.enum(lessonSectionRoles);
-export type LessonSectionRole = z.infer<typeof lessonSectionRoleSchema>;
-
 export const generateLessonPlanSchema = z.object({
   slug: z.string().min(1).max(100),
   title: z.string().min(1).max(200),
@@ -75,19 +71,18 @@ export const generateLessonPlanSchema = z.object({
   kicker: z.string().max(200).default(''),
   callout: z.string().min(1).max(600),
   scenario: z.string().min(1).max(2000),
-  sections: z
+  concepts: z
     .array(
       z.object({
-        role: lessonSectionRoleSchema,
-        heading: z.string().min(1).max(200),
-        focus: z.string().min(1).max(1200),
+        heading: z.string().min(1).max(120),
+        brief: z.string().min(1).max(500),
       }),
     )
-    .min(1)
-    .max(10),
+    .min(3)
+    .max(5),
   workedExample: z.object({
-    kind: z.enum(['numbers', 'code']),
-    outline: z.string().min(1).max(3000),
+    kind: z.enum(['trace', 'code']),
+    outline: z.string().min(1).max(2000),
   }),
   relatedLinks: z
     .array(z.object({ label: z.string().min(1).max(200), href: z.string().min(1).max(500) }))
@@ -103,6 +98,24 @@ export const generateLessonPlanSchema = z.object({
 });
 export type GenerateLessonPlanAi = z.infer<typeof generateLessonPlanSchema>;
 
+export interface LessonConceptOutline {
+  steps: string[];
+  terms: Array<{ term: string; meaning: string }>;
+}
+
+export const lessonConceptOutlineSchema: z.ZodType<LessonConceptOutline> = z.object({
+  steps: z.array(z.string().min(1).max(400)).min(3).max(4),
+  terms: z
+    .array(
+      z.object({
+        term: z.string().min(1).max(80),
+        meaning: z.string().min(1).max(240),
+      }),
+    )
+    .min(2)
+    .max(4),
+});
+
 export interface LessonSectionDraft {
   heading: string;
   paragraphs: string[];
@@ -112,12 +125,12 @@ export interface LessonSectionDraft {
 
 export const lessonExplanationSectionSchema: z.ZodType<LessonSectionDraft> = z.object({
   heading: z.string().min(1).max(200),
-  paragraphs: z.array(z.string().min(1).max(6000)).min(2).max(3),
+  paragraphs: z.array(z.string().min(1).max(6000)).min(2).max(2),
 });
 
 export const lessonCodeExampleSectionSchema: z.ZodType<LessonSectionDraft> = z.object({
   heading: z.string().min(1).max(200),
-  paragraphs: z.array(z.string().min(1).max(6000)).min(2).max(3),
+  paragraphs: z.array(z.string().min(1).max(6000)).min(2).max(2),
   code: z.object({
     language: z.string().min(1).max(40),
     source: z.string().min(1).max(8000),

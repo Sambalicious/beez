@@ -1,40 +1,41 @@
 import { z } from 'zod';
 import {
+  generateLessonPlanSchema,
   lessonCheckSectionSchema,
   lessonCodeExampleSectionSchema,
+  lessonConceptOutlineSchema,
   lessonExplanationSectionSchema,
-  lessonSectionRoles,
-  generateLessonPlanSchema,
   type GenerateLessonPlanAi,
+  type LessonConceptOutline,
   type LessonSectionDraft,
-  type LessonSectionRole,
 } from '../ai/prompts';
 
-const DEFAULT_SECTION_HEADINGS: Record<LessonSectionRole, string> = {
-  problem: 'The problem',
-  mechanism: 'How it works',
-  workedExample: 'Worked example',
-  tradeoffs: 'Trade-offs and failure modes',
-  check: 'Check yourself',
-};
+export type LessonSectionRole = 'problem' | 'concept' | 'workedExample' | 'tradeoffs' | 'check';
 
-const DEFAULT_SECTION_FOCUS: Record<LessonSectionRole, string> = {
-  problem: 'Open inside the running scenario and show what goes wrong, why it happens, and why the obvious fix is not enough.',
-  mechanism: 'Explain how the idea works step by step in the running scenario and define each term when the scenario needs it.',
-  workedExample: 'Trace the running scenario with concrete values or a short code snippet, showing the input, intermediate steps, and result.',
-  tradeoffs: 'Show when the idea breaks or costs too much, with at least two failure modes and a concrete mitigation for each.',
-  check: 'Recap the core idea in 3 to 4 sentences, then ask 3 questions that move from recall to applying the idea to a trade-off.',
-};
+export interface LessonSectionSpec {
+  role: LessonSectionRole;
+  heading: string;
+  concept?: GenerateLessonPlanAi['concepts'][number];
+  outline?: LessonConceptOutline;
+}
+
+export const LESSON_PROBLEM_HEADING = 'What goes wrong';
+export const LESSON_WORKED_EXAMPLE_HEADING = 'Worked example';
+export const LESSON_TRADEOFFS_HEADING = 'Trade-offs and failure modes';
+export const LESSON_CHECK_HEADING = 'Check yourself';
 
 const HYPE_PATTERN =
   /\b(?:mastering|crucial|essential|critical|significant(?:ly)?|discover|optimize|delve|seamless|robust|in the realm of|it is important to note)\b/i;
 
+const FILLER_PATTERN =
+  /\b(?:crucial|critical|essential|important|powerful|comprehensive|robust|seamless|significant(?:ly)?|delve|various|several|in the realm of|it is important to note)\b/i;
+
 const SLOP_RULE =
-  'Avoid hype and filler words: mastering, critical, crucial, essential, key, important, powerful, comprehensive, robust, seamless, significant, discover, understand, optimize, leverage, delve, "in the realm of", "it is important to note", "various", "several". Prefer concrete nouns, verbs, and numbers.';
+  'Avoid hype and filler words: mastering, critical, crucial, essential, key, important, powerful, comprehensive, robust, seamless, significant, discover, understand, optimize, leverage, delve, "in the realm of", "it is important to note", "various", "several". Prefer concrete nouns and verbs.';
 
 const STYLE_EXAMPLE = `Match this level of explanation (do not reuse the topic):
-BAD: "Cache invalidation: ensuring that the cache is updated when the underlying data changes is crucial. Failure to do so can lead to stale data."
-GOOD: "Suppose a shopper changes their delivery address, but the profile endpoint keeps serving the cached copy for another ten minutes. The user sees the old address at checkout and loses trust in the page. That is a cache invalidation bug: the cache holds a value that used to be true. One fix is to delete the cache key whenever the profile is updated; another is to give the entry a short TTL so the error corrects itself."`;
+BAD: "Session tokens are crucial for web security. Without them, sessions are not secure."
+GOOD: "Suppose a shopper signs in, closes the tab, and opens the site again an hour later. If the server only trusts the password, the shopper must type it again. A session token fixes that: after the password check, the server sends a signed token that names the shopper and an expiry time. On the next request the browser sends the token, and the server checks the signature instead of asking for the password again."`;
 
 function stripSchemaDialect(schema: Record<string, unknown>): Record<string, unknown> {
   const { $schema: _dialect, ...rest } = schema;
@@ -45,9 +46,15 @@ export function lessonPlanJsonSchema(): Record<string, unknown> {
   return stripSchemaDialect(z.toJSONSchema(generateLessonPlanSchema, { target: 'draft-7' }) as Record<string, unknown>);
 }
 
+export function lessonConceptOutlineJsonSchema(): Record<string, unknown> {
+  return stripSchemaDialect(
+    z.toJSONSchema(lessonConceptOutlineSchema, { target: 'draft-7' }) as Record<string, unknown>,
+  );
+}
+
 export function lessonSectionSchemaFor(
   role: LessonSectionRole,
-  workedKind: 'numbers' | 'code',
+  workedKind: 'trace' | 'code',
 ): { schema: z.ZodType<LessonSectionDraft>; jsonSchema: Record<string, unknown> } {
   const schema =
     role === 'check'
@@ -61,153 +68,175 @@ export function lessonSectionSchemaFor(
   };
 }
 
+/**
+ * Splits an explicit list of requested subtopics from the focus.
+ * Example: "Backend communication patterns: REST, events, and gRPC" -> ["REST", "events", "gRPC"].
+ * A plain sentence focus returns [] and lets the planner choose its own concepts.
+ */
+export function requestedLessonTopics(focus: string | null): string[] {
+  if (!focus) return [];
+  const colon = focus.indexOf(':');
+  if (colon === -1) return [];
+  const tail = focus.slice(colon + 1).trim().replace(/[.;]+$/, '');
+  if (!tail) return [];
+  const parts = tail
+    .split(/[;\n]|,/)
+    .map((part) =>
+      part
+        .replace(/^\s*(?:and|or)\s+/i, '')
+        .replace(/^["'\u201c\u201d]+|["'\u201c\u201d]+$/g, '')
+        .trim(),
+    )
+    .filter((part) => part.length > 0);
+  if (parts.length < 2 || parts.length > 5) return [];
+  if (parts.some((part) => part.length < 3 || part.length > 70 || part.split(/\s+/).length > 8)) return [];
+  return parts;
+}
+
+function normalizeHeading(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
 export function buildLessonPlanSystem(focus: string | null): string {
+  const topics = requestedLessonTopics(focus);
   const topicRule = focus
     ? 'Use the learner-provided topic focus from the user data as the lesson topic.'
     : 'Choose the next best Zone of Proximal Development topic from the mission, learning records, notes, and resources.';
+  const conceptRule =
+    topics.length > 0
+      ? `The learner asked for these ${topics.length} topics, in this order: ${topics.map((topic) => `"${topic}"`).join(', ')}. Explain every one of them inside one running scenario. Use exactly these headings for "concepts", in this order: ${topics.map((topic) => `"${topic}"`).join(', ')}. Each "brief" must tell the writer exactly what to explain about that topic in the scenario.`
+      : 'Choose 3 or 4 core concepts that explain the topic. Give each a short concrete heading (2 to 6 words, never "Introduction to...", "Overview", or "Key Concepts") and a "brief" saying exactly what to explain about it in the running scenario.';
+
   return [
-    'You are designing ONE lesson that explains an idea deeply to a working software engineer preparing for interviews. A lesson is not a list of terms. You are writing a plan for a writer, not the lesson itself.',
+    'You design ONE lesson that explains backend engineering deeply to a working engineer preparing for an interview. A lesson is not a list of definitions. You design the running example; a different writer drafts the sections.',
     topicRule,
+    conceptRule,
     'Design rules:',
-    '1. Pick ONE concrete running scenario with a specific setting, request path, and numbers. For example: a shop product page receiving 10,000 requests per second, each querying Postgres for 50 ms; or a payment worker that retries a charge twice. Write 2 or 3 sentences (at least 20 words). The scenario must make the topic problem obvious and must be reused in every section. Use per-second rates only; never convert them into per-minute or per-hour totals.',
-    '2. The lesson always has exactly five sections, in this order. Choose a short, concrete heading for each (never "Introduction to..." or "Understanding..."):',
-    '- role "problem": open inside the scenario and show what goes wrong and why the obvious fix is not enough.',
-    '- role "mechanism": explain how the idea works step by step, introducing each term when the scenario needs it.',
-    '- role "workedExample": trace the scenario with concrete values or a short code snippet, showing input, intermediate steps, and result.',
-    '- role "tradeoffs": show when the idea breaks or costs too much, with at least two failure modes and a concrete mitigation for each.',
-    '- role "check": recap the core idea, then ask 3 questions: one recall, one applying the idea to a new case, one explaining a trade-off.',
-    '3. For each section write "focus": at most 30 words telling the writer exactly what to explain and which specific details, numbers, or code to use. Make it concrete enough that two writers would produce the same explanation.',
-    '4. workedExample describes the exact trace to use. "kind" is "code" or "numbers". "code" uses a short snippet in a named language; "numbers" traces one request or unit using the scenario values and at most one simple percentage split. Never ask for totals, averages, latency sums, or unit conversions. "outline" is at most 40 words and must include every number the sections need (for example: 10,000 requests per second, 90% hit rate, 9,000 cache hits, 1,000 database queries). Sections may only reuse numbers that appear somewhere in this plan.',
-    '5. title is specific and concrete: name the idea and the scenario or payoff. Never start with Mastering, Understanding, Introduction, Learn, or A Guide to.',
-    '6. kicker is a 2 to 4 word topic label (for example "Backend caching").',
-    '7. subtitle is one concrete sentence saying what the reader will be able to explain or do. Never start it with Learn, Understand, Discover, Explore, or Master.',
-    '8. callout is one concrete cause-and-effect sentence with a number from the scenario. For example: "Serving 90% of requests from memory cuts 10,000 database queries per second to 1,000." It is not a teaser or a question, and never says "X is critical/essential/important" or "X can significantly help".',
-    '9. followUpPrompt asks the learner to apply the idea in a new situation. relatedLinks is [].',
-    '10. Prefer a directly relevant source from RESOURCES.md and include its URL. If no resource fits the topic, use the official documentation root URL for the main tool or concept in the lesson (for example https://redis.io for Redis). Never invent a deep link or use an unrelated resource. url is required.',
-    '11. Keep the plan compact: scenario at most 3 sentences, each focus at most 30 words, workedExample outline at most 40 words.',
-    SLOP_RULE,
-    'Return JSON shape: {"slug":string,"title":string,"subtitle":string,"kicker":string,"callout":string,"scenario":string,"sections":[{"role":"problem"|"mechanism"|"workedExample"|"tradeoffs"|"check","heading":string,"focus":string}],"workedExample":{"kind":"numbers"|"code","outline":string},"relatedLinks":[{"label":string,"href":string}],"primarySource":{"title":string,"url":string,"note":string},"followUpPrompt":string}.',
+    '1. scenario: pick ONE running scenario from the requested topic. Name a real system (for example an online shop checkout, a ticket booking API, or a notification worker), how it works before the idea, the exact steps that happen, and what the team changes. Write 2 or 3 sentences (at least 20 words). Describe the setup BEFORE the idea is applied so the problem is visible.',
+    '2. concepts: 3 to 5 concepts. "brief" is 15 to 35 words telling the writer exactly what to explain in the running scenario: the concrete action, term, or contrast to cover. A brief like "explain the benefits" is too vague. Never settle for a generic benefit claim.',
+    '3. workedExample: "kind" is "trace" or "code". For "trace", "outline" is at most 35 words tracing ONE request, order, or event through the applied scenario: what enters, each step, what comes out. For "code", "outline" describes the short snippet to show. Finish every sentence; do not cut off.',
+    '4. title is 3 to 7 specific words naming the idea and scenario. Never start it with Mastering, Understanding, Introduction, Learn, or A Guide to. kicker is 2 to 4 words. subtitle is one concrete sentence saying what the reader can explain or do; never start it with Learn, Understand, Discover, Explore, or Master. callout is one cause-and-effect sentence that states what changes and why, never a teaser or a question.',
+    '5. followUpPrompt asks the learner to apply the idea in a new situation. relatedLinks is [] unless the workspace files name a directly related lesson page. primarySource uses a directly relevant resource from RESOURCES.md; if none fits, use the official documentation home URL for the main tool or concept. Never invent a deep link.',
+    `6. ${SLOP_RULE}`,
+    '7. Do NOT use digits for counts, amounts, percentages, latencies, or rates anywhere in the title, subtitle, callout, scenario, concepts, workedExample, or followUpPrompt. Describe concrete names, actions, and causes with words only. Never write number arithmetic. Technical names such as HTTP/2 are fine.',
+    'Return JSON shape: {"slug":string,"title":string,"subtitle":string,"kicker":string,"callout":string,"scenario":string,"concepts":[{"heading":string,"brief":string}],"workedExample":{"kind":"trace"|"code","outline":string},"relatedLinks":[],"primarySource":{"title":string,"url":string,"note":string},"followUpPrompt":string}.',
   ].join('\n');
 }
 
-export function lessonPlanIssues(plan: GenerateLessonPlanAi): string[] {
+export function lessonPlanIssues(plan: GenerateLessonPlanAi, focus: string | null = null): string[] {
   const issues: string[] = [];
-  if (plan.sections.length !== 5) {
-    issues.push(`sections: the plan must have exactly 5 sections, not ${plan.sections.length}`);
-  } else if (!lessonSectionRoles.every((role, index) => plan.sections[index]?.role === role)) {
-    issues.push('sections: use the roles problem, mechanism, workedExample, tradeoffs, check in that order');
-  }
-  if (plan.scenario.trim().length < 80) {
-    issues.push('scenario: describe one concrete running scenario in 2 to 3 sentences (at least 20 words) with specific details and numbers');
-  } else if (!/\d/.test(plan.scenario)) {
-    issues.push('scenario: include at least one concrete number or value');
-  }
-  plan.sections.forEach((section, index) => {
-    if (section.focus.trim().length < 60) {
+  const topics = requestedLessonTopics(focus);
+
+  if (topics.length > 0) {
+    if (plan.concepts.length !== topics.length) {
       issues.push(
-        `sections[${index}] (${section.heading}): focus must say exactly what to explain and which details, numbers, or code to use`,
+        `concepts: the learner asked for ${topics.length} topics (${topics.join('; ')}). Write exactly one concept for each, in that order, not ${plan.concepts.length}`,
+      );
+    } else {
+      topics.forEach((topic, index) => {
+        if (normalizeHeading(plan.concepts[index]?.heading ?? '') !== normalizeHeading(topic)) {
+          issues.push(`concepts[${index}].heading: use the requested topic "${topic}" as the heading, in the requested order`);
+        }
+      });
+    }
+  } else {
+    if (plan.concepts.length < 3 || plan.concepts.length > 4) {
+      issues.push('concepts: choose 3 or 4 core concepts to explain');
+    }
+    plan.concepts.forEach((concept, index) => {
+      const wordCount = concept.heading.trim().split(/\s+/).length;
+      if (wordCount > 7) issues.push(`concepts[${index}].heading: keep the heading to 2 to 6 words`);
+      if (/^(?:introduction|overview|key concepts|conclusion|summary|basics)\b/i.test(concept.heading.trim())) {
+        issues.push(`concepts[${index}].heading: use a concrete heading, not "${concept.heading}"`);
+      }
+    });
+  }
+
+  plan.concepts.forEach((concept, index) => {
+    if (concept.brief.trim().length < 50) {
+      issues.push(
+        `concepts[${index}].brief: say exactly what to explain in the running scenario (at least 50 characters), not a generic benefit`,
       );
     }
+    if (/\b(?:improves?|ensures?)\s+(?:scalability|maintainability|reliability|performance|efficiency)\b/i.test(concept.brief)) {
+      issues.push(
+        `concepts[${index}].brief: replace the generic benefit claim with the concrete mechanism to explain in the scenario`,
+      );
+    }
+    if (hasQuantitativeDigits(concept.brief)) {
+      issues.push(`concepts[${index}].brief: explain in words only, without counts or latencies`);
+    }
   });
+
+  if (plan.scenario.trim().length < 80) {
+    issues.push('scenario: describe one concrete running scenario in 2 or 3 sentences with a real system and the steps that happen');
+  } else if (hasQuantitativeDigits(plan.scenario)) {
+    issues.push('scenario: use words only. Remove counts and latency numbers; name the actions and causes instead');
+  }
+
   if (plan.workedExample.outline.trim().length < 50) {
-    issues.push('workedExample.outline: describe the exact trace, values, or code idea to use');
+    issues.push('workedExample.outline: describe the exact flow or code idea to trace in at least 50 characters');
+  } else if (plan.workedExample.kind === 'trace' && hasQuantitativeDigits(plan.workedExample.outline)) {
+    issues.push('workedExample.outline: trace the flow with words only; remove numbers, counts, and arithmetic');
   }
-  if (HYPE_PATTERN.test(plan.title) || HYPE_PATTERN.test(plan.callout)) {
-    issues.push('title/callout: remove hype words and state one concrete cause-and-effect insight with a number from the scenario');
+
+  if (
+    /\b(?:mastering|understanding|introduction|learn)\b/i.test(plan.title.trim()) ||
+    /^(?:a guide to|introduction to|understanding)\b/i.test(plan.title.trim()) ||
+    HYPE_PATTERN.test(plan.title)
+  ) {
+    issues.push('title: make it a specific 3 to 7 word name for the idea and scenario, without hype words');
   }
-  if (/^(?:learn|understand|discover|explore|master)\b/i.test(plan.subtitle.trim())) {
-    issues.push('subtitle: say what the reader can explain or do without starting with Learn, Understand, Discover, Explore, or Master');
+  if (HYPE_PATTERN.test(plan.callout)) {
+    issues.push('callout: remove hype words and state one concrete cause-and-effect insight');
+  }
+  if (plan.callout.trim().length < 25 || hasQuantitativeDigits(plan.callout)) {
+    issues.push('callout: state one cause-and-effect sentence in words only, without counts, teasers, or questions');
+  }
+  if (/^(?:learn|understand|discover|explore|master)\b/i.test(plan.subtitle.trim()) || plan.subtitle.trim().length < 25) {
+    issues.push('subtitle: say concretely what the reader can explain or do without starting with Learn, Understand, Discover, Explore, or Master');
+  }
+  if (hasQuantitativeDigits(plan.subtitle) || hasQuantitativeDigits(plan.followUpPrompt) || hasQuantitativeDigits(plan.title)) {
+    issues.push('text: use words only in the title, subtitle, and follow-up prompt; remove counts and numeric values');
+  }
+  if (!/^https?:\/\//i.test(plan.primarySource.url.trim())) {
+    issues.push('primarySource.url: use the official http(s) documentation URL');
   }
   return issues;
 }
 
-export function normalizeLessonPlan(plan: GenerateLessonPlanAi): GenerateLessonPlanAi {
-  const byRole = new Map<LessonSectionRole, GenerateLessonPlanAi['sections'][number]>();
-  for (const section of plan.sections) {
-    if (!byRole.has(section.role)) byRole.set(section.role, section);
-  }
-  return {
-    ...plan,
-    sections: lessonSectionRoles.map(
-      (role) =>
-        byRole.get(role) ?? {
-          role,
-          heading: DEFAULT_SECTION_HEADINGS[role],
-          focus: DEFAULT_SECTION_FOCUS[role],
-        },
-    ),
-  };
+/**
+ * Every derived number in a section must come from the plan. Check questions are exempt because
+ * they are allowed to introduce one new example value for an applied question.
+ */
+function stripTechnicalIdentifiers(text: string): string {
+  return text
+    .replace(/\b[A-Za-z][A-Za-z0-9+.-]*\/\d+(?:\.\d+)*\b/g, ' ')
+    .replace(/@v?\d+(?:\.\d+)*\b/gi, ' ')
+    .replace(/\bv\d+(?:\.\d+)*\b/gi, ' ');
 }
 
-export function buildLessonSectionSystem(
-  plan: GenerateLessonPlanAi,
-  section: GenerateLessonPlanAi['sections'][number],
-  index: number,
-): string {
-  const role = section.role;
-  const worked = plan.workedExample;
-  const roleInstruction = (() => {
-    switch (role) {
-      case 'problem':
-        return 'Write the "problem" section. Open inside the running scenario and show exactly what goes wrong. Walk through cause and effect step by step, then explain why the obvious fix is not enough. Use only the numbers from the plan; do not invent new calculations. Do not name the solution yet beyond hinting at the idea the lesson will teach. Write exactly 2 paragraphs of 70 to 110 words each.';
-      case 'mechanism':
-        return 'Write the "mechanism" section. Explain how the idea works step by step in the same running scenario. Introduce each term only as the scenario needs it, and say what the system does, what changes, and why that produces the benefit. Write exactly 2 paragraphs of 70 to 110 words each.';
-      case 'workedExample':
-        return `Write the "workedExample" section. ${
-          worked.kind === 'code'
-            ? 'Put a short runnable-style code snippet in the "code" field (not in paragraphs) and explain it in the paragraphs.'
-            : 'Trace one request or unit through the idea using the plan values. Use at most one simple percentage split (for example: 90% of 10,000 requests per second means 9,000 cache hits and 1,000 database queries). Do not add, average, or total latencies, do not report totals in milliseconds, and do not convert rates to per-minute or per-hour values. If a calculation is not a simple percentage split, describe the effect in words instead.'
-        } Follow this trace: ${worked.outline} Show the input, the intermediate steps, and the result, and compare with what happened before the idea was applied. Write exactly 2 paragraphs of 65 to 100 words each around the trace.`;
-      case 'tradeoffs':
-        return 'Write the "tradeoffs" section. In the same running scenario, show when the idea breaks or costs too much. Explain at least two failure modes and a concrete mitigation for each. Name the trade-off instead of saying "it depends". Do not quantify costs with invented percentages or multiples; use only the plan numbers or a simple percentage split. Only name a technique if you explain what it does in the same paragraph. Write exactly 2 paragraphs of 70 to 110 words each.';
-      case 'check':
-        return 'Write the "check" section. Paragraph 1 recaps the core idea in 3 to 4 sentences, using the running scenario; introduce no new concepts. Then write exactly 3 questions in "questions". Each question must be a single interrogative sentence ending with one question mark: do not include the answer, a hint, or a second question. Increase difficulty: one recall question, one that applies the idea to a new situation, and one that asks the learner to explain a trade-off. Do not put the questions in paragraphs.';
-    }
-  })();
-
-  const shapeFields =
-    role === 'check'
-      ? '"heading":string,"paragraphs":string[],"questions":string[]'
-      : role === 'workedExample' && worked.kind === 'code'
-        ? '"heading":string,"paragraphs":string[],"code":{"language":string,"source":string}'
-        : '"heading":string,"paragraphs":string[]';
-
-  return [
-    'You are writing one section of a five-section lesson. Follow the plan and the section instructions. Do not write the other sections.',
-    `Lesson title: ${plan.title}`,
-    `Running scenario (use it in every paragraph): ${plan.scenario}`,
-    `Central idea: ${plan.callout}`,
-    `Section ${index + 1} of 5. Role: ${role}`,
-    `Heading: ${section.heading}`,
-    `What this section must teach: ${section.focus}`,
-    '',
-    roleInstruction,
-    '',
-    'Style rules for every paragraph:',
-    '- Plain prose only: no bullet lists, no markdown, no HTML, no headings. Inline code may be wrapped in backticks.',
-    '- Every paragraph must explain cause and effect, not just define a term. Name what triggers what, and what the user or system observes.',
-    '- Use simple, specific words and realistic numbers. Do not invent statistics. Do not introduce unrelated tools or clouds.',
-    '- Use only numbers that already appear somewhere in the plan (scenario, workedExample outline, callout, or section focus). Never invent a new latency, percentage, multiple, or total in a paragraph. The "check" questions may use one new example value when applying the idea.',
-    '- State a derived number only when it is one simple percentage split, and say clearly what it counts: a 90% hit rate on 10,000 requests per second means 9,000 requests are served from cache and 1,000 reach the database, not the reverse. Do not add, average, or total latencies, and do not convert rates to per-minute or per-hour values.',
-    '- State only numbers that follow from the plan, and keep request rates in per-second units.',
-    SLOP_RULE,
-    STYLE_EXAMPLE,
-    '',
-    `Full plan for continuity (do not repeat other sections): ${JSON.stringify({
-      title: plan.title,
-      scenario: plan.scenario,
-      callout: plan.callout,
-      workedExample: plan.workedExample,
-      sections: plan.sections,
-    })}`,
-    '',
-    `Return JSON shape: {${shapeFields}}.`,
-  ].join('\n');
+export function hasQuantitativeDigits(text: string): boolean {
+  return /\d/.test(stripTechnicalIdentifiers(text));
 }
 
-function numericTokens(text: string): string[] {
-  const tokens = text.match(/\d+(?:[.,]\d+)*/g) ?? [];
+export function numericTokens(text: string): string[] {
+  const tokens = stripTechnicalIdentifiers(text).match(/\d+(?:[.,]\d+)*/g) ?? [];
   return tokens.map((token) => token.replace(/,/g, ''));
+}
+
+const METRIC_PATTERN =
+  /\b\d+(?:[.,]\d+)?\s*(?:%|(?:percent(?:age)?|ms|milliseconds?|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|x|times|requests?|orders?|queries|users?)\b)/gi;
+
+function metricIssues(text: string): string[] {
+  const match = stripTechnicalIdentifiers(text).match(METRIC_PATTERN);
+  if (!match) return [];
+  return [
+    `numbers: remove numeric quantities like "${match[0]}". Explain effects in words instead of counts, latencies, percentages, or multipliers`,
+  ];
 }
 
 export function lessonAllowedNumbers(plan: GenerateLessonPlanAi): Set<string> {
@@ -217,7 +246,7 @@ export function lessonAllowedNumbers(plan: GenerateLessonPlanAi): Set<string> {
     plan.callout,
     plan.scenario,
     plan.workedExample.outline,
-    ...plan.sections.map((section) => `${section.heading} ${section.focus}`),
+    ...plan.concepts.map((concept) => `${concept.heading} ${concept.brief}`),
   ].join(' ');
   return new Set(numericTokens(text));
 }
@@ -231,9 +260,155 @@ function unknownNumberIssues(text: string, allowedNumbers: ReadonlySet<string> |
   ];
 }
 
+function fillerIssues(text: string): string[] {
+  const match = text.match(FILLER_PATTERN);
+  if (!match) return [];
+  return [`wording: remove filler or hype wording ("${match[0]}"); explain the concrete mechanism instead`];
+}
+
+export function buildConceptOutlineSystem(
+  plan: GenerateLessonPlanAi,
+  concept: GenerateLessonPlanAi['concepts'][number],
+  index: number,
+): string {
+  return [
+    'You prepare concrete notes for one section of a backend engineering lesson. A different writer turns your notes into paragraphs.',
+    `Lesson title: ${plan.title}`,
+    `Running scenario: ${plan.scenario}`,
+    `Planned flow: ${plan.workedExample.outline}`,
+    `Concept ${index + 1} heading: ${concept.heading}`,
+    `What this section must explain: ${concept.brief}`,
+    '',
+    'Return:',
+    '- steps: 3 or 4 complete sentences in order. Each names an actual service, component, or actor from the scenario, what triggers it, and what it sends, stores, or does next. Use the concrete terms that fit this concept (for example endpoint, HTTP method, event name, message contract, queue, retry). Every step must fit this scenario and the planned flow. Do not write generic benefit claims like "improves scalability" unless you say which part does what because of it. Do not put line breaks inside a step.',
+    '- terms: 2 to 4 terms a reader must understand for this concept, each with a plain 8 to 16 word meaning used in this scenario.',
+    '- Use words only for amounts: no counts, latencies, percentages, or totals. Technical names such as HTTP/2 are fine.',
+    '- Never use these filler words: crucial, critical, essential, important, powerful, comprehensive, robust, seamless, significant, optimize, leverage, delve, various, several, "in conclusion", "it is important to note".',
+    'Return JSON shape: {"steps":[string],"terms":[{"term":string,"meaning":string}]}.',
+  ].join('\n');
+}
+
+export function lessonConceptOutlineIssues(
+  outline: LessonConceptOutline,
+  allowedNumbers?: ReadonlySet<string>,
+): string[] {
+  const issues: string[] = [];
+  if (outline.steps.length < 3 || outline.steps.length > 4) {
+    issues.push('steps: write 3 or 4 ordered steps for this concept');
+  }
+  outline.steps.forEach((step, index) => {
+    const text = step.trim();
+    if (text.length < 40 || /\n/.test(text)) {
+      issues.push(`steps[${index}]: write one complete sentence naming what triggers it and what happens next`);
+    }
+  });
+  if (outline.terms.length < 2 || outline.terms.length > 4) {
+    issues.push('terms: list 2 to 4 terms a reader must understand');
+  }
+  outline.terms.forEach((item, index) => {
+    if (item.term.trim().length < 2 || item.meaning.trim().length < 8) {
+      issues.push(`terms[${index}]: give the term and a plain 8 to 16 word meaning used in this scenario`);
+    }
+  });
+  const text = [...outline.steps, ...outline.terms.map((item) => `${item.term} ${item.meaning}`)].join(' ');
+  issues.push(...fillerIssues(text));
+  issues.push(...unknownNumberIssues(text, allowedNumbers));
+  return issues;
+}
+
+export function buildLessonSectionSystem(
+  plan: GenerateLessonPlanAi,
+  spec: LessonSectionSpec,
+): string {
+  const worked = plan.workedExample;
+  const lines: string[] = [
+    'You write one section of a backend engineering lesson for a working engineer preparing for an interview. Write clear, specific prose.',
+    `Lesson title: ${plan.title}`,
+    `Running scenario: ${plan.scenario}`,
+    `Lesson idea: ${plan.callout}`,
+    `Planned flow: ${worked.outline}`,
+    `Section role: ${spec.role}`,
+    `Section heading: ${spec.heading}`,
+  ];
+
+  switch (spec.role) {
+    case 'problem':
+      lines.push(
+        '',
+        'Write the opening "problem" section. Open inside the running scenario before the lesson idea is applied. Walk through what happens step by step, show where it breaks and what the user or service observes, then explain why the obvious fix (doing more of the same) is not enough. Use words only. Do not explain the solutions yet; the concept sections do that.',
+      );
+      break;
+    case 'concept': {
+      const concept = spec.concept;
+      const outline = spec.outline;
+      lines.push(
+        '',
+        `What this section must explain: ${concept?.brief ?? spec.heading}`,
+        '',
+        'Concrete notes to explain, in order:',
+        ...(outline?.steps ?? []).map((step, index) => `${index + 1}. ${step}`),
+      );
+      if (outline?.terms.length) {
+        lines.push(
+          `Terms to define when they first appear: ${outline.terms.map((item) => `${item.term} (${item.meaning})`).join('; ')}`,
+        );
+      }
+      lines.push(
+        '',
+        'Write exactly 2 paragraphs of 65 to 100 words each:',
+        '- Paragraph 1 walks through the concrete notes in order inside the scenario. Name the actual services, what triggers each call or message, and what the caller receives back. Use the notes as the sequence; do not add new steps.',
+        '- Paragraph 2 explains what this mechanism changes compared with one server doing everything, using one specific detail from the notes (an endpoint and its method, what a status code tells the caller, or how a queue lets the receiver work independently). Make the cause and effect explicit. Stick to what the notes say; do not add properties or claims they do not support.',
+        '- Do not write textbook definitions or generic benefit claims ("improves scalability", "is more reliable", "is efficient"). If a term is listed above, explain it through what happens in this scenario.',
+      );
+      break;
+    }
+    case 'workedExample':
+      lines.push(
+        '',
+        worked.kind === 'code'
+          ? 'Write the "workedExample" section. Put a short complete code snippet in the "code" field (not in paragraphs) and explain it in the paragraphs. Show what the snippet receives, what each part does, and what it returns or triggers. Use only names and numbers from the plan.'
+          : 'Write the "workedExample" section. Trace exactly the flow in the planned flow above, in words only. State what enters, each service step and what the caller receives, then what comes out. Compare with the old setup from the problem section. Do not add new steps, counts, latencies, or arithmetic.',
+      );
+      break;
+    case 'tradeoffs':
+      lines.push(
+        '',
+        'Write the "tradeoffs" section. Show two concrete failure modes of the idea in this scenario (for example a slow or unavailable dependency and a stale or half-finished step), what the user sees, and one concrete mitigation for each. Name what the team gives up, such as simpler debugging. Use words only; never invent counts, latencies, percentages, or multipliers.',
+      );
+      break;
+    case 'check':
+      lines.push(
+        '',
+        'Write the ending "check" section. In "paragraphs", write one paragraph (3 or 4 sentences) that recaps the core idea using the running scenario; introduce no new concepts. Then write exactly 3 questions in "questions". Each question is one interrogative sentence ending with exactly one "?" and includes no answer or hint. Increase difficulty: one recall question, one that applies the idea to a new case in words without numbers, and one that asks the learner to explain a trade-off. Do not put the questions in paragraphs.',
+      );
+      break;
+  }
+
+  lines.push(
+    '',
+    'Rules for the prose:',
+    '- Plain prose only: no bullet lists, no markdown, no HTML, no headings. Inline code may be wrapped in backticks.',
+    '- Each paragraph must explain cause and effect. Name what triggers what, and what the user or service observes. Never just define a term.',
+    '- Stay inside the scenario. Do not introduce new tools, statistics, or unrelated ideas.',
+    '- Use words only in paragraphs: no counts, percentages, latencies, durations, or multipliers. Write no digits except inside technical names (for example HTTP/2) or inline code.',
+    '- Never invent statistics, latencies, percentages, multiples, or totals. Explain the effect in words instead of calculating or comparing numbers.',
+    SLOP_RULE,
+    STYLE_EXAMPLE,
+  );
+
+  const shape =
+    spec.role === 'check'
+      ? '"heading":string,"paragraphs":string[],"questions":string[]'
+      : spec.role === 'workedExample' && worked.kind === 'code'
+        ? '"heading":string,"paragraphs":string[],"code":{"language":string,"source":string}'
+        : '"heading":string,"paragraphs":string[]';
+  lines.push(`Return JSON shape: {${shape}}.`);
+  return lines.join('\n');
+}
+
 export function lessonSectionIssues(
   role: LessonSectionRole,
-  workedKind: 'numbers' | 'code',
+  workedKind: 'trace' | 'code',
   section: LessonSectionDraft,
   allowedNumbers?: ReadonlySet<string>,
 ): string[] {
@@ -246,6 +421,7 @@ export function lessonSectionIssues(
     if (recap.length < 120) {
       issues.push('paragraphs: write a 3 to 4 sentence recap of the core idea (120+ characters)');
     }
+    issues.push(...fillerIssues(recap));
     if (questions.length !== 3) {
       issues.push(`questions: include exactly 3 retrieval questions, not ${questions.length}`);
     }
@@ -256,8 +432,13 @@ export function lessonSectionIssues(
           `questions[${index}]: write one interrogative sentence with a single "?" at the end and no answer`,
         );
       }
+      if (hasQuantitativeDigits(question)) {
+        issues.push(`questions[${index}]: ask in words without counts, latencies, or other numeric values`);
+      }
     });
+    issues.push(...fillerIssues(questions.join(' ')));
     issues.push(...unknownNumberIssues(recap, allowedNumbers));
+    issues.push(...metricIssues(recap));
     return issues;
   }
 
@@ -268,7 +449,10 @@ export function lessonSectionIssues(
   paragraphs.forEach((paragraph, index) => {
     totalChars += paragraph.length;
     if (paragraph.length < 140) {
-      issues.push(`paragraphs[${index}]: too short (${paragraph.length} characters); develop the explanation to 60+ words`);
+      issues.push(`paragraphs[${index}]: too short (${paragraph.length} characters); develop the explanation to 65+ words`);
+    }
+    if (/^\s*(?:[-*•]|\d+[.)]|#{1,6})\s/m.test(paragraph)) {
+      issues.push(`paragraphs[${index}]: write prose paragraphs, not list items or markdown`);
     }
   });
   if (totalChars < 450) {
@@ -276,16 +460,20 @@ export function lessonSectionIssues(
       `paragraphs: the section has only ${totalChars} characters of explanation; write at least 450 characters across 2 paragraphs`,
     );
   }
+  issues.push(...fillerIssues(paragraphs.join(' ')));
   if (role === 'workedExample') {
     if (workedKind === 'code') {
       const source = section.code?.source ?? '';
+      const language = section.code?.language?.trim() ?? '';
       if (source.trim().length < 40) {
         issues.push('code: include a short code snippet in the code field, not in paragraphs');
       }
-    } else if (!/\d/.test(paragraphs.join(' '))) {
-      issues.push('paragraphs: trace the worked example with concrete numbers');
+      if (language.length === 0) {
+        issues.push('code.language: name the language of the snippet');
+      }
     }
   }
   issues.push(...unknownNumberIssues(paragraphs.join(' '), allowedNumbers));
+  issues.push(...metricIssues(paragraphs.join(' ')));
   return issues;
 }

@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Hono } from 'hono';
 import { createApp } from '../src/server';
-import type { GradeAnswerAi, EvaluateLearningRecordAi, GenerateLessonPlanAi, LessonSectionRole } from '../src/ai/prompts';
+import type { GradeAnswerAi, EvaluateLearningRecordAi, GenerateLessonPlanAi, LessonConceptOutline } from '../src/ai/prompts';
+import type { LessonSectionRole } from '../src/engine/lesson-authoring';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const FIXTURE_WORKSPACE_DIR = join(HERE, 'fixtures', 'workspace');
@@ -41,49 +42,35 @@ export class StubOllama {
   lesson: GenerateLessonPlanAi = {
     slug: 'github-actions-ci',
     title: 'GitHub Actions CI',
-    subtitle: 'Automate build, test, and deploy with a workflow file.',
+    subtitle: 'Automate build, test, and deploy with a workflow file on every push.',
     kicker: 'Road to DevOps \u00b7 CI/CD',
-    callout: 'Keep the pipeline fast and trustworthy.',
+    callout:
+      'Running the same checks on every push catches a broken change before release day instead of discovering the failures all at once.',
     scenario:
-      'A small team merges a broken change on Friday afternoon, and the first test run happens on release day, when 3 failures appear at once. They want every push to run the same tests in under 2 minutes so a bad change stops at the pull request.',
-    sections: [
+      'A small team merges a broken change on Friday afternoon, and nobody runs the tests until release day, when the failures surface all at once. They want every push to run the same checks so a bad change stops at the pull request instead of reaching main.',
+    concepts: [
       {
-        role: 'problem',
-        heading: 'Why CI matters',
-        focus:
-          'Open in the Friday release scenario: show how a broken merge sits unnoticed, what it costs to find it days later, and why asking reviewers to test manually does not scale. Use the 2-minute pipeline goal.',
+        heading: 'Workflow triggers and jobs',
+        brief:
+          'Walk through a ci.yml workflow whose on trigger starts a run, splits work into jobs, and gives each job its own runner and ordered steps.',
       },
       {
-        role: 'mechanism',
-        heading: 'Workflow basics',
-        focus:
-          'Walk through a workflow triggered by on, split into jobs, with steps running on a fresh runner. Explain why each job starts clean and how needs makes one job wait for another.',
+        heading: 'Fresh runners and needs',
+        brief:
+          'Explain why each job starts on a clean runner and how needs makes a build or deploy job wait for the test job to finish.',
       },
       {
-        role: 'workedExample',
-        heading: 'A minimal first workflow',
-        focus:
-          'Trace the provided YAML for one test job: checkout, install dependencies, run tests. Show what happens on push and pull_request and what the runner does at each step.',
-      },
-      {
-        role: 'tradeoffs',
-        heading: 'Runners and secrets',
-        focus:
-          'Explain hosted versus self-hosted runners and how to store and scope secrets. Cover two failure modes: a token printed in logs and a long-lived credential reused across workflows, with a mitigation for each.',
-      },
-      {
-        role: 'check',
-        heading: 'Check yourself',
-        focus:
-          'Recap the workflow, runner, and secrets idea in the Friday release scenario. Ask one recall question, one question applying needs to a build job, and one trade-off question about hosted versus self-hosted runners.',
+        heading: 'Hosted runners and secrets',
+        brief:
+          'Compare hosted and self-hosted runners and show how a workflow-scoped secret reaches a step without being printed in logs.',
       },
     ],
     workedExample: {
       kind: 'code',
       outline:
-        'A workflow file named ci.yml with on: [push, pull_request], one test job on ubuntu-latest that exits with status 0, and steps for actions/checkout@v4, npm ci, and npm test.',
+        'A workflow file named ci.yml with on: [push, pull_request], one test job on ubuntu-latest that exits successfully, and steps for actions/checkout@v4, npm ci, and npm test.',
     },
-    relatedLinks: [{ label: 'Lesson 0001 \u2014 Alpha Lesson', href: './0001-alpha-lesson.html' }],
+    relatedLinks: [],
     primarySource: {
       title: 'GitHub Actions Docs',
       url: 'https://docs.github.com/actions',
@@ -92,8 +79,50 @@ export class StubOllama {
     followUpPrompt: 'Where does a GitHub Actions workflow run?',
   };
 
-  lessonSection(role: LessonSectionRole): Record<string, unknown> {
-    const heading = this.lesson.sections.find((section) => section.role === role)?.heading ?? 'Section';
+  lessonOutline(index: number): LessonConceptOutline {
+    const outlines: LessonConceptOutline[] = [
+      {
+        steps: [
+          'A push to main starts the ci.yml workflow because its on trigger lists push.',
+          'GitHub creates a run for that commit and schedules the test job on a fresh ubuntu-latest runner.',
+          'The runner checks out the repository, installs the locked dependencies with npm ci, and runs npm test.',
+          'The job exits successfully when every test passes, and the run turns green for that commit.',
+        ],
+        terms: [
+          { term: 'Workflow trigger', meaning: 'The on block that decides which events start a workflow run' },
+          { term: 'Job', meaning: 'A group of steps that runs together on one runner' },
+          { term: 'Step', meaning: 'One shell command or reusable action inside a job' },
+        ],
+      },
+      {
+        steps: [
+          'The test job and a build job start in parallel on separate fresh runners because neither names the other in needs.',
+          'Each runner begins as a clean virtual machine, so files left by an earlier run cannot leak into this one.',
+          'Adding needs: test to the build job makes it wait until the test job succeeds before its steps start.',
+          'Once the tests pass, the build job installs dependencies and runs its own steps on its own runner.',
+        ],
+        terms: [
+          { term: 'Runner', meaning: 'The clean virtual machine that executes the steps of one job' },
+          { term: 'needs', meaning: 'The job key that makes one job wait for another job to succeed' },
+        ],
+      },
+      {
+        steps: [
+          'Repository secrets are stored encrypted, and a workflow passes one to a step through the env block.',
+          'The step reads the secret from its environment only when it needs to push an image or deploy.',
+          'A long-lived token reused by every workflow has a wider blast radius if one job prints it in logs.',
+          'A short-lived token scoped to one workflow limits what an exposed value can reach.',
+        ],
+        terms: [
+          { term: 'Repository secret', meaning: 'An encrypted value stored by GitHub and injected into selected steps' },
+          { term: 'Self-hosted runner', meaning: 'A machine the team maintains and registers to run workflow jobs' },
+        ],
+      },
+    ];
+    return outlines[index] ?? outlines[0]!;
+  }
+
+  lessonSection(role: LessonSectionRole, heading: string, conceptIndex = 0): Record<string, unknown> {
     if (role === 'check') {
       return {
         heading,
@@ -111,26 +140,35 @@ export class StubOllama {
       return {
         heading,
         paragraphs: [
-          'Continuous integration runs tests on every push. When every change runs through the same automated pipeline, broken code fails before it reaches main. Fast feedback keeps reviews small, releases boring, and lets the team fix problems while the change is still fresh in mind. A team that tests only on release day discovers 3 failures at once and has to guess which merge caused them.',
+          'A workflow file turns the checks the team already runs locally into an automatic pipeline that starts on every push. When every change runs through the same steps, a broken change fails before it reaches main. Without that shared check, a team that tests only on release day discovers every failure at once and has to guess which merge caused them.',
           'Adding more reviewers does not fix the delay. Reviewers read the diff, but they rarely run every test and setup step by hand, so a broken dependency or missed migration still slips through. A shared automatic check runs the same commands for every change and turns that guesswork into a clear pass or fail before the merge.',
         ],
       };
     }
-    if (role === 'mechanism') {
-      return {
-        heading,
-        paragraphs: [
-          'A workflow file lives in `.github/workflows` and starts with a trigger such as `on: [push, pull_request]`. The trigger tells GitHub when to create a run. Each run contains one or more jobs, and each job gets its own fresh runner, which is a clean virtual machine that starts from an empty workspace for every run.',
-          'Jobs run in parallel by default, so a build job may start before the tests finish. The `needs` keyword makes one job wait for another; adding `needs: test` to a deploy job means deployment only starts after the test job passes. Each step inside a job is either a shell command or a reusable action that runs in that job workspace.',
+    if (role === 'concept') {
+      const conceptParagraphs: Array<[string, string]> = [
+        [
+          'A push to the main branch matches the on trigger in the workflow file, so GitHub creates a run for that commit. The run schedules the test job on a runner, and the job runs its steps in order: checkout the repository, install the locked dependencies, and run the test command.',
+          'Each job is a separate unit with its own steps, so the workflow can add a build job without turning the test job into one longer shell script. GitHub starts jobs in parallel unless needs names a prerequisite, which lets the test and build work run side by side while the workflow still waits where order matters.',
         ],
-      };
+        [
+          'The test job and a build job start on separate runners, and each runner begins as a clean virtual machine with an empty workspace. Nothing left behind by an earlier run can leak into this one, so the job must check out the code and install its dependencies before it runs any tests.',
+          'Jobs run in parallel by default, so a build job may start before the tests finish. The needs key makes one job wait for another; adding needs: test to a deploy job means deployment only starts after the test job passes. Each runner is discarded after the job finishes.',
+        ],
+        [
+          'GitHub-hosted runners give each job a clean machine, so there is no leftover state between runs and no server for the team to patch. A self-hosted runner is worth considering when a job needs a private network, a larger machine, or special hardware, because that job runs on hardware the team controls.',
+          'Secrets add a trade-off between convenience and blast radius. Store tokens as encrypted repository secrets and pass them to a step through the environment, but never print them in logs. A long-lived token reused by every workflow is easy to set up yet costly if leaked, so prefer short-lived credentials and scope each secret to the fewest workflows that need it.',
+        ],
+      ];
+      const [first, second] = conceptParagraphs[conceptIndex] ?? conceptParagraphs[0]!;
+      return { heading, paragraphs: [first, second] };
     }
     if (role === 'workedExample') {
       return {
         heading,
         paragraphs: [
-          'Trace a push to the main branch. GitHub starts a run of `ci.yml`, checks out the repository at that commit, installs the locked dependencies, and runs the test command. If all three steps exit with status 0, the run is green; if any step exits non-zero, the job stops and the run turns red at that step.',
-          'Before this workflow existed, the same push reached main and nobody knew whether it worked until release day. With the workflow, the same 2-minute run happens on every push, so a failure appears on the pull request within minutes and the author can fix it before anyone else builds on the broken change.',
+          'Trace a push to the main branch. GitHub starts a run of `ci.yml`, checks out the repository at that commit, installs the locked dependencies, and runs the test command. If every step exits successfully, the run is green; if any step fails, the job stops and the run turns red at that step.',
+          'Before this workflow existed, the same push reached main and nobody knew whether it worked until release day. With the workflow, the same run happens on every push, so a failure appears on the pull request within minutes and the author can fix it before anyone else builds on the broken change.',
         ],
         code: {
           language: 'yaml',
@@ -147,6 +185,7 @@ export class StubOllama {
       ],
     };
   }
+
   private server: Server | null = null;
   url = '';
 
@@ -280,9 +319,16 @@ export class StubOllama {
     if (task === 'generateLesson') {
       return JSON.stringify(this.lesson);
     }
+    if (task === 'generateLessonOutline') {
+      const heading = systemText.match(/Concept\s+\d+ heading:\s*(.+)/)?.[1]?.trim() ?? '';
+      const index = this.lesson.concepts.findIndex((concept) => concept.heading === heading);
+      return JSON.stringify(this.lessonOutline(index >= 0 ? index : 0));
+    }
     if (task === 'generateLessonSection') {
-      const role = (systemText.match(/Role:\s*([A-Za-z]+)/)?.[1] ?? 'problem') as LessonSectionRole;
-      return JSON.stringify(this.lessonSection(role));
+      const role = (systemText.match(/Section role:\s*([A-Za-z]+)/)?.[1] ?? 'problem') as LessonSectionRole;
+      const heading = systemText.match(/Section heading:\s*(.+)/)?.[1]?.trim() ?? 'Section';
+      const conceptIndex = this.lesson.concepts.findIndex((concept) => concept.heading === heading);
+      return JSON.stringify(this.lessonSection(role, heading, conceptIndex >= 0 ? conceptIndex : 0));
     }
     if (task === 'answerLessonQuestion') {
       return JSON.stringify({

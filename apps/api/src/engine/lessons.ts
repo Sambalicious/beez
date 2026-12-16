@@ -4,6 +4,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -42,19 +43,29 @@ import { readTextFileIfExists } from '../store';
 import {
   answerLessonQuestionResponseSchema,
   generateLessonPlanSchema,
+  lessonConceptOutlineSchema,
   truncate,
   untrustedBlock,
+  type GenerateLessonPlanAi,
+  type LessonConceptOutline,
   type LessonSectionDraft,
 } from '../ai/prompts';
 import {
+  buildConceptOutlineSystem,
   buildLessonPlanSystem,
   buildLessonSectionSystem,
+  LESSON_CHECK_HEADING,
+  LESSON_PROBLEM_HEADING,
+  LESSON_TRADEOFFS_HEADING,
+  LESSON_WORKED_EXAMPLE_HEADING,
   lessonAllowedNumbers,
+  lessonConceptOutlineIssues,
+  lessonConceptOutlineJsonSchema,
   lessonPlanIssues,
   lessonPlanJsonSchema,
   lessonSectionIssues,
   lessonSectionSchemaFor,
-  normalizeLessonPlan,
+  type LessonSectionSpec,
 } from './lesson-authoring';
 
 const activeGenerations = new WeakMap<Services, Set<string>>();
@@ -282,72 +293,103 @@ export async function generateLesson(
       notes ? untrustedBlock('NOTES.md', truncate(notes, 14000)) : '',
     ].filter((part) => part.length > 0);
 
-    const plan = await services.gateway.generateStructured({
+    if (input.replaceLessonId) {
+      // Fail before spending model calls when the lesson to rewrite is missing or escapes the workspace.
+      findLessonFile(rootPath, input.replaceLessonId);
+    }
+
+    const plan = await services.gateway.generateStructured<GenerateLessonPlanAi>({
       task: 'generateLesson',
       system: buildLessonPlanSystem(focus),
       user: userParts.join('\n\n'),
       schema: generateLessonPlanSchema,
       jsonSchema: lessonPlanJsonSchema(),
-      temperature: 0.4,
+      temperature: 0.3,
       timeoutMs: 120000,
-      validate: lessonPlanIssues,
+      validate: (value) => lessonPlanIssues(value, focus),
       fallback: (value) => value,
     });
-    const authored = normalizeLessonPlan(plan);
-    const allowedNumbers = lessonAllowedNumbers(authored);
+    const allowedNumbers = lessonAllowedNumbers(plan);
 
     const sections: Array<{ heading: string; bodyHtml: string }> = [];
-    for (const [index, section] of authored.sections.entries()) {
-      const { schema, jsonSchema } = lessonSectionSchemaFor(section.role, authored.workedExample.kind);
+    const draftSection = async (spec: LessonSectionSpec): Promise<void> => {
+      const { schema, jsonSchema } = lessonSectionSchemaFor(spec.role, plan.workedExample.kind);
       const draft = await services.gateway.generateStructured<LessonSectionDraft>({
         task: 'generateLessonSection',
-        system: buildLessonSectionSystem(authored, section, index),
-        user: `Write section ${index + 1} of 5 (${section.role}) for "${authored.title}". Heading: ${section.heading}.`,
+        system: buildLessonSectionSystem(plan, spec),
+        user: `Write the "${spec.heading}" section (${spec.role}) for "${plan.title}".`,
         schema,
         jsonSchema,
-        temperature: 0.4,
-        timeoutMs: 60000,
-        validate: (value) => lessonSectionIssues(section.role, authored.workedExample.kind, value, allowedNumbers),
+        temperature: 0.3,
+        timeoutMs: 90000,
+        validate: (value) => lessonSectionIssues(spec.role, plan.workedExample.kind, value, allowedNumbers),
         fallback: (value) => value,
       });
       sections.push({
-        heading: section.heading,
+        heading: spec.heading,
         bodyHtml: renderLessonSectionBody({
           paragraphs: draft.paragraphs,
           code: draft.code ?? null,
           questions: draft.questions ?? [],
         }),
       });
+    };
+
+    await draftSection({ role: 'problem', heading: LESSON_PROBLEM_HEADING });
+    for (const [index, concept] of plan.concepts.entries()) {
+      const outline = await services.gateway.generateStructured<LessonConceptOutline>({
+        task: 'generateLessonOutline',
+        system: buildConceptOutlineSystem(plan, concept, index),
+        user: `Outline the "${concept.heading}" section for "${plan.title}".`,
+        schema: lessonConceptOutlineSchema,
+        jsonSchema: lessonConceptOutlineJsonSchema(),
+        temperature: 0.3,
+        timeoutMs: 60000,
+        validate: (value) => lessonConceptOutlineIssues(value, allowedNumbers),
+        fallback: (value) => value,
+      });
+      await draftSection({ role: 'concept', heading: concept.heading, concept, outline });
     }
+    await draftSection({ role: 'workedExample', heading: LESSON_WORKED_EXAMPLE_HEADING });
+    await draftSection({ role: 'tradeoffs', heading: LESSON_TRADEOFFS_HEADING });
+    await draftSection({ role: 'check', heading: LESSON_CHECK_HEADING });
 
     return await withWorkspaceLock(workspaceId, () => {
       const fresh = requireWorkspace(services, workspaceId);
       const freshRoot = fresh.rootPath;
-      const number = nextLessonNumber(freshRoot);
-      const numberPadded = String(number).padStart(4, '0');
-      const title = authored.title.trim();
-      const slug = slugify(authored.slug || title, 60) || `lesson-${numberPadded}`;
+      const existing = input.replaceLessonId ? findLessonFile(freshRoot, input.replaceLessonId) : null;
+      const number = existing ? existing.number : nextLessonNumber(freshRoot);
+      const numberPadded = existing ? existing.numberPadded : String(number).padStart(4, '0');
+      const title = plan.title.trim();
+      const slug = slugify(plan.slug || title, 60) || `lesson-${numberPadded}`;
       const filename = `${numberPadded}-${slug}.html`;
       const topicTag = classifyTopic(`${title} ${slug}`);
       const html = renderLessonHtml(numberPadded, {
         slug,
         title,
-        subtitle: authored.subtitle,
-        kicker: authored.kicker?.trim() || `Lesson ${numberPadded} \u00b7 ${topicTag}`,
+        subtitle: plan.subtitle,
+        kicker: plan.kicker?.trim() || `Lesson ${numberPadded} \u00b7 ${topicTag}`,
         sections,
-        callout: authored.callout,
-        relatedLinks: authored.relatedLinks ?? [],
+        callout: plan.callout,
+        relatedLinks: plan.relatedLinks ?? [],
         primarySource: {
-          title: authored.primarySource.title,
-          url: authored.primarySource.url ?? null,
-          note: authored.primarySource.note || 'Primary source',
+          title: plan.primarySource.title,
+          url: plan.primarySource.url ?? null,
+          note: plan.primarySource.note || 'Primary source',
         },
-        followUpPrompt: authored.followUpPrompt,
+        followUpPrompt: plan.followUpPrompt,
       });
       const lessonsDir = join(freshRoot, 'lessons');
       ensureDirSync(lessonsDir);
       const absolutePath = join(lessonsDir, filename);
       atomicWriteFileSync(absolutePath, html);
+      if (existing && existing.filename !== filename) {
+        try {
+          rmSync(existing.absolutePath, { force: true });
+        } catch {
+          // The new lesson is already saved; a leftover file under the old slug is harmless.
+        }
+      }
       const writtenAt = nowIso(services);
       reindexWorkspace(services.db, workspaceId, { touch: true, nowIso: writtenAt });
       const stat = statSync(absolutePath);

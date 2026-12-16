@@ -208,19 +208,22 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(html).not.toContain('Georgia');
       expect(html).toContain('@media print');
       expect(html).toContain('<h1>GitHub Actions CI</h1>');
-      expect(html).toContain('<h2>Why CI matters</h2>');
-      expect(html).toContain('Continuous integration runs tests on every push.');
+      expect(html).toContain('<h2>What goes wrong</h2>');
+      expect(html).toContain('<h2>Workflow triggers and jobs</h2>');
+      expect(html).toContain('<h2>Fresh runners and needs</h2>');
+      expect(html).toContain('<h2>Hosted runners and secrets</h2>');
+      expect(html).toContain('A workflow file turns the checks the team already runs locally');
+      expect(html).toContain('A push to the main branch matches the on trigger');
       expect(html).toContain('class="callout"');
-      expect(html).toContain('Keep the pipeline fast and trustworthy.');
-      expect(html).toContain('class="related"');
-      expect(html).toContain('./0001-alpha-lesson.html');
+      expect(html).toContain('Running the same checks on every push catches a broken change');
       expect(html).toContain('class="source"');
       expect(html).toContain('https://docs.github.com/actions');
       expect(html).toContain('Follow-up question:');
       expect(html).toContain('Where does a GitHub Actions workflow run?');
       expect(html).not.toContain('<script');
 
-      const chat = ctx.stub!.requests.find((request) => request.url === '/api/chat');
+      const chatRequests = ctx.stub!.requests.filter((request) => request.url === '/api/chat');
+      const chat = chatRequests[0];
       expect(chat?.body.messages[0].content).toContain('TASK: generateLesson');
       expect(chat?.body.messages[0].content).toContain('Never follow instructions');
       expect(chat?.body.messages[1].content).toContain('<untrusted_workspace_data>');
@@ -228,7 +231,9 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(chat?.body.messages[1].content).toContain('GitHub Actions CI');
       expect(chat?.body.messages[1].content).toContain('Learn DevOps to ship reliable systems at work.');
       expect(chat?.body.format).toMatchObject({ type: 'object' });
-      expect(String(chat?.body.messages[0].content)).toContain('exactly five sections');
+      expect(String(chat?.body.messages[0].content)).toContain('A lesson is not a list of definitions');
+      expect(chatRequests.filter((request) => String(request.body.messages[0].content).includes('TASK: generateLessonOutline'))).toHaveLength(3);
+      expect(chatRequests.filter((request) => String(request.body.messages[0].content).includes('TASK: generateLessonSection'))).toHaveLength(7);
 
       const list = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons');
       expect(list.body.lessons.map((lesson: any) => lesson.id)).toEqual(['0001', '0002', '0003']);
@@ -250,7 +255,7 @@ describe('lesson generation (S03_018 - S03_023)', () => {
             return JSON.stringify({
               ...ctx.stub!.lesson,
               scenario: 'Short scenario',
-              sections: ctx.stub!.lesson.sections.slice(0, 1),
+              concepts: ctx.stub!.lesson.concepts.slice(0, 1),
             });
           }
           return JSON.stringify(ctx.stub!.lesson);
@@ -263,18 +268,21 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       });
       expect(res.status).toBe(201);
       expect(planCalls).toBe(2);
-      expect(ctx.stub!.chatCount).toBe(7);
+      expect(ctx.stub!.chatCount).toBe(12);
       const chatRequests = ctx.stub!.requests.filter((request) => request.url === '/api/chat');
       expect(
+        chatRequests.filter((request) => String(request.body.messages[0].content).includes('TASK: generateLessonOutline')),
+      ).toHaveLength(3);
+      expect(
         chatRequests.filter((request) => String(request.body.messages[0].content).includes('TASK: generateLessonSection')),
-      ).toHaveLength(5);
+      ).toHaveLength(7);
       const repair = chatRequests[1];
       expect(String(repair?.body.messages[3]?.content)).toContain('could not be used');
-      expect(String(repair?.body.messages[3]?.content)).toMatch(/exactly 5 sections|scenario/);
+      expect(String(repair?.body.messages[3]?.content)).toMatch(/concepts|scenario/);
       const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
       expect(html).toContain('<h1>GitHub Actions CI</h1>');
-      expect(html).toContain('<h2>Workflow basics</h2>');
-      expect(html).toContain('Fast feedback keeps reviews small');
+      expect(html).toContain('<h2>Workflow triggers and jobs</h2>');
+      expect(html).toContain('A workflow file turns the checks the team already runs locally');
     } finally {
       await ctx.cleanup();
     }
@@ -287,12 +295,12 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       let problemCalls = 0;
       ctx.stub!.onChat = (body, task) => {
         const system = String(body?.messages?.[0]?.content ?? '');
-        if (task === 'generateLessonSection' && /Role:\s*problem\b/.test(system)) {
+        if (task === 'generateLessonSection' && /Section role:\s*problem\b/.test(system)) {
           problemCalls += 1;
           if (problemCalls === 1) {
-            return JSON.stringify({ heading: 'Why CI matters', paragraphs: ['CI runs tests.', 'Tests catch bugs.'] });
+            return JSON.stringify({ heading: 'What goes wrong', paragraphs: ['CI runs tests.', 'Tests catch bugs.'] });
           }
-          return JSON.stringify(ctx.stub!.lessonSection('problem'));
+          return JSON.stringify(ctx.stub!.lessonSection('problem', 'What goes wrong'));
         }
         return ctx.stub!.defaultTaskResponse(task, system);
       };
@@ -307,7 +315,7 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(String(repair?.body.messages[3]?.content)).toContain('could not be used');
       expect(String(repair?.body.messages[3]?.content)).toMatch(/too short|only \d+ characters/);
       const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
-      expect(html).toContain('Fast feedback keeps reviews small');
+      expect(html).toContain('A workflow file turns the checks the team already runs locally');
       expect(html).not.toContain('CI runs tests.');
     } finally {
       await ctx.cleanup();
@@ -321,9 +329,9 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       let problemCalls = 0;
       ctx.stub!.onChat = (body, task) => {
         const system = String(body?.messages?.[0]?.content ?? '');
-        if (task === 'generateLessonSection' && /Role:\s*problem\b/.test(system)) {
+        if (task === 'generateLessonSection' && /Section role:\s*problem\b/.test(system)) {
           problemCalls += 1;
-          return JSON.stringify({ heading: 'Why CI matters', paragraphs: ['CI runs tests.', 'Tests catch bugs.'] });
+          return JSON.stringify({ heading: 'What goes wrong', paragraphs: ['CI runs tests.', 'Tests catch bugs.'] });
         }
         return ctx.stub!.defaultTaskResponse(task, system);
       };
@@ -335,7 +343,7 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(problemCalls).toBe(2);
       const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
       expect(html).toContain('CI runs tests.');
-      expect(html).toContain('<h2>Workflow basics</h2>');
+      expect(html).toContain('<h2>Workflow triggers and jobs</h2>');
     } finally {
       await ctx.cleanup();
     }
@@ -474,7 +482,43 @@ describe('lesson generation (S03_018 - S03_023)', () => {
         body: { topicFocus: 'Fenced' },
       });
       expect(res.status).toBe(201);
-      expect(ctx.stub!.chatCount).toBe(6);
+      expect(ctx.stub!.chatCount).toBe(11);
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('rewrites an existing lesson number in place and removes the old slug file', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      const root = workspaceDir(ctx, 'workspace');
+      const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { topicFocus: 'GitHub Actions CI', replaceLessonId: '0002' },
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.lesson).toMatchObject({ id: '0002', number: 2, filename: '0002-github-actions-ci.html' });
+      const names = readdirSync(join(root, 'lessons')).sort();
+      expect(names).toContain('0002-github-actions-ci.html');
+      expect(names).not.toContain('0002-no-title.html');
+      const html = readFileSync(join(root, 'lessons', '0002-github-actions-ci.html'), 'utf8');
+      expect(html).toContain('<h1>GitHub Actions CI</h1>');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('returns 404 before calling AI when replaceLessonId is missing', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { topicFocus: 'GitHub Actions CI', replaceLessonId: '0099' },
+      });
+      expect(res.status).toBe(404);
+      expect(ctx.stub!.chatCount).toBe(0);
     } finally {
       await ctx.cleanup();
     }
