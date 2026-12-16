@@ -5,8 +5,8 @@ export type ResolvedTheme = 'dark' | 'light';
 
 export const THEME_STORAGE_KEY = 'beez.theme';
 export const THEME_COLORS: Record<ResolvedTheme, string> = {
-  dark: '#0e0f11',
-  light: '#f6f6f4',
+  dark: '#0b0b0d',
+  light: '#f2f2f7',
 };
 
 export interface ThemeContextValue {

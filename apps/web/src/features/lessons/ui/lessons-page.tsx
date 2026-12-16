@@ -92,7 +92,7 @@ export function LessonsPage() {
         <section className="card flex flex-col gap-4 p-5 md:p-6" aria-labelledby="lesson-generator-heading">
           <div className="flex items-center gap-3.5">
             <span className="icon-tile">
-              <Sparkles size={19} strokeWidth={1.75} aria-hidden="true" />
+              <Sparkles size={19} strokeWidth={2} aria-hidden="true" />
             </span>
             <SectionHeading>
               <span id="lesson-generator-heading">{copy('lessons.generator.heading')}</span>
@@ -115,7 +115,7 @@ export function LessonsPage() {
                   disabled={offline || conflict}
                   aria-describedby={offline ? 'lessons-offline-note' : undefined}
                 >
-                  <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
                   {copy('lessons.generator.action')}
                 </Button>
               </div>
@@ -175,7 +175,7 @@ export function LessonsPage() {
         </section>
 
         {lessonsQuery.isPending ? (
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             <SkeletonCard lines={3} />
             <SkeletonCard lines={3} />
             <SkeletonCard lines={3} />
@@ -223,7 +223,7 @@ function LessonRow({ workspaceId, lesson }: { workspaceId: string; lesson: Lesso
       aria-label={`${lesson.numberPadded} ${lesson.title}`}
     >
       <div className="relative flex items-center justify-between gap-2">
-        <span className="type-mono inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-line bg-subtle px-2.5 py-1 text-accent">
+        <span className="type-mono inline-flex items-center gap-1.5 rounded-full bg-fill px-2.5 py-1 text-ink">
           {lesson.numberPadded}
         </span>
         <div className="flex items-center gap-2">
@@ -232,8 +232,8 @@ function LessonRow({ workspaceId, lesson }: { workspaceId: string; lesson: Lesso
             icon={quizzed ? CheckCircle2 : BookOpen}
             label={quizzed ? LABEL.quizzedStatus : LABEL.savedStatus}
           />
-          <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-pill)] border border-line bg-subtle text-muted transition-colors group-hover:border-accent/40 group-hover:bg-accent-soft group-hover:text-accent">
-            <ArrowUpRight size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-fill text-muted transition-colors group-hover:bg-accent-soft group-hover:text-ink">
+            <ArrowUpRight size={15} strokeWidth={2} aria-hidden="true" />
           </span>
         </div>
       </div>

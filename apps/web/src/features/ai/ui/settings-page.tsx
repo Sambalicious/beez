@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { AiProviderConfigSummary, AiProviderId } from '@beez/contracts';
-import { CheckCircle2, CircleDot, Cpu, Info, TriangleAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronRight, CircleDot, Cpu, Info, TriangleAlert, XCircle } from 'lucide-react';
 import { cn } from 'cn';
 import { copy, LABEL, fill } from '../../../shared/copy/copy';
 import { errorMessage, isApiError } from '../../../shared/errors';
@@ -131,7 +131,7 @@ export function SettingsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-3.5">
                 <span className="icon-tile">
-                  <Cpu size={20} strokeWidth={1.75} aria-hidden="true" />
+                  <Cpu size={20} strokeWidth={2} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <p className="type-label m-0 text-muted">{LABEL.activeProviderHeading}</p>
@@ -216,9 +216,9 @@ export function SettingsPage() {
           <SectionHeading>
             <span id="storage-heading">{LABEL.storageHeading}</span>
           </SectionHeading>
-          <div className="card flex flex-col gap-1.5 p-5">
+          <div className="card flex flex-col gap-2 p-5">
             <p className="type-label m-0 text-muted">{LABEL.managedWorkspacesLabel}</p>
-            <p className="type-mono m-0 break-all">{status.dataDir}</p>
+            <p className="type-mono m-0 break-all rounded-[12px] bg-fill px-3.5 py-2.5 text-ink">{status.dataDir}</p>
           </div>
         </section>
 
@@ -226,18 +226,32 @@ export function SettingsPage() {
           <SectionHeading>
             <span id="app-info-heading">{LABEL.appInfoHeading}</span>
           </SectionHeading>
-          <div className="card grid grid-cols-1 gap-x-3 gap-y-1.5 p-5 sm:grid-cols-[140px_minmax(0,1fr)]">
-            <span className="type-label text-muted">{LABEL.appNameLabel}</span>
-            <span className="type-body break-words">{bridge ? 'Beez desktop' : LABEL.webAppName}</span>
-            <span className="type-label text-muted">{LABEL.appVersionLabel}</span>
-            <span className="type-mono break-all">{bridge?.info.appVersion ?? APP_VERSION}</span>
-            <span className="type-label text-muted">{LABEL.platformLabel}</span>
-            <span className="type-mono break-all">{bridge?.info.platform ?? 'web'}</span>
+          <div className="card overflow-hidden">
+            <div className="grid grid-cols-1 gap-x-3 gap-y-1 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <span className="type-label text-muted">{LABEL.appNameLabel}</span>
+              <span className="type-body break-words">{bridge ? 'Beez desktop' : LABEL.webAppName}</span>
+            </div>
+            <div className="hairline grid grid-cols-1 gap-x-3 gap-y-1 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <span className="type-label text-muted">{LABEL.appVersionLabel}</span>
+              <span className="type-mono break-all">{bridge?.info.appVersion ?? APP_VERSION}</span>
+            </div>
+            <div className="hairline grid grid-cols-1 gap-x-3 gap-y-1 px-5 py-3.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
+              <span className="type-label text-muted">{LABEL.platformLabel}</span>
+              <span className="type-mono break-all">{bridge?.info.platform ?? 'web'}</span>
+            </div>
           </div>
         </section>
 
-        <details className="card p-5">
-          <summary className="type-h2 cursor-pointer">{LABEL.envDisclosure}</summary>
+        <details className="card group p-5">
+          <summary className="type-h2 flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span>{LABEL.envDisclosure}</span>
+            <ChevronRight
+              size={18}
+              strokeWidth={2}
+              className="shrink-0 text-muted transition-transform duration-200 ease-[var(--ease-out)] group-open:rotate-90"
+              aria-hidden="true"
+            />
+          </summary>
           <p className="type-body m-0 mt-3 text-muted">{LABEL.secretNote}</p>
           <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
             {status.providers
@@ -273,7 +287,7 @@ function ProviderCard({
 
   return (
     <article
-      className={cn('card flex flex-col gap-3 p-5', provider.active && 'border-line-strong')}
+      className={cn('card flex flex-col gap-3 p-5', provider.active && 'border-accent/45 ring-2 ring-accent-soft')}
       aria-label={provider.label}
       data-active={provider.active ? 'true' : 'false'}
     >

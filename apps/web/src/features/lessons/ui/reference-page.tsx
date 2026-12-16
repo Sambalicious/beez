@@ -30,11 +30,11 @@ export function ReferencePage() {
     <div className="mx-auto w-full max-w-[740px]">
       <div className="mb-4">
         <Button variant="link" render={<Link to={`/w/${workspaceId}/lessons`} />}>
-          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
           {LABEL.lessonsBack}
         </Button>
         <h1 tabIndex={-1} className="type-h1 m-0 mt-1.5 flex items-center gap-2.5 break-words text-[26px]">
-          <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
+          <FileText size={20} strokeWidth={2} aria-hidden="true" />
           <span className="break-words">{displayName}</span>
         </h1>
         <p className="type-mono m-0 mt-1 text-muted">{rawPath}</p>

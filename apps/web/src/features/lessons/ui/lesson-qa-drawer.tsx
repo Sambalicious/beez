@@ -83,21 +83,27 @@ export function LessonQaDrawer({
             <ol className="m-0 mt-4 flex list-none flex-col gap-4 p-0" aria-live="polite">
               {messages.map((message) =>
                 message.role === 'user' ? (
-                  <li key={message.id} className="rounded-[var(--radius-md)] border border-line bg-subtle px-4 py-3">
-                    <p className="type-label m-0 mb-1 text-accent">{LABEL.youLabel}</p>
+                  <li
+                    key={message.id}
+                    className="ml-auto max-w-[88%] rounded-[20px] rounded-br-[7px] bg-accent px-4 py-2.5 text-accent-contrast"
+                  >
+                    <p className="type-label m-0 mb-0.5 font-semibold opacity-70">{LABEL.youLabel}</p>
                     <p className="type-body m-0 break-words whitespace-pre-wrap">{message.text}</p>
                   </li>
                 ) : (
-                  <li key={message.id} className="rounded-[var(--radius-md)] border border-line bg-raised px-4 py-3">
+                  <li
+                    key={message.id}
+                    className="mr-auto max-w-[94%] rounded-[20px] rounded-bl-[7px] bg-fill px-4 py-3 text-ink"
+                  >
                     <p className="type-label m-0 mb-1 text-muted">{LABEL.teacherLabel}</p>
                     <div className="prose-lesson">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown>
                     </div>
                     {message.citedSources && message.citedSources.length > 0 ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-1" aria-label={LABEL.citedSources}>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label={LABEL.citedSources}>
                         <span className="type-label text-muted">{LABEL.citedSources}:</span>
                         {message.citedSources.map((source) => (
-                          <span key={source} className="type-mono break-all rounded-sm bg-subtle px-2 py-0.5 text-muted">
+                          <span key={source} className="type-mono break-all rounded-full bg-raised px-2.5 py-0.5 text-muted">
                             {source}
                           </span>
                         ))}
@@ -110,7 +116,7 @@ export function LessonQaDrawer({
           ) : null}
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="shrink-0 border-t border-line bg-raised px-5 py-4">
+        <form onSubmit={handleSubmit} noValidate className="shrink-0 border-t border-line px-5 py-4">
           {error ? (
             <AlertPanel tone={offline ? 'warning' : 'danger'} className="mb-3">
               {error}
@@ -130,7 +136,7 @@ export function LessonQaDrawer({
           />
           <div className="mt-2 flex justify-end">
             <Button type="submit" loading={pending} disabled={offline}>
-              <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />
+              <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
               {LABEL.ask}
             </Button>
           </div>

@@ -35,12 +35,12 @@ export function AppShell() {
     <div className="relative min-h-dvh bg-surface text-ink">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[70] focus:rounded-[var(--radius-sm)] focus:border focus:border-line focus:bg-raised focus:px-4 focus:py-2 focus:type-body focus:shadow-[var(--shadow-overlay)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[70] focus:rounded-full focus:border focus:border-line focus:bg-raised focus:px-4 focus:py-2 focus:type-body focus:font-semibold focus:shadow-[var(--shadow-overlay)]"
       >
         {LABEL.skipToContent}
       </a>
 
-      <aside className="sidebar-surface fixed inset-y-0 left-0 z-20 hidden h-dvh w-[264px] border-r border-line xl:flex xl:flex-col">
+      <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden h-dvh w-[272px] xl:flex xl:flex-col">
         <ShellNav
           currentWorkspaceId={currentWorkspaceId}
           onNavigate={() => setDrawerOpen(false)}
@@ -48,17 +48,20 @@ export function AppShell() {
         />
       </aside>
 
-      <div className="relative z-10 flex min-h-dvh min-w-0 flex-col xl:pl-[264px]">
-        <header className="sticky top-0 z-30 flex min-h-16 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 pt-[env(safe-area-inset-top,0px)] xl:hidden">
+      <div className="relative z-10 flex min-h-dvh min-w-0 flex-col xl:pl-[272px]">
+        <header className="app-topbar fixed inset-x-0 top-0 z-30 flex min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] items-center gap-1.5 px-2.5 pb-1 pt-[env(safe-area-inset-top,0px)] xl:hidden">
           <IconButton label={ARIA.navMenu} onClick={() => setDrawerOpen(true)}>
-            <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
+            <Menu size={21} strokeWidth={2} aria-hidden="true" />
           </IconButton>
           <span className="type-body min-w-0 flex-1 truncate font-semibold">{topBarName}</span>
           <AiStatusPill />
           <ThemeToggle />
         </header>
 
-        <main id="main" className="min-w-0 flex-1">
+        <main
+          id="main"
+          className="min-w-0 flex-1 pt-[calc(3.5rem+env(safe-area-inset-top,0px))] xl:pt-0"
+        >
           <div className="mx-auto w-full max-w-[1040px] px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] md:px-8 md:py-9 xl:px-10 xl:py-10">
             <Outlet />
           </div>
@@ -71,7 +74,7 @@ export function AppShell() {
         title={LABEL.navigation}
         side="left"
         closeLabel={ARIA.overlayClose}
-        className="max-w-[290px]"
+        className="max-w-[320px]"
       >
         <ShellNav
           currentWorkspaceId={currentWorkspaceId}

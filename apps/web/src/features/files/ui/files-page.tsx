@@ -98,7 +98,7 @@ export function FilesPage() {
             aria-label={ARIA.filesReveal}
             title={canReveal ? ARIA.filesReveal : LABEL.revealInFinderUnavailable}
           >
-            <FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />
+            <FolderOpen size={16} strokeWidth={2} aria-hidden="true" />
             {LABEL.revealInFinder}
           </Button>
         }

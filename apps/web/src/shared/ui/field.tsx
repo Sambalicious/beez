@@ -18,7 +18,7 @@ import { cn } from 'cn';
 import { Check, ChevronDown } from 'lucide-react';
 
 const CONTROL_CLASS =
-  'flex min-h-11 w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 type-body text-ink outline-none transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] placeholder:text-muted/70 hover:border-[color-mix(in_srgb,var(--ink)_28%,var(--border-strong))] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger';
+  'flex min-h-11 w-full min-w-0 rounded-[12px] border border-transparent bg-fill px-3.5 py-2.5 type-body text-ink outline-none transition-[background-color,border-color,box-shadow] duration-150 ease-[var(--ease-out)] placeholder:text-muted hover:border-line focus-visible:border-accent focus-visible:bg-raised focus-visible:shadow-[0_0_0_3px_var(--accent-soft)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger';
 
 interface TextFieldProps extends Omit<ComponentProps<typeof InputPrimitive>, 'id' | 'className'> {
   label: string;
@@ -147,21 +147,21 @@ export function SelectField({
       >
         <SelectTrigger
           className={cn(
-            'flex min-h-11 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-left type-body text-ink outline-none transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] hover:border-[color-mix(in_srgb,var(--ink)_28%,var(--border-strong))] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-open:border-accent data-placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger',
+            'flex min-h-11 w-full items-center justify-between gap-2 rounded-[12px] border border-transparent bg-fill px-3.5 py-2.5 text-left type-body text-ink outline-none transition-[background-color,border-color,box-shadow] duration-150 ease-[var(--ease-out)] hover:border-line focus-visible:border-accent focus-visible:bg-raised focus-visible:shadow-[0_0_0_3px_var(--accent-soft)] focus-visible:outline-none data-open:border-accent data-open:bg-raised data-placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger',
             className,
           )}
         >
           <SelectValue className="min-w-0 flex-1 truncate" />
-          <ChevronDown size={16} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
+          <ChevronDown size={16} strokeWidth={1.9} className="shrink-0 text-muted" aria-hidden="true" />
         </SelectTrigger>
         <SelectContent
           sideOffset={6}
           align="start"
-          className="z-50 max-h-[var(--available-height)] min-w-[var(--anchor-width)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-line-strong bg-raised p-1.5 text-ink shadow-[var(--shadow-overlay)] outline-none transition-opacity duration-150 ease-[var(--ease-out)] data-starting-style:opacity-0 data-ending-style:opacity-0"
+          className="z-50 max-h-[var(--available-height)] min-w-[var(--anchor-width)] origin-[var(--transform-origin,top)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[14px] border border-[var(--material-border)] bg-raised p-1.5 text-ink shadow-[var(--shadow-overlay)] outline-none transition-[opacity,scale] duration-180 ease-[var(--ease-out)] data-starting-style:scale-[0.97] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-150"
         >
           {entries.map((entry, entryIndex) => {
             const optionClass =
-              'relative flex w-full cursor-pointer items-center rounded-[var(--radius-sm)] py-2 pr-8 pl-2.5 type-body outline-none select-none data-highlighted:bg-accent-soft data-highlighted:text-accent data-selected:font-semibold data-disabled:pointer-events-none data-disabled:opacity-55';
+              'relative flex min-h-10 w-full cursor-pointer items-center rounded-[9px] py-2 pr-8 pl-2.5 type-body outline-none select-none data-highlighted:bg-accent-soft data-highlighted:text-ink data-selected:font-semibold data-disabled:pointer-events-none data-disabled:opacity-55';
             if (isGroup(entry)) {
               return (
                 <SelectGroup key={`${entry.label}-${entryIndex}`} className="flex flex-col">
@@ -175,8 +175,8 @@ export function SelectField({
                       className={optionClass}
                     >
                       <SelectItemText>{option.label}</SelectItemText>
-                      <SelectItemIndicator className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-accent">
-                        <Check size={15} strokeWidth={2} aria-hidden="true" />
+                      <SelectItemIndicator className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-ink">
+                        <Check size={15} strokeWidth={2.2} aria-hidden="true" />
                       </SelectItemIndicator>
                     </SelectItem>
                   ))}
@@ -192,8 +192,8 @@ export function SelectField({
                 className={optionClass}
               >
                 <SelectItemText>{entry.label}</SelectItemText>
-                <SelectItemIndicator className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-accent">
-                  <Check size={15} strokeWidth={2} aria-hidden="true" />
+                <SelectItemIndicator className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-ink">
+                  <Check size={15} strokeWidth={2.2} aria-hidden="true" />
                 </SelectItemIndicator>
               </SelectItem>
             );

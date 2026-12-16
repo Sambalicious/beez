@@ -98,10 +98,10 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
             Copying teach files into a managed workspace...
           </p>
         ) : null}
-        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-raised px-5 py-4 md:-mx-6 md:-mb-6 md:px-6">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-[var(--material-thick)] px-5 py-4 backdrop-blur-2xl md:-mx-6 md:-mb-6 md:px-6">
           {bridge ? (
             <Button variant="secondary" onClick={handleChooseFolder} disabled={importMutation.isPending}>
-              <FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />
+              <FolderOpen size={16} strokeWidth={2} aria-hidden="true" />
               {LABEL.chooseFolder}
             </Button>
           ) : null}

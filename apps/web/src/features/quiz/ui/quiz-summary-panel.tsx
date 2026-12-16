@@ -18,7 +18,7 @@ export function QuizSummaryPanel({ workspaceId, completion }: QuizSummaryPanelPr
     <section className="card flex flex-col gap-5 p-5 md:p-8" aria-labelledby="quiz-summary-heading">
       <div className="flex items-center gap-3.5">
         <span className="icon-tile" data-tone="success">
-          <CheckCircle2 size={22} strokeWidth={1.75} aria-hidden="true" />
+          <CheckCircle2 size={22} strokeWidth={2} aria-hidden="true" />
         </span>
         <h1 id="quiz-summary-heading" tabIndex={-1} className="type-h1 m-0 break-words text-[24px]">
           {copy('quiz.summary.heading')}
@@ -26,19 +26,19 @@ export function QuizSummaryPanel({ workspaceId, completion }: QuizSummaryPanelPr
       </div>
 
       <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="rounded-[var(--radius-md)] border border-success/25 bg-success-soft p-4">
+        <div className="rounded-[16px] bg-success-soft p-4">
           <dt className="type-label text-muted">{LABEL.nailedLabel}</dt>
           <dd className="type-display tabular m-0 mt-2 text-[30px] leading-none text-success">{score.nailedCount}</dd>
         </div>
-        <div className="rounded-[var(--radius-md)] border border-danger/20 bg-danger-soft p-4">
+        <div className="rounded-[16px] bg-danger-soft p-4">
           <dt className="type-label text-muted">{LABEL.missedLabel}</dt>
           <dd className="type-display tabular m-0 mt-2 text-[30px] leading-none text-danger">{score.missedCount}</dd>
         </div>
-        <div className="rounded-[var(--radius-md)] border border-line bg-subtle p-4">
+        <div className="rounded-[16px] bg-fill p-4">
           <dt className="type-label text-muted">{LABEL.skippedLabel}</dt>
           <dd className="type-display tabular m-0 mt-2 text-[30px] leading-none">{score.skippedCount}</dd>
         </div>
-        <div className="rounded-[var(--radius-md)] border border-line bg-subtle p-4">
+        <div className="rounded-[16px] bg-fill p-4">
           <dt className="type-label text-muted">{LABEL.totalLabel}</dt>
           <dd className="type-display tabular m-0 mt-2 text-[30px] leading-none">{score.totalCount}</dd>
         </div>

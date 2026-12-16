@@ -17,8 +17,8 @@ let themeMetas: HTMLMetaElement[] = [];
 
 beforeEach(() => {
   themeMetas = [
-    ['dark', '#0e0f11'],
-    ['light', '#f6f6f4'],
+    ['dark', '#0b0b0d'],
+    ['light', '#f2f2f7'],
   ].map(([scheme, color]) => {
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
@@ -68,13 +68,13 @@ describe('theme preference', () => {
     await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
     expect(window.localStorage.getItem('beez.theme')).toBe('light');
-    expect(themeMetas.map((meta) => meta.content)).toEqual(['#f6f6f4', '#f6f6f4']);
+    expect(themeMetas.map((meta) => meta.content)).toEqual(['#f2f2f7', '#f2f2f7']);
     expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
     expect(window.localStorage.getItem('beez.theme')).toBe('dark');
-    expect(themeMetas.map((meta) => meta.content)).toEqual(['#0e0f11', '#0e0f11']);
+    expect(themeMetas.map((meta) => meta.content)).toEqual(['#0b0b0d', '#0b0b0d']);
   });
 
   it('restores a stored theme and lets the chooser select system', async () => {

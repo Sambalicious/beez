@@ -142,6 +142,6 @@ export function ReviewTracker({ workspaceId }: { workspaceId: string }) {
 
 function StageBadge({ stage }: { stage: ReviewItem['stage'] }) {
   return (
-    <span className="type-mono inline-flex rounded-sm bg-subtle px-2 py-0.5 text-muted">{stage}</span>
+    <span className="type-mono inline-flex rounded-full bg-fill px-2.5 py-0.5 text-muted">{stage}</span>
   );
 }

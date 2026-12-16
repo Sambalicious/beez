@@ -135,13 +135,13 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCreated }: CreateW
           onChange={(items) => setField('outOfScope', items)}
         />
 
-        <div className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-line bg-subtle p-4">
+        <div className="flex flex-col gap-3 rounded-[16px] bg-fill p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="type-label m-0 text-muted">
               Optional. Uses your AI provider and swaps the draft only when you accept.
             </p>
             <Button variant="secondary" onClick={handleRefine} loading={refineMutation.isPending}>
-              <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+              <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
               {copy('hub.create.refine')}
             </Button>
           </div>
@@ -177,7 +177,7 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCreated }: CreateW
           ) : null}
         </div>
 
-        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-raised px-5 py-4 md:-mx-6 md:-mb-6 md:px-6">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-[var(--material-thick)] px-5 py-4 backdrop-blur-2xl md:-mx-6 md:-mb-6 md:px-6">
           <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={createMutation.isPending}>
             {LABEL.cancel}
           </Button>

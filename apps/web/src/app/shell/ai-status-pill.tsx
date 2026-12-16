@@ -9,7 +9,7 @@ export function AiStatusPill() {
 
   if (aiQuery.isPending) {
     return (
-      <span className="inline-flex items-center rounded-[var(--radius-pill)] border border-line bg-raised px-2.5 py-1.5">
+      <span className="inline-flex items-center rounded-full border border-transparent bg-fill px-2.5 py-1.5">
         <Skeleton className="h-3 w-16" />
       </span>
     );
@@ -21,9 +21,9 @@ export function AiStatusPill() {
     return (
       <Link
         to="/settings"
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-warning/25 bg-warning-soft px-3 py-1.5 type-label font-semibold text-warning transition-colors hover:border-warning/50"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-warning-soft px-3 py-1.5 type-label font-semibold text-warning transition-colors hover:opacity-85"
       >
-        <TriangleAlert size={15} strokeWidth={1.75} aria-hidden="true" />
+        <TriangleAlert size={15} strokeWidth={2} aria-hidden="true" />
         {copy('shell.ai.offline')}
       </Link>
     );
@@ -32,9 +32,9 @@ export function AiStatusPill() {
   return (
     <Link
       to="/settings"
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-success/20 bg-success-soft px-3 py-1.5 type-label font-semibold text-success transition-colors hover:border-success/45"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-success-soft px-3 py-1.5 type-label font-semibold text-success transition-colors hover:opacity-85"
     >
-      <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
+      <CheckCircle2 size={15} strokeWidth={2} aria-hidden="true" />
       {copy('shell.ai.ready')}
     </Link>
   );

@@ -27,7 +27,7 @@ export function WorkspaceCard({ workspace, isActive, onSelect, onRemove }: Works
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3.5">
           <span className="icon-tile">
-            <FolderKanban size={20} strokeWidth={1.75} aria-hidden="true" />
+            <FolderKanban size={20} strokeWidth={2} aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <h2 className="type-h1 m-0 min-w-0 text-[20px] [overflow-wrap:anywhere]">
@@ -50,13 +50,13 @@ export function WorkspaceCard({ workspace, isActive, onSelect, onRemove }: Works
         </div>
         <span
           aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-line bg-subtle text-muted transition-colors group-hover:border-line-strong group-hover:text-ink"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fill text-muted transition-colors group-hover:bg-accent-soft group-hover:text-ink"
         >
-          <ArrowUpRight size={17} strokeWidth={1.75} />
+          <ArrowUpRight size={17} strokeWidth={2} />
         </span>
       </div>
 
-      <div className="flex flex-col gap-1.5 rounded-[var(--radius-sm)] border border-line bg-subtle px-3.5 py-3">
+      <div className="flex flex-col gap-1.5 rounded-[14px] bg-fill px-3.5 py-3">
         <p className="type-label m-0 text-muted tabular">{workspaceCountLine(workspace)}</p>
         <p className="type-label m-0 text-muted tabular">{lastSession}</p>
       </div>
@@ -66,7 +66,7 @@ export function WorkspaceCard({ workspace, isActive, onSelect, onRemove }: Works
           variant="subtle-danger"
           onClick={() => onRemove(workspace)}
           aria-label={`${LABEL.remove} ${workspace.displayName}`}
-          className="min-h-[34px] rounded-[var(--radius-pill)] px-3 py-1 text-[13px]"
+          className="min-h-[34px] px-3 py-1 text-[13px]"
         >
           {LABEL.remove}
         </Button>

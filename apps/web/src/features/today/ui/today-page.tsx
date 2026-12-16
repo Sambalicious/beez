@@ -164,8 +164,8 @@ export function TodayPage() {
     <div className="mx-auto w-full max-w-[740px]">
       <PageHeading
         meta={
-          <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-line bg-raised px-3 py-1 type-mono text-muted">
-            <CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 type-mono text-muted">
+            <CalendarDays size={14} strokeWidth={2} aria-hidden="true" />
             {data.localDate}
           </span>
         }
@@ -304,11 +304,11 @@ function DuePreviewList({ items, totalDue }: { items: DueReviewPreview[]; totalD
 
   return (
     <div>
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <ul className="m-0 flex list-none flex-col divide-y divide-line overflow-hidden rounded-[16px] bg-fill p-0">
         {visible.map((item) => (
-          <li key={item.itemNumber} className="min-w-0 rounded-[var(--radius-sm)] border border-line bg-subtle px-3.5 py-3">
+          <li key={item.itemNumber} className="min-w-0 px-4 py-3">
             <div className="flex min-w-0 items-start gap-2.5">
-              <span className="type-mono shrink-0 rounded-[var(--radius-pill)] border border-line bg-raised px-2 py-0.5 text-muted">
+              <span className="type-mono shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-ink">
                 #{item.itemNumber}
               </span>
               <span className="type-body line-clamp-2 min-w-0 break-words" title={item.prompt}>
@@ -318,7 +318,7 @@ function DuePreviewList({ items, totalDue }: { items: DueReviewPreview[]; totalD
             <div className="mt-2 flex flex-wrap items-center gap-2 pl-0">
               {item.isOverdue ? (
                 <span className="inline-flex items-center gap-1 type-label font-medium text-warning">
-                  <Clock size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <Clock size={16} strokeWidth={2} aria-hidden="true" />
                   {label('overdue', { date: item.nextReview })}
                 </span>
               ) : (

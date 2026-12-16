@@ -111,7 +111,7 @@ export function ProgressPage() {
           <section className="card metric-card p-5" aria-labelledby="metric-streak">
             <div className="flex items-center gap-3">
               <span className="icon-tile h-9 w-9" data-tone="info">
-                <Flame size={18} strokeWidth={1.75} aria-hidden="true" />
+                <Flame size={18} strokeWidth={2} aria-hidden="true" />
               </span>
               <h2 id="metric-streak" className="type-label m-0 text-muted">
                 {copy('dashboard.metric.streak')}
@@ -137,7 +137,7 @@ export function ProgressPage() {
           >
             <div className="flex items-center gap-3">
               <span className="icon-tile h-9 w-9" data-tone="warning">
-                <CalendarClock size={18} strokeWidth={1.75} aria-hidden="true" />
+                <CalendarClock size={18} strokeWidth={2} aria-hidden="true" />
               </span>
               <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.due')}</h2>
             </div>
@@ -147,7 +147,7 @@ export function ProgressPage() {
             <p className="m-0 mt-2">
               {data.overdueReviewsCount > 0 ? (
                 <span className="type-label inline-flex items-center gap-1 font-medium text-warning tabular">
-                  <Clock size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <Clock size={16} strokeWidth={2} aria-hidden="true" />
                   {label('overdueCount', { count: data.overdueReviewsCount })}
                 </span>
               ) : (
@@ -176,7 +176,7 @@ export function ProgressPage() {
           <section className="card metric-card p-5" data-tone="success" aria-labelledby="metric-retired">
             <div className="flex items-center gap-3">
               <span className="icon-tile h-9 w-9" data-tone="success">
-                <Archive size={18} strokeWidth={1.75} aria-hidden="true" />
+                <Archive size={18} strokeWidth={2} aria-hidden="true" />
               </span>
               <h2 id="metric-retired" className="type-label m-0 text-muted">
                 {copy('dashboard.metric.retired')}
@@ -211,7 +211,7 @@ function RecallCardBody({
     <>
       <div className="flex items-center gap-3">
         <span className="icon-tile h-9 w-9" data-tone={tone === 'warning' ? 'warning' : tone === 'success' ? 'success' : 'info'}>
-          <Brain size={18} strokeWidth={1.75} aria-hidden="true" />
+          <Brain size={18} strokeWidth={2} aria-hidden="true" />
         </span>
         <h2 className="type-label m-0 text-muted">{copy('dashboard.metric.recall')}</h2>
       </div>
@@ -249,10 +249,10 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
                   <span className="type-body min-w-0 truncate font-medium" title={topic.topic}>
                     {topic.topic}
                   </span>
-                  <span className="type-mono shrink-0 text-accent">{percent}%</span>
+                  <span className="type-label shrink-0 font-semibold tabular text-ink">{percent}%</span>
                 </div>
                 <div
-                  className="mt-2 h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-subtle"
+                  className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-fill"
                   role="progressbar"
                   aria-label={topic.topic}
                   aria-valuemin={0}
@@ -260,7 +260,7 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
                   aria-valuenow={percent}
                 >
                   <div
-                    className="h-full w-full origin-left rounded-[var(--radius-pill)] bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
+                    className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
                     style={{ transform: `scaleX(${percent / 100})` }}
                   />
                 </div>
@@ -298,10 +298,10 @@ function TimelineSection({ workspaceId, events }: { workspaceId: string; events:
               <li key={event.id}>
                 <Link
                   to={timelineHref(workspaceId, event)}
-                  className="group flex items-start gap-3 rounded-[var(--radius-sm)] px-2 py-2.5 transition-colors hover:bg-subtle"
+                  className="group flex items-start gap-3 rounded-[12px] px-2.5 py-2.5 transition-colors hover:bg-fill"
                 >
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-subtle text-muted transition-colors group-hover:border-accent/35 group-hover:bg-accent-soft group-hover:text-accent">
-                    <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill text-muted transition-colors group-hover:bg-accent-soft group-hover:text-ink">
+                    <Icon size={16} strokeWidth={2} aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -310,7 +310,7 @@ function TimelineSection({ workspaceId, events }: { workspaceId: string; events:
                       </span>
                       <span className="type-label text-muted">{spec.label}</span>
                     </span>
-                    <span className="type-body block break-words font-medium group-hover:text-accent">
+                    <span className="type-body block break-words font-medium group-hover:text-ink">
                       {event.title}
                     </span>
                     {event.subtitle ? (

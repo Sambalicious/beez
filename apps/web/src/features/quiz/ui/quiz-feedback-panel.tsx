@@ -24,7 +24,7 @@ export function QuizFeedbackPanel({ attempt }: { attempt: QuizAttempt }) {
         ) : null}
         {attempt.sourceRef ? (
           <p className="mt-2 mb-0">
-            <span className="type-label inline-flex items-center gap-1 rounded-sm bg-subtle px-2 py-1 text-muted">
+            <span className="type-label inline-flex items-center gap-1 rounded-full bg-raised px-2.5 py-1 text-muted">
               {LABEL.sourceRef}: <span className="type-mono">{attempt.sourceRef}</span>
             </span>
           </p>

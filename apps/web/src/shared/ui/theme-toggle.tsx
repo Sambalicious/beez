@@ -14,14 +14,14 @@ export function ThemeToggle({ className }: { className?: string }) {
       label={label}
       onClick={() => setPreference(next)}
       className={cn(
-        'border border-line bg-raised text-muted hover:border-line-strong hover:bg-subtle hover:text-ink',
+        'bg-fill text-muted hover:bg-fill-hover hover:text-ink',
         className,
       )}
     >
       {resolvedTheme === 'dark' ? (
-        <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
+        <Sun size={16} strokeWidth={2} aria-hidden="true" />
       ) : (
-        <Moon size={16} strokeWidth={1.75} aria-hidden="true" />
+        <Moon size={16} strokeWidth={2} aria-hidden="true" />
       )}
     </IconButton>
   );
@@ -53,7 +53,7 @@ export function ThemeChooser() {
             onClick={() => setPreference(option.value)}
             className="segmented-tab"
           >
-            <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+            <Icon size={15} strokeWidth={2} aria-hidden="true" />
             {option.label}
           </button>
         );

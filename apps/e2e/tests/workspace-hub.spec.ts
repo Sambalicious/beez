@@ -263,7 +263,7 @@ test('create workspace offline: validation, full mission, files initialized, lan
   });
 
   await test.step('toast appears and app lands on Today for the new workspace', async () => {
-    await expect(page.getByText('Workspace created and ready on disk.')).toBeVisible();
+    await expect(page.getByText('Workspace created and ready on disk.').first()).toBeVisible();
     await expect(page).toHaveURL(/\/w\/rust-cli\/today\/?$/);
     await expect(page.getByRole('heading', { level: 1, name: "Today's session" })).toBeVisible();
     await expect(page.getByText('No prior session to recall yet.')).toBeVisible();

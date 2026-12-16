@@ -14,7 +14,7 @@ interface PageHeadingProps {
 
 export function PageHeading({ children, meta, actions, className }: PageHeadingProps) {
   return (
-    <div className={cn('mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between', className)}>
+    <div className={cn('mb-7 flex flex-col gap-4 md:flex-row md:items-end md:justify-between', className)}>
       <div className="min-w-0">
         <h1 tabIndex={-1} className="type-display m-0 break-words">
           {children}
@@ -68,21 +68,19 @@ interface EmptyStateProps {
 
 export function EmptyState({ heading, body, actions, className }: EmptyStateProps) {
   return (
-    <div className={cn('card p-6 md:p-8', className)}>
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-start sm:gap-5">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-line bg-subtle">
-          <BrandMark size={30} />
+    <div className={cn('card px-6 py-10 md:px-10 md:py-14', className)}>
+      <div className="mx-auto flex max-w-[460px] flex-col items-center text-center">
+        <span className="mb-5 flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-[20px] bg-fill">
+          <BrandMark size={40} />
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="type-h1 m-0 max-w-[560px] break-words">{heading}</h2>
-          {body ? <p className="type-body m-0 mt-2 max-w-[560px] text-muted">{body}</p> : null}
-          {actions ? <div className="mt-5 flex flex-wrap items-center gap-2">{actions}</div> : null}
-        </div>
+        <h2 className="type-h1 m-0 max-w-[420px] break-words text-[22px]">{heading}</h2>
+        {body ? <p className="type-body m-0 mt-2 max-w-[400px] text-muted">{body}</p> : null}
+        {actions ? <div className="mt-6 flex flex-wrap items-center justify-center gap-2">{actions}</div> : null}
       </div>
     </div>
   );
 }
 
 export function SectionHeading({ children, className }: { children: ReactNode; className?: string }) {
-  return <h2 className={cn('type-h1 m-0 break-words text-[20px]', className)}>{children}</h2>;
+  return <h2 className={cn('type-h1 m-0 break-words text-[19px]', className)}>{children}</h2>;
 }

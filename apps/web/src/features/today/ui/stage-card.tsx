@@ -16,7 +16,7 @@ export function StageCard({ title, chip, children, description }: StageCardProps
 
   return (
     <section
-      className="card stage-card p-5 pl-6 md:p-6"
+      className="card stage-card p-5 md:p-6"
       data-tone={chip.tone}
       data-active={active ? 'true' : 'false'}
       aria-labelledby={headingId}
@@ -25,7 +25,7 @@ export function StageCard({ title, chip, children, description }: StageCardProps
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3.5">
             <span className="icon-tile" data-tone={chip.tone === 'neutral' ? undefined : chip.tone}>
-              <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+              <Icon size={19} strokeWidth={2} aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <h2 id={headingId} className="type-h1 m-0 break-words text-[20px]">

@@ -40,9 +40,8 @@ export function ListField({ labelText, items, error, onChange }: ListFieldProps)
             <IconButton
               label={label('removeItem', { field: labelText, index: index + 1 })}
               onClick={() => removeAt(index)}
-              className="mb-1"
             >
-              <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
             </IconButton>
           </div>
         ))}
@@ -54,7 +53,7 @@ export function ListField({ labelText, items, error, onChange }: ListFieldProps)
       ) : null}
       <div className="mt-2">
         <Button variant="secondary" onClick={addItem} disabled={items.length >= MAX_ITEMS}>
-          <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+          <Plus size={16} strokeWidth={2} aria-hidden="true" />
           {LABEL.addItem}
         </Button>
       </div>

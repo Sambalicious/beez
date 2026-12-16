@@ -54,7 +54,7 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
         <Link
           to="/"
           onClick={onNavigate}
-          className="group flex items-center gap-3 self-start rounded-[var(--radius-sm)] outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          className="flex items-center gap-3 self-start rounded-[12px] outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         >
           <BrandMark size={32} />
           <span className="flex min-w-0 flex-col">
@@ -64,7 +64,7 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
         </Link>
 
         {workspaces.length > 0 ? (
-          <div className="rounded-[var(--radius-md)] border border-line bg-raised p-3">
+          <div className="rounded-[14px] border border-line bg-raised/70 p-3 shadow-[var(--highlight)]">
             <SelectField
               label={LABEL.activeWorkspace}
               value={workspaces.some((workspace) => workspace.id === selectValue) ? selectValue : null}
@@ -96,20 +96,20 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'nav-link group relative flex min-h-11 items-center gap-3 rounded-[var(--radius-sm)] pl-4 pr-3 py-2.5 type-body transition-colors duration-150 ease-[var(--ease-out)]',
+                      'nav-link relative flex min-h-11 items-center gap-3 rounded-[11px] px-3 type-body transition-colors duration-150 ease-[var(--ease-out)]',
                       isActive
-                        ? 'bg-accent-soft font-semibold text-accent'
-                        : 'text-muted hover:bg-subtle hover:text-ink',
+                        ? 'bg-accent-soft font-semibold text-ink'
+                        : 'text-muted hover:bg-fill hover:text-ink',
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
                       <Icon
-                        size={18}
-                        strokeWidth={1.75}
+                        size={19}
+                        strokeWidth={isActive ? 2.15 : 1.9}
                         aria-hidden="true"
-                        className={cn('shrink-0 transition-colors', isActive ? 'text-accent' : 'text-muted group-hover:text-ink')}
+                        className={cn('shrink-0 transition-colors', isActive ? 'text-ink' : 'text-muted group-hover:text-ink')}
                       />
                       <span className="min-w-0 break-words">{item.label}</span>
                     </>

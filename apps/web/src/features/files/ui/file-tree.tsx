@@ -31,7 +31,7 @@ export function FileTree({ files, selectedPath, filter, onFilterChange, onSelect
         <nav aria-label={LABEL.filesTab} className="flex flex-col gap-4">
           {groups.map((group) => (
             <div key={group.group}>
-              <p className="type-label m-0 mb-1.5 text-muted">
+              <p className="type-label m-0 mb-1.5 px-2.5 text-muted">
                 {FILE_GROUP_LABELS[group.group]}
               </p>
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -45,10 +45,10 @@ export function FileTree({ files, selectedPath, filter, onFilterChange, onSelect
                         aria-current={selected ? 'true' : undefined}
                         title={file.path}
                         className={cn(
-                          'block min-h-9 w-full truncate rounded-[var(--radius-sm)] px-2.5 py-1.5 text-left type-body transition-colors',
+                          'block min-h-9 w-full truncate rounded-[10px] px-2.5 py-1.5 text-left type-body transition-colors',
                           selected
-                            ? 'bg-accent-soft font-semibold text-accent'
-                            : 'text-ink/85 hover:bg-subtle hover:text-ink',
+                            ? 'bg-accent-soft font-semibold text-ink'
+                            : 'text-muted hover:bg-fill hover:text-ink',
                         )}
                       >
                         {file.name}

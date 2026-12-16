@@ -5,10 +5,10 @@ import type { StatusTone } from './status-chip';
 
 const TONE_SURFACE: Record<StatusTone, string> = {
   neutral: 'border-line bg-subtle',
-  info: 'border-info/30 bg-info-soft',
-  warning: 'border-warning/30 bg-warning-soft',
-  danger: 'border-danger/30 bg-danger-soft',
-  success: 'border-success/30 bg-success-soft',
+  info: 'border-transparent bg-info-soft',
+  warning: 'border-transparent bg-warning-soft',
+  danger: 'border-transparent bg-danger-soft',
+  success: 'border-transparent bg-success-soft',
 };
 
 const TONE_ICON: Record<StatusTone, string> = {
@@ -44,11 +44,11 @@ export function AlertPanel({ tone, children, icon, title, action, className }: A
     <div
       role={assertive ? 'alert' : 'status'}
       aria-live={assertive ? 'assertive' : 'polite'}
-      className={cn('rounded-[var(--radius-md)] border px-4 py-3 type-body', TONE_SURFACE[tone], className)}
+      className={cn('rounded-[16px] border px-4 py-3.5 text-left type-body', TONE_SURFACE[tone], className)}
       data-tone={tone}
     >
       <div className="flex items-start gap-3">
-        <Icon size={18} strokeWidth={1.8} className={cn('mt-0.5 shrink-0', TONE_ICON[tone])} aria-hidden="true" />
+        <Icon size={19} strokeWidth={2} className={cn('mt-0.5 shrink-0', TONE_ICON[tone])} aria-hidden="true" />
         <div className="min-w-0 flex-1 break-words text-ink">
           {title ? <p className="type-h2 m-0">{title}</p> : null}
           <div className={cn(title && 'mt-1')}>{children}</div>

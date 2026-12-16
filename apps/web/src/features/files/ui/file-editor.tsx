@@ -77,7 +77,7 @@ export function FileEditor({ workspaceId, file, onDirtyChange }: FileEditorProps
 
   return (
     <div className="card flex min-w-0 flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle px-4 py-3.5 md:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 md:px-5">
         <div className="min-w-0">
           <p className="type-mono m-0 break-all text-ink">{file.path}</p>
           <p className="type-label tabular m-0 mt-1 text-muted">
@@ -133,7 +133,7 @@ export function FileEditor({ workspaceId, file, onDirtyChange }: FileEditorProps
           label={LABEL.fileContentLabel}
           value={draft}
           onChange={(event) => changeDraft(event.target.value)}
-          className="type-mono min-h-[460px] whitespace-pre-wrap rounded-[var(--radius-md)] leading-[1.65]"
+          className="type-mono min-h-[460px] whitespace-pre-wrap leading-[1.65]"
           rows={20}
           spellCheck={false}
           disabled={pending}

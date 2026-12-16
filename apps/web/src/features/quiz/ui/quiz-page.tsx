@@ -225,10 +225,10 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
     <div className="mx-auto w-full max-w-[740px]">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <Button variant="link" onClick={() => setLeaveOpen(true)}>
-          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
           {copy('quiz.action.back')}
         </Button>
-        <span className="type-mono inline-flex items-center rounded-[var(--radius-pill)] border border-line bg-raised px-3 py-1 text-muted">
+        <span className="type-mono inline-flex items-center rounded-full bg-fill px-3 py-1 text-muted">
           {label('questionCounter', { n: activeIndex + 1, m: total })}
         </span>
       </div>
@@ -238,7 +238,7 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
       </h1>
 
       <div
-        className="mb-6 h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-subtle"
+        className="mb-6 h-1.5 w-full overflow-hidden rounded-full bg-fill"
         role="progressbar"
         aria-label={label('questionCounter', { n: activeIndex + 1, m: total })}
         aria-valuemin={0}
@@ -246,7 +246,7 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
         aria-valuenow={answeredCount}
       >
         <div
-          className="h-full w-full origin-left rounded-[var(--radius-pill)] bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
+          className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
           style={{ transform: `scaleX(${progressPercent / 100})` }}
         />
       </div>
@@ -255,7 +255,7 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
         <div className="flex flex-wrap items-center gap-2">
           <span className="type-label text-muted">{label('questionHeading', { n: activeIndex + 1 })}</span>
           {activeQuestion.reviewItemNumber !== null ? (
-            <span className="type-mono rounded-[var(--radius-pill)] border border-line bg-raised px-2.5 py-0.5 text-muted">
+            <span className="type-mono rounded-full bg-fill px-2.5 py-0.5 text-muted">
               #{activeQuestion.reviewItemNumber}
             </span>
           ) : null}

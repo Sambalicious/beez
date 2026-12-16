@@ -89,7 +89,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
     return (
       <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
         <Button variant="link" render={<Link to={`/w/${workspaceId}/lessons`} />}>
-          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
           {LABEL.lessonsBack}
         </Button>
         <h1 tabIndex={-1} className="type-h1 m-0 break-words">
@@ -179,7 +179,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
       <div className="mb-4 flex flex-col gap-3">
         <div className="min-w-0">
           <Button variant="link" render={<Link to={`/w/${workspaceId}/lessons`} />}>
-            <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+            <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
             {LABEL.lessonsBack}
           </Button>
           <h1 tabIndex={-1} className="type-h1 m-0 mt-1.5 break-words text-[26px]">
@@ -196,7 +196,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={handlePrint} aria-label={ARIA.readerPrint}>
-            <Printer size={16} strokeWidth={1.75} aria-hidden="true" />
+            <Printer size={16} strokeWidth={2} aria-hidden="true" />
             {copy('reader.action.print')}
           </Button>
           <Button
@@ -206,11 +206,11 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
             loading={createQuizMutation.isPending}
             title={offline ? LABEL.quizThisLessonOffline : undefined}
           >
-            <ListChecks size={16} strokeWidth={1.75} aria-hidden="true" />
+            <ListChecks size={16} strokeWidth={2} aria-hidden="true" />
             {LABEL.quizThisLesson}
           </Button>
           <Button onClick={() => setQaOpen(true)} aria-expanded={qaOpen}>
-            <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />
+            <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
             {copy('reader.action.ask')}
           </Button>
         </div>
@@ -225,7 +225,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
       ) : null}
 
       {lesson.primarySource ? (
-        <div className="card mb-5 flex flex-col gap-1.5 p-4">
+        <div className="card mb-5 flex flex-col gap-2 p-4 md:p-5">
           <p className="type-label m-0 text-muted">{LABEL.primarySource}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="type-h2 break-words">{lesson.primarySource.title}</span>
@@ -238,7 +238,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
                 }}
               >
                 <span className="type-mono break-all">{lesson.primarySource.url}</span>
-                <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
+                <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
               </Button>
             ) : lesson.primarySource.url ? (
               <span className="type-mono break-all text-muted">{lesson.primarySource.url}</span>
