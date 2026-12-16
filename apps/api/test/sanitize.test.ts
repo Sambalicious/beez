@@ -118,6 +118,36 @@ describe('lesson HTML sanitizer (SEC-002)', () => {
     expect(scripts[0]).toMatch(/<script nonce="[a-zA-Z0-9]{16,}">/);
   });
 
+  it('restyles legacy Beez-generated lessons in memory and marks them for app theme sync', () => {
+    const legacy = `<!DOCTYPE html><html lang="en"><head><title>Lesson 0003 \u00b7 Legacy</title><style>
+      :root { --ink: #1a1a18; --accent: #7a5c2e; }
+      .follow-up { background: #f3eee2; }
+    </style></head><body><div class="wrap">
+      <h1>Legacy lesson</h1>
+      <section><h2>Concept</h2><p>Keep this body.</p></section>
+      <section class="follow-up"><p><strong>Follow-up question:</strong> Why does this work?</p></section>
+    </div></body></html>`;
+
+    const output = sanitizeLessonHtml(legacy);
+
+    expect(output).toContain('<html lang="en" data-beez-lesson="1">');
+    expect(output).toContain('--bg: #1c1c1e');
+    expect(output).toContain(':root[data-theme="light"]');
+    expect(output).toContain('beez:theme');
+    expect(output).not.toContain('#7a5c2e');
+    expect(output).toContain('Legacy lesson');
+    expect(output).toContain('Keep this body.');
+    expect(output).toContain('Why does this work?');
+  });
+
+  it('leaves imported lesson templates untouched and unmarked', () => {
+    const output = sanitizeLessonHtml(
+      '<!DOCTYPE html><html><head><style>body { background: #fdfcf9; }</style></head><body><h1>Imported</h1></body></html>',
+    );
+    expect(output).not.toContain('data-beez-lesson');
+    expect(output).toContain('body { background: #fdfcf9; }');
+  });
+
   it('sanitizes generated lesson fragments with the parser rules', () => {
     const output = sanitizeHtmlFragment(
       '<p>Keep <code>on</code></p><img/onerror="alert(1)" src="javascript:alert(1)"><script>alert(2)</script>',

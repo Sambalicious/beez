@@ -2,6 +2,7 @@ import type { GetLessonResponse, LessonDetail } from '@beez/contracts';
 import { describe, expect, it } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
+import { fireEvent } from '@testing-library/react';
 import { renderApp, screen, waitFor, within } from './render';
 import { apiError, server } from './server';
 import { lessonDetail, lessonSummary, offlineAiStatus } from './fixtures';
@@ -81,6 +82,26 @@ describe('lesson reader', () => {
     expect(screen.queryByText('Lesson body text.')).not.toBeInTheDocument();
     expect(screen.getByText('Docker Compose Overview')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Print or export lesson as PDF' })).toBeInTheDocument();
+  });
+
+  it('syncs the app theme into the sandboxed lesson iframe on load and theme change', async () => {
+    mockLessons();
+    const user = userEvent.setup();
+    renderApp(READER_PATH);
+
+    await screen.findByTitle('Lesson content');
+    const iframe = getIframe();
+    const posted: unknown[] = [];
+    Object.defineProperty(iframe, 'contentWindow', {
+      configurable: true,
+      value: { postMessage: (message: unknown) => posted.push(message) },
+    });
+
+    fireEvent.load(iframe);
+    expect(posted).toContainEqual({ type: 'beez:theme', theme: 'dark' });
+
+    await user.click(screen.getAllByRole('button', { name: 'Switch to light theme' })[0]!);
+    await waitFor(() => expect(posted).toContainEqual({ type: 'beez:theme', theme: 'light' }));
   });
 
   it('navigates to a sibling lesson when the iframe posts a lesson link (S03_013)', async () => {

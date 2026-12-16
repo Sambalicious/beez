@@ -120,6 +120,7 @@ describe('lesson listing and reading (S03_008 - S03_015)', () => {
       expect(scripts[0]).toBe(`<script nonce="${nonce}">`);
       expect(html).toContain('window.parent.postMessage({type:"beez:navigate",href:h},"*")');
       expect(html).toContain('beez:print');
+      expect(html).toContain('beez:theme');
       expect(html).toContain('window.print()');
       expect(html).toContain('document.addEventListener("click",f,true)');
     } finally {
@@ -201,6 +202,10 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(html).toContain('<!DOCTYPE html>');
       expect(html).toContain('<title>Lesson 0003 \u00b7 GitHub Actions CI</title>');
       expect(html).toContain('<style>');
+      expect(html).toContain('<html lang="en" data-beez-lesson="1">');
+      expect(html).toContain('--bg: #1c1c1e');
+      expect(html).toContain(':root[data-theme="light"]');
+      expect(html).not.toContain('Georgia');
       expect(html).toContain('@media print');
       expect(html).toContain('<h1>GitHub Actions CI</h1>');
       expect(html).toContain('<h2>Why CI matters</h2>');

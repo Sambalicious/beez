@@ -48,6 +48,7 @@ import {
   saveWorkspaceFile,
 } from './engine/files';
 import { getDashboard } from './engine/dashboard';
+import { BRIDGE_SCRIPT_HASH } from './parsers/lessons';
 
 export interface ApiOptions {
   dataDir?: string;
@@ -61,8 +62,8 @@ export interface StartServerOptions extends ApiOptions {
   port?: number;
 }
 
-const STATIC_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
+// srcdoc iframes inherit this policy; allow only the exact nonce-bridge script from the lesson sanitizer.
+const STATIC_CSP = `default-src 'self'; script-src 'self' '${BRIDGE_SCRIPT_HASH}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`;
 
 const MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
 const ALLOWED_HOST_RE = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;

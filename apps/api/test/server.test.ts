@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, startServer } from '../src/server';
+import { BRIDGE_SCRIPT_HASH } from '../src/parsers/lessons';
 
-const STATIC_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
+const STATIC_CSP = `default-src 'self'; script-src 'self' '${BRIDGE_SCRIPT_HASH}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`;
 
 const INDEX_HTML = '<!doctype html><html><body><div id="root">SPA SHELL</div><script type="module" src="/assets/app.js"></script></body></html>';
 const APP_JS = 'console.log("beez app");';

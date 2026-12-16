@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, ListChecks, MessageSquare, Printer, ShieldAlert } from 'lucide-react';
 import { ARIA, copy, LABEL } from '../../../shared/copy/copy';
+import { useTheme } from '../../../shared/hooks/useTheme';
 import { errorMessage, isApiError } from '../../../shared/errors';
 import { isHttpsUrl, openExternalSafe } from '../../../shared/desktop/bridge';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
@@ -24,12 +25,14 @@ export function LessonReaderPage() {
 
 function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; lessonId: string }) {
   const navigate = useNavigate();
+  const { resolvedTheme } = useTheme();
   const lessonQuery = useLesson(workspaceId, lessonId);
   const aiStatus = useAiStatus();
   const createQuizMutation = useCreateQuiz();
   const qaMutation = useLessonQa(workspaceId, lessonId);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const frameLoadedRef = useRef(false);
   const nextMessageId = useRef(0);
   const [qaOpen, setQaOpen] = useState(false);
   const [messages, setMessages] = useState<QaMessage[]>([]);
@@ -65,6 +68,26 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
     onExternal: handleExternal,
     onBlocked: handleBlocked,
   });
+
+  const syncFrameTheme = useCallback(() => {
+    if (!frameLoadedRef.current) return;
+    const frameWindow = iframeRef.current?.contentWindow;
+    if (!frameWindow) return;
+    try {
+      frameWindow.postMessage({ type: 'beez:theme', theme: resolvedTheme }, '*');
+    } catch {
+      // Frame may be tearing down; the next load syncs the theme again.
+    }
+  }, [resolvedTheme]);
+
+  const handleFrameLoad = useCallback(() => {
+    frameLoadedRef.current = true;
+    syncFrameTheme();
+  }, [syncFrameTheme]);
+
+  useEffect(() => {
+    syncFrameTheme();
+  }, [syncFrameTheme]);
 
   if (lessonQuery.isPending) {
     return (
@@ -269,6 +292,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
           srcDoc={lesson.sanitizedHtml}
           sandbox="allow-scripts allow-modals"
           title="Lesson content"
+          onLoad={handleFrameLoad}
           className="block h-[calc(100vh-320px)] min-h-[420px] w-full border-0"
         />
       </div>
