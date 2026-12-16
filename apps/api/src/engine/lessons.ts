@@ -41,7 +41,7 @@ import {
 } from '../parsers/lessons';
 import {
   fallbackLessonIllustration,
-  renderLessonIllustrationImage,
+  renderLessonIllustrationImages,
 } from '../parsers/lesson-illustration';
 import { classifyTopic, lookupOverride, slugify } from '../parsers/topic';
 import { readTextFileIfExists } from '../store';
@@ -436,7 +436,15 @@ export async function generateLesson(
       lessonIllustrationIssues(plan.illustration).length === 0
         ? plan.illustration
         : fallbackLessonIllustration(plan);
-    const illustration = renderLessonIllustrationImage(illustrationSpec);
+    const images = renderLessonIllustrationImages(illustrationSpec);
+    const illustration = {
+      lightDataUri: images.light.dataUri,
+      darkDataUri: images.dark.dataUri,
+      alt: images.alt,
+      caption: images.caption,
+      width: images.width,
+      height: images.height,
+    };
 
     return await withWorkspaceLock(workspaceId, () => {
       const fresh = requireWorkspace(services, workspaceId);

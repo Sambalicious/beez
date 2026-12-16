@@ -5,6 +5,7 @@ import {
   fallbackLessonIllustration,
   illustrationFromLessonHtml,
   renderLessonIllustrationImage,
+  renderLessonIllustrationImages,
   renderLessonIllustrationPng,
   renderLessonIllustrationSvg,
   withGeneratedLessonIllustration,
@@ -93,6 +94,39 @@ describe('lesson illustration rendering', () => {
     expect(image.dataUri.startsWith('data:image/png;base64,')).toBe(true);
     expect(image.dataUri.length).toBeGreaterThan(10_000);
     expect(image).toMatchObject({
+      width: 1200,
+      height: 720,
+      caption: flowSpec.caption,
+      alt: `${flowSpec.title}. ${flowSpec.subtitle}`,
+    });
+  });
+
+  it('renders a dark-theme diagram alongside the light one and keeps both in the image set', () => {
+    const lightSvg = renderLessonIllustrationSvg(flowSpec, 'light');
+    const darkSvg = renderLessonIllustrationSvg(flowSpec, 'dark');
+    expect(lightSvg).toContain('fill="#f6efe3"');
+    expect(lightSvg).toContain('fill="#fffdf9"');
+    expect(darkSvg).toContain('fill="#19191b"');
+    expect(darkSvg).toContain('fill="#28282b"');
+    expect(darkSvg).toContain('fill="#f5f5f7"');
+    expect(darkSvg).toContain('flood-color="#000000"');
+    expect(darkSvg).not.toContain('#f6efe3');
+    expect(darkSvg).not.toContain('#fffdf9');
+    expect(darkSvg).toContain('One order at Ada&#39;s shop');
+    expect(darkSvg).toContain('OrderPlaced broker');
+
+    const lightPng = renderLessonIllustrationPng(flowSpec, 'light');
+    const darkPng = renderLessonIllustrationPng(flowSpec, 'dark');
+    expect(darkPng.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    expect(darkPng.readUInt32BE(16)).toBe(1200);
+    expect(darkPng.readUInt32BE(20)).toBe(720);
+    expect(darkPng.equals(lightPng)).toBe(false);
+
+    const images = renderLessonIllustrationImages(flowSpec);
+    expect(images.light.dataUri.startsWith('data:image/png;base64,')).toBe(true);
+    expect(images.dark.dataUri.startsWith('data:image/png;base64,')).toBe(true);
+    expect(images.dark.dataUri).not.toBe(images.light.dataUri);
+    expect(images).toMatchObject({
       width: 1200,
       height: 720,
       caption: flowSpec.caption,
@@ -231,11 +265,15 @@ describe('generated lesson illustration upgrade', () => {
     expect(spec?.caption).toBe('This lesson explains how HTTP/1.1, HTTP/2, and WebSockets carry requests.');
   });
 
-  it('inserts the figure after the callout once and keeps imported or already illustrated lessons alone', () => {
+  it('inserts a theme-aware figure after the callout once and keeps imported or already illustrated lessons alone', () => {
     const upgraded = withGeneratedLessonIllustration(legacyGenerated);
     expect(upgraded).toContain('<figure class="lesson-art">');
-    expect(upgraded).toContain('src="data:image/png;base64,');
+    expect(upgraded).toContain('class="lesson-art-light" src="data:image/png;base64,');
+    expect(upgraded).toContain('class="lesson-art-dark" src="data:image/png;base64,');
+    expect(upgraded.match(/src="data:image\/png;base64,/g) ?? []).toHaveLength(2);
     expect(upgraded).toContain('<figcaption>This lesson explains how HTTP/1.1');
+    expect(upgraded.match(/<figure\b/g) ?? []).toHaveLength(1);
+    expect(upgraded.match(/<figcaption>/g) ?? []).toHaveLength(1);
     expect(upgraded.indexOf('<figure class="lesson-art">')).toBeGreaterThan(upgraded.indexOf('class="callout"'));
     expect(upgraded.indexOf('<figure class="lesson-art">')).toBeLessThan(upgraded.indexOf('<section><h2>What goes wrong'));
     expect(legacyGenerated).not.toContain('lesson-art');
@@ -243,6 +281,19 @@ describe('generated lesson illustration upgrade', () => {
 
     const imported = '<!DOCTYPE html><html><head><title>Imported</title></head><body><h1>Imported</h1><h2>One</h2><p>First idea here.</p><h2>Two</h2><p>Second idea here.</p></body></html>';
     expect(withGeneratedLessonIllustration(imported)).toBe(imported);
+  });
+
+  it('upgrades a single-image figure from the first illustration release to both theme variants', () => {
+    const upgraded = withGeneratedLessonIllustration(legacyGenerated);
+    const single = upgraded.replace(/\n\s*<img class="lesson-art-dark"[^>]*>/, '');
+    expect(single).toContain('class="lesson-art-light"');
+    expect(single).not.toContain('lesson-art-dark');
+
+    const repaired = withGeneratedLessonIllustration(single);
+    expect(repaired).toContain('class="lesson-art-light" src="data:image/png;base64,');
+    expect(repaired).toContain('class="lesson-art-dark" src="data:image/png;base64,');
+    expect(repaired.match(/<figure\b/g) ?? []).toHaveLength(1);
+    expect(withGeneratedLessonIllustration(repaired)).toBe(repaired);
   });
 
   it('recognises the oldest Beez lesson template before data-beez-lesson was added', () => {
@@ -256,11 +307,19 @@ describe('generated lesson illustration upgrade', () => {
     expect(withGeneratedLessonIllustration(oldest.replace('.follow-up { margin-top: 2rem; }', ''))).not.toContain('lesson-art');
   });
 
-  it('keeps the derived illustration through lesson sanitization', () => {
+  it('keeps the derived illustration through lesson sanitization and refreshes the generated template CSS', () => {
     const sanitized = sanitizeLessonHtml(legacyGenerated);
     expect(sanitized).toContain('<figure class="lesson-art">');
-    expect(sanitized).toContain('src="data:image/png;base64,');
+    expect(sanitized).toContain('class="lesson-art-light" src="data:image/png;base64,');
+    expect(sanitized).toContain('class="lesson-art-dark" src="data:image/png;base64,');
     expect(sanitized).toContain('<figcaption>This lesson explains how HTTP/1.1');
+    expect(sanitized).toContain('--art-bg: #19191b');
+    expect(sanitized).toContain('.lesson-art .lesson-art-dark { display: none; }');
+    expect(sanitized).toContain(':root:not([data-theme="light"]) .lesson-art .lesson-art-light { display: none; }');
+    expect(sanitized).toContain(':root:not([data-theme="light"]) .lesson-art .lesson-art-dark { display: block; }');
+    expect(sanitized).toContain('.lesson-art .lesson-art-light { display: block !important; }');
+    expect(sanitized).toContain('.lesson-art .lesson-art-dark { display: none !important; }');
+    expect(sanitized).not.toContain('body { color: #111; }');
     expect(sanitized).not.toContain('allow-same-origin');
     expect(sanitized.match(/<script\b[^>]*>/gi) ?? []).toHaveLength(1);
     expect(sanitized).not.toContain('<script nonce="1234567890abcdef1234567890abcdef">alert');

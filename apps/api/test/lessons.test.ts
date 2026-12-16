@@ -285,10 +285,14 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(html).toContain('class="callout"');
       expect(html).toContain('Running the same checks on every push catches a broken change');
       expect(html).toContain('<figure class="lesson-art">');
-      expect(html).toContain('src="data:image/png;base64,');
+      expect(html).toContain('class="lesson-art-light" src="data:image/png;base64,');
+      expect(html).toContain('class="lesson-art-dark" src="data:image/png;base64,');
+      expect(html.match(/src="data:image\/png;base64,/g) ?? []).toHaveLength(2);
       expect(html).toContain('width="1200" height="720"');
       expect(html).toContain("alt=\"One push at Ada&#39;s shop. Workflow trigger");
       expect(html).toContain('<figcaption>A push starts the workflow on a fresh runner');
+      expect(html).toContain('--art-bg: #19191b');
+      expect(html).toContain(':root:not([data-theme="light"]) .lesson-art .lesson-art-dark { display: block; }');
       expect(html).toContain('class="source"');
       expect(html).toContain('https://docs.github.com/actions');
       expect(html).toContain('Follow-up question:');
@@ -315,9 +319,11 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(detail.status).toBe(200);
       const sanitizedHtml: string = detail.body.lesson.sanitizedHtml;
       expect(sanitizedHtml).toContain('<figure class="lesson-art">');
-      expect(sanitizedHtml).toContain('src="data:image/png;base64,');
+      expect(sanitizedHtml).toContain('class="lesson-art-light" src="data:image/png;base64,');
+      expect(sanitizedHtml).toContain('class="lesson-art-dark" src="data:image/png;base64,');
       expect(sanitizedHtml).toContain('<figcaption>A push starts the workflow on a fresh runner');
       expect(sanitizedHtml).toContain('.lesson-art img');
+      expect(sanitizedHtml).toContain(':root:not([data-theme="light"]) .lesson-art .lesson-art-light { display: none; }');
       expect(sanitizedHtml.match(/<script\b[^>]*>/gi) ?? []).toHaveLength(1);
     } finally {
       await ctx.cleanup();
@@ -400,7 +406,8 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(planCalls).toBe(2);
       const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
       expect(html).toContain('<figure class="lesson-art">');
-      expect(html).toContain('src="data:image/png;base64,');
+      expect(html).toContain('class="lesson-art-light" src="data:image/png;base64,');
+      expect(html).toContain('class="lesson-art-dark" src="data:image/png;base64,');
       expect(html).toContain("alt=\"GitHub Actions CI.");
       expect(html).toContain('<figcaption>Running the same checks on every push');
       expect(html).not.toContain("One push at Ada&#39;s shop");

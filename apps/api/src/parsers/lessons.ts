@@ -8,7 +8,11 @@ import {
   type DefaultTreeAdapterTypes,
 } from 'parse5';
 import type { LessonPrimarySource, LessonRelatedLink } from '@beez/contracts';
-import { withGeneratedLessonIllustration } from './lesson-illustration';
+import {
+  renderLessonIllustrationFigure,
+  withGeneratedLessonIllustration,
+  type LessonIllustrationFigure,
+} from './lesson-illustration';
 import { humanizeSlug } from './topic';
 
 export function decodeEntities(value: string): string {
@@ -234,21 +238,27 @@ function findDescendantElement(parent: Parse5ParentNode, tagName: string): Parse
   return null;
 }
 
-function upgradeLegacyGeneratedLesson(
+function upgradeGeneratedLessonTemplate(
   rawHtml: string,
   htmlRoot: Parse5Element,
   head: Parse5Element,
 ): void {
-  if (htmlRoot.attrs.some((attribute) => attribute.name === 'data-beez-lesson')) return;
+  const hasMarker = htmlRoot.attrs.some((attribute) => attribute.name === 'data-beez-lesson');
   const isLegacyGenerated =
     rawHtml.includes('class="follow-up"') &&
     rawHtml.includes('<strong>Follow-up question:</strong>') &&
     rawHtml.includes('.follow-up {');
-  if (!isLegacyGenerated) return;
+  if (!hasMarker && !isLegacyGenerated) return;
 
-  htmlRoot.attrs = [...htmlRoot.attrs, { name: 'data-beez-lesson', value: '1' }];
-  const style = findDescendantElement(head, 'style');
-  if (!style) return;
+  if (!hasMarker) {
+    htmlRoot.attrs = [...htmlRoot.attrs, { name: 'data-beez-lesson', value: '1' }];
+  }
+  // Generated lessons are app-managed; keep their template in step with the current reader.
+  let style = findDescendantElement(head, 'style');
+  if (!style) {
+    style = createHtmlElement('style');
+    attachChild(head, style);
+  }
   const textNode: Parse5ChildNode = { nodeName: '#text', value: LESSON_CSS, parentNode: style };
   style.childNodes = [textNode];
 }
@@ -274,8 +284,8 @@ export function sanitizeLessonHtml(rawHtml: string): string {
     attachChild(htmlRoot, body);
   }
 
-  // Generated lessons keep their template across releases; restyle legacy Beez template pages in memory.
-  upgradeLegacyGeneratedLesson(rawHtml, htmlRoot, head);
+  // Generated lessons keep their template across releases; restyle Beez template pages in memory.
+  upgradeGeneratedLessonTemplate(rawHtml, htmlRoot, head);
 
   const nonce = generateNonce(serialize(doc));
   const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none';`;
@@ -358,13 +368,7 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export interface GeneratedLessonIllustration {
-  dataUri: string;
-  alt: string;
-  caption: string;
-  width?: number;
-  height?: number;
-}
+export type GeneratedLessonIllustration = LessonIllustrationFigure;
 
 export interface GeneratedLessonContent {
   slug: string;
@@ -389,6 +393,7 @@ const LESSON_CSS = `
       --surface: #2c2c2e;
       --accent-soft: rgba(255, 255, 255, 0.12);
       --code-bg: #2c2c2e;
+      --art-bg: #19191b;
     }
     :root[data-theme="light"] {
       color-scheme: light;
@@ -399,6 +404,7 @@ const LESSON_CSS = `
       --surface: #f2f2f7;
       --accent-soft: rgba(60, 60, 67, 0.08);
       --code-bg: #f2f2f7;
+      --art-bg: #f6efe3;
     }
     * { box-sizing: border-box; }
     html { font-size: 16px; background: var(--bg); }
@@ -535,8 +541,11 @@ const LESSON_CSS = `
       height: auto;
       border-radius: 16px;
       border: 1px solid var(--line);
-      background: #f6efe3;
+      background: var(--art-bg);
     }
+    .lesson-art .lesson-art-dark { display: none; }
+    :root:not([data-theme="light"]) .lesson-art .lesson-art-light { display: none; }
+    :root:not([data-theme="light"]) .lesson-art .lesson-art-dark { display: block; }
     .lesson-art figcaption {
       margin-top: 0.6rem;
       color: var(--muted);
@@ -559,12 +568,15 @@ const LESSON_CSS = `
         --surface: #f5f5f7;
         --accent-soft: #f0f0f2;
         --code-bg: #f5f5f7;
+        --art-bg: #f6efe3;
       }
       html { font-size: 11pt; background: #fff; }
       body { background: #fff; }
       .wrap { max-width: none; margin: 0; padding: 0; }
       a { color: var(--ink); text-decoration: underline; }
       pre, table, .callout, .follow-up, .lesson-art { break-inside: avoid; }
+      .lesson-art .lesson-art-light { display: block !important; }
+      .lesson-art .lesson-art-dark { display: none !important; }
       h1, h2 { break-after: avoid; }
       @page { margin: 18mm 16mm; }
     }
@@ -624,7 +636,7 @@ export function renderLessonHtml(numberPadded: string, content: GeneratedLessonC
     ? `    <div class="callout">\n      <p>${escapeHtml(content.callout)}</p>\n    </div>`
     : '';
   const illustration = content.illustration
-    ? `    <figure class="lesson-art">\n      <img src="${escapeHtml(content.illustration.dataUri)}" alt="${escapeHtml(content.illustration.alt)}" width="${content.illustration.width ?? 1200}" height="${content.illustration.height ?? 720}" decoding="async">\n      <figcaption>${escapeHtml(content.illustration.caption)}</figcaption>\n    </figure>`
+    ? `    ${renderLessonIllustrationFigure(content.illustration, '    ')}`
     : '';
   const related =
     content.relatedLinks.length > 0

@@ -146,6 +146,8 @@ describe('lesson HTML sanitizer (SEC-002)', () => {
     expect(output).toContain('--bg: #1c1c1e');
     expect(output).toContain(':root[data-theme="light"]');
     expect(output).toContain('beez:theme');
+    expect(output).toContain('--art-bg: #19191b');
+    expect(output).toContain('.lesson-art .lesson-art-dark { display: none; }');
     expect(output).not.toContain('#7a5c2e');
     expect(output).toContain('Legacy lesson');
     expect(output).toContain('Keep this body.');

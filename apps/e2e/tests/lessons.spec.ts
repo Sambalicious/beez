@@ -397,14 +397,25 @@ test('generate lesson from ZPD, take lesson check, write learning record 0003 an
     await expect(page.getByText('Saved lessons/0011-github-actions-ci.html.').first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /GitHub Actions CI/ }).first()).toBeVisible();
     await expect(page.frameLocator('iframe').getByText(/Which step would you move into a reusable workflow first/)).toBeVisible();
-    const art = page.frameLocator('iframe').locator('.lesson-art img');
-    await expect(art).toBeVisible();
-    await expect(art).toHaveAttribute('width', '1200');
-    await expect(art).toHaveAttribute('height', '720');
-    expect(await art.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
-    await expect(page.frameLocator('iframe').locator('.lesson-art figcaption')).toContainText(
+    const frame = page.frameLocator('iframe');
+    const darkArt = frame.locator('.lesson-art .lesson-art-dark');
+    const lightArt = frame.locator('.lesson-art .lesson-art-light');
+    await expect(darkArt).toBeVisible();
+    await expect(lightArt).toBeHidden();
+    await expect(darkArt).toHaveAttribute('width', '1200');
+    await expect(darkArt).toHaveAttribute('height', '720');
+    expect(await darkArt.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+    expect(await lightArt.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+    expect(await darkArt.getAttribute('src')).not.toBe(await lightArt.getAttribute('src'));
+    await expect(frame.locator('.lesson-art figcaption')).toContainText(
       'A push starts the workflow on a fresh runner',
     );
+    await page.getByRole('button', { name: 'Switch to light theme' }).first().click();
+    await expect(lightArt).toBeVisible();
+    await expect(darkArt).toBeHidden();
+    await page.getByRole('button', { name: 'Switch to dark theme' }).first().click();
+    await expect(darkArt).toBeVisible();
+    await expect(lightArt).toBeHidden();
     expect(countStubRequests((r) => r.task === 'generateLesson')).toBe(genBefore + 1);
 
     const requests = readStubRequests().filter((r) => r.task === 'generateLesson');
