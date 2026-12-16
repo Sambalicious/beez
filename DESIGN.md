@@ -60,7 +60,7 @@ Dark theme is the baseline. Light theme is the alternate token set. Every token 
 | `--accent-soft` | `rgba(255,255,255,0.12)` | `rgba(60,60,67,0.1)` | Active nav and file selection, focus ring halo, inline code |
 | `--accent-contrast` | `#111113` | `#FFFFFF` | Text and icons on `--accent` |
 | `--success` / `--success-soft` | `#30D158` / `rgba(48,209,88,0.16)` | `#248A3D` / `rgba(52,199,89,0.18)` | Nailed grade, retired items, connected status |
-| `--warning` / `--warning-soft` | `#FF9F0A` / `rgba(255,159,10,0.16)` | `#B25000` / `rgba(255,159,10,0.18)` | Due and overdue reviews, offline notices |
+| `--warning` / `--warning-soft` | `#FF9F0A` / `rgba(255,159,10,0.16)` | `#C93400` / `rgba(255,149,0,0.16)` | Due and overdue reviews, offline notices (Apple system Orange dark, accessible Orange light) |
 | `--danger` / `--danger-soft` | `#FF453A` / `rgba(255,69,58,0.16)` | `#D70015` / `rgba(255,59,48,0.14)` | Missed or Shaky grade, errors, destructive actions |
 | `--info` / `--info-soft` | `#0A84FF` / `rgba(10,132,255,0.18)` | `#0066CC` / `rgba(0,122,255,0.12)` | Active stage, in-progress generation, active status |
 | `--material-chrome` | `rgba(18,18,20,0.72)` | `rgba(248,248,250,0.72)` | Translucent sidebar and mobile top bar |
