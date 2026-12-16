@@ -27,6 +27,9 @@ export interface StructuredRequest<T> {
   system: string;
   user: string;
   schema: z.ZodType<T>;
+  /** Optional JSON Schema for providers with grammar-constrained output (Ollama). */
+  jsonSchema?: Record<string, unknown>;
+  temperature?: number;
   timeoutMs: number;
   validate?: (value: T) => string[];
   fallback?: (value: T) => T;
@@ -223,7 +226,7 @@ export function createAiGateway(options: { dataDir: string; env: EnvMap }): AiGa
         try {
           raw = await adapter.chat(
             messages.map((message) => ({ ...message })),
-            { timeoutMs: request.timeoutMs, jsonMode: true },
+            { timeoutMs: request.timeoutMs, jsonMode: true, jsonSchema: request.jsonSchema, temperature: request.temperature },
           );
         } catch (cause) {
           if (cause instanceof AiUnavailableError) {

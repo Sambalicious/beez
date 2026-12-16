@@ -11,6 +11,8 @@ export interface ChatMessage {
 export interface ChatOptions {
   timeoutMs: number;
   jsonMode: boolean;
+  jsonSchema?: Record<string, unknown>;
+  temperature?: number;
 }
 
 export interface ProviderCheckResult {
@@ -223,7 +225,8 @@ export function createProviderAdapter(id: AiProviderId, env: EnvMap): AiProvider
               model: config.model,
               messages: messages.map((message) => ({ role: message.role, content: message.content })),
               stream: false,
-              format: 'json',
+              format: options.jsonSchema ?? 'json',
+              ...(options.temperature === undefined ? {} : { options: { temperature: options.temperature } }),
             }),
             signal: AbortSignal.timeout(options.timeoutMs),
           });

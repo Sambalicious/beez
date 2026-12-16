@@ -85,6 +85,7 @@ function detectTask(systemText, userText, allText) {
     'gradeAnswer',
     'generateLessonCheckQuiz',
     'evaluateLearningRecord',
+    'generateLessonSection',
     'generateLesson',
     'answerLessonQuestion',
     'refineMission',
@@ -167,7 +168,7 @@ function makeMcqQuestion(unequal) {
   };
 }
 
-function buildPayload(task, force, userText) {
+function buildPayload(task, force, userText, systemText = '') {
   switch (task) {
     case 'generateDailyRecallQuiz': {
       const mode = force.generateDailyRecallQuiz;
@@ -288,37 +289,52 @@ function buildPayload(task, force, userText) {
     case 'generateLesson': {
       const focusMatch = userText.match(/Topic focus\s*:\s*([^\n]+)/i);
       const focus = focusMatch ? focusMatch[1].trim() : '';
-      const title = 'GitHub Actions CI';
-      const slug = 'github-actions-ci';
       void focus;
       return {
-        slug,
-        title,
+        slug: 'github-actions-ci',
+        title: 'GitHub Actions CI',
         subtitle: 'Workflows, jobs, runners, and secrets for a first reliable pipeline',
         kicker: 'CI/CD',
+        callout: 'A workflow file runs the same checks on every push, so a broken change fails before it reaches main.',
+        scenario:
+          'A two-person team merges a broken change on Friday afternoon, and the first test run happens on release day, when 3 failures appear at once. They want every push to run the same tests in under 2 minutes so a bad change stops at the pull request.',
         sections: [
           {
-            heading: 'Why a pipeline?',
-            bodyHtml:
-              '<p>A CI pipeline runs the same checks on every push so a broken change fails before it reaches main. The pipeline is the path to production made explicit.</p><p>Without that shared check, reviewers have to rediscover avoidable breakage, and the main branch stops being a trustworthy starting point for the next change.</p>',
+            role: 'problem',
+            heading: 'Why CI matters',
+            focus:
+              'Open in the Friday release scenario: show how a broken merge sits unnoticed, what it costs to find it days later, and why asking reviewers to test manually does not scale. Use the 2-minute pipeline goal.',
           },
           {
-            heading: 'Workflow anatomy',
-            bodyHtml:
-              '<p>A workflow file lives in <code>.github/workflows/</code>. It has a trigger (<code>on</code>), one or more <code>jobs</code>, and the <code>steps</code> each job runs on a runner.</p><p>Jobs run in parallel by default, so use the <code>needs</code> keyword when one job must wait for another before it starts.</p><pre><code>name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci\n      - run: npm test</code></pre>',
+            role: 'mechanism',
+            heading: 'Workflow basics',
+            focus:
+              'Walk through a workflow triggered by on, split into jobs, with steps running on a fresh runner. Explain why each job starts clean and how needs makes one job wait for another.',
           },
           {
-            heading: 'Runners and secrets',
-            bodyHtml:
-              '<p>GitHub-hosted runners start fresh for each job. Self-hosted runners are useful when a job needs private network access or special hardware. Store tokens as encrypted repository secrets and reference them with <code>${{ secrets.NAME }}</code>.</p><p>Prefer short-lived tokens over long-lived credentials, rotate them when team membership changes, and scope each secret to the smallest set of workflows that need it.</p>',
-          },
-          {
+            role: 'workedExample',
             heading: 'A minimal first workflow',
-            bodyHtml:
-              '<p>Start with one job that checks out the code, installs dependencies, and runs tests. Add build and deploy jobs only after the test job is green on every push.</p><p>Once the test job is reliable, add a build job that uploads an artifact and a deploy job that runs only on the main branch. Keep the workflow in version control and review changes to it like code.</p>',
+            focus:
+              'Trace the provided YAML for one test job: checkout, install dependencies, run tests. Show what happens on push and pull_request and what the runner does at each step.',
+          },
+          {
+            role: 'tradeoffs',
+            heading: 'Runners and secrets',
+            focus:
+              'Explain hosted versus self-hosted runners and how to store and scope secrets. Cover two failure modes: a token printed in logs and a long-lived credential reused across workflows, with a mitigation for each.',
+          },
+          {
+            role: 'check',
+            heading: 'Check yourself',
+            focus:
+              'Recap the workflow, runner, and secrets idea in the Friday release scenario. Ask one recall question, one question applying needs to build job, and one trade-off question about hosted versus self-hosted runners.',
           },
         ],
-        callout: 'A workflow that fails on every push is still useful: it tells you what to fix next.',
+        workedExample: {
+          kind: 'code',
+          outline:
+            'A workflow file named ci.yml with on: [push, pull_request], one test job on ubuntu-latest that exits with status 0, and steps for actions/checkout@v4, npm ci, and npm test.',
+        },
         relatedLinks: [
           { label: 'Lesson 0008 - CI/CD Tools and Jenkins', href: './0008-cicd-tools-and-jenkins.html' },
         ],
@@ -328,6 +344,61 @@ function buildPayload(task, force, userText) {
           note: 'Official reference from RESOURCES.md',
         },
         followUpPrompt: 'Which step would you move into a reusable workflow first, and why?',
+      };
+    }
+    case 'generateLessonSection': {
+      const role = systemText.match(/Role:\s*([A-Za-z]+)/)?.[1] ?? 'problem';
+      if (role === 'check') {
+        return {
+          heading: 'Check yourself',
+          paragraphs: [
+            'A workflow file turns the checks you already run locally into an automatic pipeline that runs on every push. Each job starts on a fresh runner, steps do one task each, and needs controls the order. Secrets should be short-lived and limited to the workflows that need them.',
+          ],
+          questions: [
+            'What starts a GitHub Actions workflow, and what does a runner provide for each job?',
+            'How would you add a build job that waits for the test job to pass?',
+            'Why might a team choose GitHub-hosted runners over self-hosted runners even when a self-hosted machine is faster?',
+          ],
+        };
+      }
+      if (role === 'problem') {
+        return {
+          heading: 'Why CI matters',
+          paragraphs: [
+            'A CI pipeline runs the same checks on every push so a broken change fails before it reaches main. The pipeline is the path to production made explicit. When every change runs through the same automated steps, fast feedback keeps reviews small and lets the team fix problems while the change is still fresh in mind.',
+            'Without that shared check, reviewers have to rediscover avoidable breakage, and the main branch stops being a trustworthy starting point for the next change. A team that tests only on release day discovers 3 failures at once and has to guess which merge caused them.',
+          ],
+        };
+      }
+      if (role === 'mechanism') {
+        return {
+          heading: 'Workflow basics',
+          paragraphs: [
+            'A workflow file lives in `.github/workflows` and starts with a trigger such as `on: [push, pull_request]`. The trigger tells GitHub when to create a run. Each run contains one or more jobs, and each job gets its own fresh runner, which is a clean virtual machine that starts from an empty workspace for every run.',
+            'Jobs run in parallel by default, so a build job may start before the tests finish. The `needs` keyword makes one job wait for another; adding `needs: test` to a deploy job means deployment only starts after the test job passes. Each step inside a job is either a shell command or a reusable action that runs in that job workspace.',
+          ],
+        };
+      }
+      if (role === 'workedExample') {
+        return {
+          heading: 'A minimal first workflow',
+          paragraphs: [
+            'Trace a push to the main branch. GitHub starts a run of `ci.yml`, checks out the repository at that commit, installs the locked dependencies, and runs the test command. If all three steps exit with status 0, the run is green; if any step exits non-zero, the job stops and the run turns red at that step.',
+            'Before this workflow existed, the same push reached main and nobody knew whether it worked until release day. With the workflow, the same 2-minute run happens on every push, so a failure appears on the pull request within minutes and the author can fix it before anyone else builds on the broken change.',
+          ],
+          code: {
+            language: 'yaml',
+            source:
+              'name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci\n      - run: npm test',
+          },
+        };
+      }
+      return {
+        heading: 'Runners and secrets',
+        paragraphs: [
+          'GitHub-hosted runners give each job a clean machine, so there is no leftover state between runs and no server to patch. Self-hosted runners are useful when a job needs private network access, a larger machine, or special hardware. The trade-off is maintenance: you now own updates and isolation for that machine, and a busy runner can delay queued jobs.',
+          'Secrets add a second trade-off between convenience and blast radius. Store tokens as encrypted repository secrets and reference them with `${{ secrets.NAME }}`, but never print them in logs. Prefer short-lived tokens over long-lived credentials, rotate them when team membership changes, and scope each secret to the smallest set of workflows that need it.',
+        ],
       };
     }
     case 'answerLessonQuestion': {
@@ -447,7 +518,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const payload = buildPayload(task, force, userText);
+      const payload = buildPayload(task, force, userText, systemText);
       if (!payload) {
         logRequest({ method: 'POST', url: url.pathname, task, error: 'unknown task' });
         sendJson(res, 200, {

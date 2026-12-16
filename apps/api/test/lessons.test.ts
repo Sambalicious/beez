@@ -227,6 +227,8 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       expect(chat?.body.messages[1].content).toContain('Topic focus requested');
       expect(chat?.body.messages[1].content).toContain('GitHub Actions CI');
       expect(chat?.body.messages[1].content).toContain('Learn DevOps to ship reliable systems at work.');
+      expect(chat?.body.format).toMatchObject({ type: 'object' });
+      expect(String(chat?.body.messages[0].content)).toContain('exactly five sections');
 
       const list = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons');
       expect(list.body.lessons.map((lesson: any) => lesson.id)).toEqual(['0001', '0002', '0003']);
@@ -235,68 +237,105 @@ describe('lesson generation (S03_018 - S03_023)', () => {
     }
   });
 
-  it('repairs a thin lesson once and saves the expanded retry (S03_021)', async () => {
+  it('repairs a thin lesson plan once before writing sections (S03_021)', async () => {
     const ctx = await createTestContext({ withStub: true });
     try {
       await importFixture(ctx);
-      let calls = 0;
-      ctx.stub!.onChat = (_body, task) => {
+      let planCalls = 0;
+      ctx.stub!.onChat = (body, task) => {
+        const system = String(body?.messages?.[0]?.content ?? '');
         if (task === 'generateLesson') {
-          calls += 1;
-          if (calls === 1) {
+          planCalls += 1;
+          if (planCalls === 1) {
             return JSON.stringify({
               ...ctx.stub!.lesson,
-              title: 'Thin lesson',
-              sections: [{ heading: 'Overview', bodyHtml: '<p>CI runs tests.</p>' }],
+              scenario: 'Short scenario',
+              sections: ctx.stub!.lesson.sections.slice(0, 1),
             });
           }
           return JSON.stringify(ctx.stub!.lesson);
         }
-        return '{}';
+        return ctx.stub!.defaultTaskResponse(task, system);
       };
       const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
         method: 'POST',
         body: { topicFocus: 'GitHub Actions CI' },
       });
       expect(res.status).toBe(201);
-      expect(calls).toBe(2);
-      const repair = ctx.stub!.requests.filter((request) => request.url === '/api/chat')[1];
+      expect(planCalls).toBe(2);
+      expect(ctx.stub!.chatCount).toBe(7);
+      const chatRequests = ctx.stub!.requests.filter((request) => request.url === '/api/chat');
+      expect(
+        chatRequests.filter((request) => String(request.body.messages[0].content).includes('TASK: generateLessonSection')),
+      ).toHaveLength(5);
+      const repair = chatRequests[1];
       expect(String(repair?.body.messages[3]?.content)).toContain('could not be used');
-      expect(String(repair?.body.messages[3]?.content)).toMatch(/too thin|at least 4 substantial sections/);
+      expect(String(repair?.body.messages[3]?.content)).toMatch(/exactly 5 sections|scenario/);
       const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
       expect(html).toContain('<h1>GitHub Actions CI</h1>');
-      expect(html).toContain('Workflow basics');
+      expect(html).toContain('<h2>Workflow basics</h2>');
+      expect(html).toContain('Fast feedback keeps reviews small');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('repairs a thin section once and saves the expanded retry', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      let problemCalls = 0;
+      ctx.stub!.onChat = (body, task) => {
+        const system = String(body?.messages?.[0]?.content ?? '');
+        if (task === 'generateLessonSection' && /Role:\s*problem\b/.test(system)) {
+          problemCalls += 1;
+          if (problemCalls === 1) {
+            return JSON.stringify({ heading: 'Why CI matters', paragraphs: ['CI runs tests.', 'Tests catch bugs.'] });
+          }
+          return JSON.stringify(ctx.stub!.lessonSection('problem'));
+        }
+        return ctx.stub!.defaultTaskResponse(task, system);
+      };
+      const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { topicFocus: 'GitHub Actions CI' },
+      });
+      expect(res.status).toBe(201);
+      expect(problemCalls).toBe(2);
+      const chatRequests = ctx.stub!.requests.filter((request) => request.url === '/api/chat');
+      const repair = chatRequests[2];
+      expect(String(repair?.body.messages[3]?.content)).toContain('could not be used');
+      expect(String(repair?.body.messages[3]?.content)).toMatch(/too short|only \d+ characters/);
+      const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
+      expect(html).toContain('Fast feedback keeps reviews small');
       expect(html).not.toContain('CI runs tests.');
     } finally {
       await ctx.cleanup();
     }
   });
 
-  it('falls back to the last valid lesson when the repaired retry is still thin', async () => {
+  it('falls back to the last schema-valid section when the repaired retry is still thin', async () => {
     const ctx = await createTestContext({ withStub: true });
     try {
       await importFixture(ctx);
-      let calls = 0;
-      ctx.stub!.onChat = (_body, task) => {
-        if (task === 'generateLesson') {
-          calls += 1;
-          return JSON.stringify({
-            ...ctx.stub!.lesson,
-            title: 'Short fallback lesson',
-            sections: [{ heading: 'Overview', bodyHtml: '<p>CI runs tests.</p>' }],
-          });
+      let problemCalls = 0;
+      ctx.stub!.onChat = (body, task) => {
+        const system = String(body?.messages?.[0]?.content ?? '');
+        if (task === 'generateLessonSection' && /Role:\s*problem\b/.test(system)) {
+          problemCalls += 1;
+          return JSON.stringify({ heading: 'Why CI matters', paragraphs: ['CI runs tests.', 'Tests catch bugs.'] });
         }
-        return '{}';
+        return ctx.stub!.defaultTaskResponse(task, system);
       };
       const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
         method: 'POST',
         body: { topicFocus: 'GitHub Actions CI' },
       });
       expect(res.status).toBe(201);
-      expect(calls).toBe(2);
+      expect(problemCalls).toBe(2);
       const html = readFileSync(join(workspaceDir(ctx, 'workspace'), res.body.lesson.path), 'utf8');
-      expect(html).toContain('<h1>Short fallback lesson</h1>');
       expect(html).toContain('CI runs tests.');
+      expect(html).toContain('<h2>Workflow basics</h2>');
     } finally {
       await ctx.cleanup();
     }
@@ -342,13 +381,14 @@ describe('lesson generation (S03_018 - S03_023)', () => {
       const started = deferred<void>();
       const release = deferred<string>();
       let calls = 0;
-      ctx.stub!.onChat = (_body, task) => {
+      ctx.stub!.onChat = (body, task) => {
+        const system = String(body?.messages?.[0]?.content ?? '');
         if (task === 'generateLesson') {
           calls += 1;
           if (calls === 1) started.resolve();
           return release.promise;
         }
-        return '{}';
+        return ctx.stub!.defaultTaskResponse(task, system);
       };
       const firstPromise = requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
         method: 'POST',
@@ -421,19 +461,20 @@ describe('lesson generation (S03_018 - S03_023)', () => {
     const ctx = await createTestContext({ withStub: true });
     try {
       await importFixture(ctx);
-      ctx.stub!.onChat = (_body, task, index) => {
+      ctx.stub!.onChat = (body, task, index) => {
+        const system = String(body?.messages?.[0]?.content ?? '');
         if (task === 'generateLesson') {
           if (index === 0) return '```json\n' + JSON.stringify(ctx.stub!.lesson) + '\n```';
           return 'not json';
         }
-        return '{}';
+        return ctx.stub!.defaultTaskResponse(task, system);
       };
       const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
         method: 'POST',
         body: { topicFocus: 'Fenced' },
       });
       expect(res.status).toBe(201);
-      expect(ctx.stub!.chatCount).toBe(1);
+      expect(ctx.stub!.chatCount).toBe(6);
     } finally {
       await ctx.cleanup();
     }

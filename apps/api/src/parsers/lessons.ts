@@ -542,6 +542,40 @@ const LESSON_CSS = `
     }
 `;
 
+export interface LessonSectionBody {
+  paragraphs: string[];
+  code?: { language: string; source: string } | null;
+  questions?: string[];
+}
+
+function stripCodeFence(source: string): string {
+  const trimmed = source.trim();
+  const fenced = trimmed.match(/^```[^\n]*\n([\s\S]*?)\n```$/);
+  return (fenced?.[1] ?? trimmed).replace(/\s+$/, '');
+}
+
+function renderParagraphHtml(text: string): string {
+  const escaped = escapeHtml(text.trim());
+  return `<p>${escaped.replace(/`([^`\n]+)`/g, '<code>$1</code>')}</p>`;
+}
+
+/** Converts a drafted lesson section (plain prose, optional code, optional questions) into safe body HTML. */
+export function renderLessonSectionBody(section: LessonSectionBody): string {
+  const parts: string[] = [];
+  for (const paragraph of section.paragraphs) {
+    if (paragraph.trim()) parts.push(renderParagraphHtml(paragraph));
+  }
+  if (section.code?.source.trim()) {
+    const source = stripCodeFence(section.code.source);
+    parts.push(`<pre><code>${escapeHtml(source)}</code></pre>`);
+  }
+  const questions = (section.questions ?? []).filter((question) => question.trim().length > 0);
+  if (questions.length > 0) {
+    parts.push(`<ol>${questions.map((question) => `<li>${escapeHtml(question.trim())}</li>`).join('')}</ol>`);
+  }
+  return parts.join('\n      ');
+}
+
 export function renderLessonHtml(numberPadded: string, content: GeneratedLessonContent): string {
   const safeUrl = (value: string | null | undefined): string | null => {
     if (!value) return null;

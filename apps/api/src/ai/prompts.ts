@@ -64,21 +64,31 @@ export const evaluateLearningRecordResponseSchema = z.object({
 });
 export type EvaluateLearningRecordAi = z.infer<typeof evaluateLearningRecordResponseSchema>;
 
-export const generateLessonResponseSchema = z.object({
+export const lessonSectionRoles = ['problem', 'mechanism', 'workedExample', 'tradeoffs', 'check'] as const;
+export const lessonSectionRoleSchema = z.enum(lessonSectionRoles);
+export type LessonSectionRole = z.infer<typeof lessonSectionRoleSchema>;
+
+export const generateLessonPlanSchema = z.object({
   slug: z.string().min(1).max(100),
   title: z.string().min(1).max(200),
-  subtitle: z.string().max(500).default(''),
+  subtitle: z.string().min(1).max(500),
   kicker: z.string().max(200).default(''),
+  callout: z.string().min(1).max(600),
+  scenario: z.string().min(1).max(2000),
   sections: z
     .array(
       z.object({
+        role: lessonSectionRoleSchema,
         heading: z.string().min(1).max(200),
-        bodyHtml: z.string().min(1).max(30000),
+        focus: z.string().min(1).max(1200),
       }),
     )
     .min(1)
-    .max(20),
-  callout: z.string().max(4000).nullable().optional(),
+    .max(10),
+  workedExample: z.object({
+    kind: z.enum(['numbers', 'code']),
+    outline: z.string().min(1).max(3000),
+  }),
   relatedLinks: z
     .array(z.object({ label: z.string().min(1).max(200), href: z.string().min(1).max(500) }))
     .max(20)
@@ -86,12 +96,39 @@ export const generateLessonResponseSchema = z.object({
     .default([]),
   primarySource: z.object({
     title: z.string().min(1).max(300),
-    url: z.string().max(1000).nullable().optional(),
+    url: z.string().min(1).max(1000),
     note: z.string().max(500).default(''),
   }),
   followUpPrompt: z.string().min(1).max(1000),
 });
-export type GenerateLessonAi = z.infer<typeof generateLessonResponseSchema>;
+export type GenerateLessonPlanAi = z.infer<typeof generateLessonPlanSchema>;
+
+export interface LessonSectionDraft {
+  heading: string;
+  paragraphs: string[];
+  code?: { language: string; source: string };
+  questions?: string[];
+}
+
+export const lessonExplanationSectionSchema: z.ZodType<LessonSectionDraft> = z.object({
+  heading: z.string().min(1).max(200),
+  paragraphs: z.array(z.string().min(1).max(6000)).min(2).max(3),
+});
+
+export const lessonCodeExampleSectionSchema: z.ZodType<LessonSectionDraft> = z.object({
+  heading: z.string().min(1).max(200),
+  paragraphs: z.array(z.string().min(1).max(6000)).min(2).max(3),
+  code: z.object({
+    language: z.string().min(1).max(40),
+    source: z.string().min(1).max(8000),
+  }),
+});
+
+export const lessonCheckSectionSchema: z.ZodType<LessonSectionDraft> = z.object({
+  heading: z.string().min(1).max(200),
+  paragraphs: z.array(z.string().min(1).max(6000)).min(1).max(2),
+  questions: z.array(z.string().min(1).max(600)).min(3).max(3),
+});
 
 export const answerLessonQuestionResponseSchema = z.object({
   answerMarkdown: z.string().min(1).max(30000),
