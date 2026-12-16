@@ -169,6 +169,8 @@ describe('lesson plan validation', () => {
     expect(prompt).toContain('"Microservices Architecture", "RESTful API Design", "Event-Driven Architecture", "gRPC Communication Protocol"');
     expect(prompt).toContain('Do NOT use digits for counts, amounts, percentages, latencies, or rates');
     expect(prompt).toContain('Technical names such as HTTP/2 are fine');
+    expect(prompt).toContain('Use simple English');
+    expect(prompt).toContain('familiar Nigerian setting');
   });
 
   it('collects allowed numbers while ignoring technical identifiers', () => {
@@ -243,6 +245,7 @@ describe('concept outline notes', () => {
     expect(system).toContain('What this section must explain: Walk through a ci.yml workflow');
     expect(system).toContain('Use words only for amounts');
     expect(system).toContain('Technical names such as HTTP/2 are fine');
+    expect(system).toContain('Use simple English and familiar comparisons');
   });
 });
 
@@ -357,6 +360,8 @@ describe('lesson section validation', () => {
     expect(conceptPrompt).toContain('Section role: concept');
     expect(conceptPrompt).toContain('Concrete notes to explain, in order:');
     expect(conceptPrompt).toContain('Use words only in paragraphs');
+    expect(conceptPrompt).toContain('Write in simple, clear English');
+    expect(conceptPrompt).toContain('Use a familiar Nigerian example');
 
     const checkPrompt = buildLessonSectionSystem(validPlan, { role: 'check', heading: 'Check yourself' });
     expect(checkPrompt).toContain('exactly 3 questions');

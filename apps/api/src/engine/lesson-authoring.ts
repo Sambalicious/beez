@@ -33,6 +33,9 @@ const FILLER_PATTERN =
 const SLOP_RULE =
   'Avoid hype and filler words: mastering, critical, crucial, essential, key, important, powerful, comprehensive, robust, seamless, significant, discover, understand, optimize, leverage, delve, "in the realm of", "it is important to note", "various", "several". Prefer concrete nouns and verbs.';
 
+const SIMPLE_ENGLISH_RULE =
+  'Write in simple, clear English like you are explaining to a smart friend. Keep sentences short and use everyday words. Explain every technical term in plain words the first time it appears. Use a familiar Nigerian example when it helps (for example a foodstuff shop taking orders, a bank transfer alert that says pending, a POS queue, a dispatch rider, or a staff WhatsApp group). Keep it natural and do not force slang.';
+
 const STYLE_EXAMPLE = `Match this level of explanation (do not reuse the topic):
 BAD: "Session tokens are crucial for web security. Without them, sessions are not secure."
 GOOD: "Suppose a shopper signs in, closes the tab, and opens the site again an hour later. If the server only trusts the password, the shopper must type it again. A session token fixes that: after the password check, the server sends a signed token that names the shopper and an expiry time. On the next request the browser sends the token, and the server checks the signature instead of asking for the password again."`;
@@ -111,17 +114,18 @@ export function buildLessonPlanSystem(focus: string | null): string {
       : 'Choose 3 or 4 core concepts that explain the topic. Give each a short concrete heading (2 to 6 words, never "Introduction to...", "Overview", or "Key Concepts") and a "brief" saying exactly what to explain about it in the running scenario.';
 
   return [
-    'You design ONE lesson that explains backend engineering deeply to a working engineer preparing for an interview. A lesson is not a list of definitions. You design the running example; a different writer drafts the sections.',
+    'You design ONE lesson that explains backend engineering clearly to a smart friend preparing for an interview. A lesson is not a list of definitions. You design the running example; a different writer drafts the sections.',
     topicRule,
     conceptRule,
     'Design rules:',
-    '1. scenario: pick ONE running scenario from the requested topic. Name a real system (for example an online shop checkout, a ticket booking API, or a notification worker), how it works before the idea, the exact steps that happen, and what the team changes. Write 2 or 3 sentences (at least 20 words). Describe the setup BEFORE the idea is applied so the problem is visible.',
+    '1. scenario: pick ONE running scenario from the requested topic. Name a real system with a familiar Nigerian setting when it fits (for example a foodstuff shop taking orders and bank transfers with a dispatch rider, a POS queue, or a ticket booking site), how it works before the idea, the exact steps that happen, and what the team changes. Write 2 or 3 sentences (at least 20 words). Describe the setup BEFORE the idea is applied so the problem is visible.',
     '2. concepts: 3 to 5 concepts. "brief" is 15 to 35 words telling the writer exactly what to explain in the running scenario: the concrete action, term, or contrast to cover. A brief like "explain the benefits" is too vague. Never settle for a generic benefit claim.',
     '3. workedExample: "kind" is "trace" or "code". For "trace", "outline" is at most 35 words tracing ONE request, order, or event through the applied scenario: what enters, each step, what comes out. For "code", "outline" describes the short snippet to show. Finish every sentence; do not cut off.',
     '4. title is 3 to 7 specific words naming the idea and scenario. Never start it with Mastering, Understanding, Introduction, Learn, or A Guide to. kicker is 2 to 4 words. subtitle is one concrete sentence saying what the reader can explain or do; never start it with Learn, Understand, Discover, Explore, or Master. callout is one cause-and-effect sentence that states what changes and why, never a teaser or a question.',
     '5. followUpPrompt asks the learner to apply the idea in a new situation. relatedLinks is [] unless the workspace files name a directly related lesson page. primarySource uses a directly relevant resource from RESOURCES.md; if none fits, use the official documentation home URL for the main tool or concept. Never invent a deep link.',
     `6. ${SLOP_RULE}`,
-    '7. Do NOT use digits for counts, amounts, percentages, latencies, or rates anywhere in the title, subtitle, callout, scenario, concepts, workedExample, or followUpPrompt. Describe concrete names, actions, and causes with words only. Never write number arithmetic. Technical names such as HTTP/2 are fine.',
+    '7. Use simple English. Keep headings and briefs easy to read, and explain hard ideas with a familiar everyday example when it fits. No forced slang.',
+    '8. Do NOT use digits for counts, amounts, percentages, latencies, or rates anywhere in the title, subtitle, callout, scenario, concepts, workedExample, or followUpPrompt. Describe concrete names, actions, and causes with words only. Never write number arithmetic. Technical names such as HTTP/2 are fine.',
     'Return JSON shape: {"slug":string,"title":string,"subtitle":string,"kicker":string,"callout":string,"scenario":string,"concepts":[{"heading":string,"brief":string}],"workedExample":{"kind":"trace"|"code","outline":string},"relatedLinks":[],"primarySource":{"title":string,"url":string,"note":string},"followUpPrompt":string}.',
   ].join('\n');
 }
@@ -272,7 +276,7 @@ export function buildConceptOutlineSystem(
   index: number,
 ): string {
   return [
-    'You prepare concrete notes for one section of a backend engineering lesson. A different writer turns your notes into paragraphs.',
+    'You prepare concrete notes for one section of a backend engineering lesson. A different writer turns your notes into paragraphs. Use simple English and familiar comparisons (for example a staff WhatsApp group for an event, a shop record book for a database, or a POS queue for a bottleneck) when they help explain a hard word.',
     `Lesson title: ${plan.title}`,
     `Running scenario: ${plan.scenario}`,
     `Planned flow: ${plan.workedExample.outline}`,
@@ -322,7 +326,7 @@ export function buildLessonSectionSystem(
 ): string {
   const worked = plan.workedExample;
   const lines: string[] = [
-    'You write one section of a backend engineering lesson for a working engineer preparing for an interview. Write clear, specific prose.',
+    'You write one section of a backend engineering lesson for a smart friend preparing for an interview. Write in simple, clear English. Keep sentences short, use everyday words, and explain hard terms with a familiar example when needed.',
     `Lesson title: ${plan.title}`,
     `Running scenario: ${plan.scenario}`,
     `Lesson idea: ${plan.callout}`,
@@ -392,6 +396,7 @@ export function buildLessonSectionSystem(
     '- Stay inside the scenario. Do not introduce new tools, statistics, or unrelated ideas.',
     '- Use words only in paragraphs: no counts, percentages, latencies, durations, or multipliers. Write no digits except inside technical names (for example HTTP/2) or inline code.',
     '- Never invent statistics, latencies, percentages, multiples, or totals. Explain the effect in words instead of calculating or comparing numbers.',
+    `- ${SIMPLE_ENGLISH_RULE}`,
     SLOP_RULE,
     STYLE_EXAMPLE,
   );
