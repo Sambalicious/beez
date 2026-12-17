@@ -781,6 +781,11 @@ describe('lesson Q&A (S03_016, S03_017)', () => {
       expect(chat?.body.messages[1].content).toContain('When should I use named volumes?');
       expect(chat?.body.messages[1].content).toContain('Alpha Lesson');
       expect(chat?.body.messages[1].content).toContain('Learn DevOps to ship reliable systems at work.');
+      expect(chat?.body.messages[1].content).toContain('active lesson text');
+      expect(chat?.body.messages[1].content).toContain('Docker Compose Overview');
+      expect(chat?.body.messages[1].content).not.toContain('<style');
+      expect(chat?.body.messages[1].content).not.toContain('font-family');
+      expect(chat?.body.messages[1].content).not.toContain('<script');
       const after = snapshotTree(root);
       expect(after['.beez/qa/0001.json']).toBeDefined();
       delete after['.beez/qa/0001.json'];
@@ -844,6 +849,55 @@ describe('lesson Q&A (S03_016, S03_017)', () => {
         'And when would I use a bind mount instead?',
         '**Second answer** about mounts.',
       ]);
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('sends bounded lesson prose, not raw styled HTML, for Q&A and lesson checks', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      const lessonPath = join(workspaceDir(ctx, 'workspace'), 'lessons', '0001-alpha-lesson.html');
+      const original = readFileSync(lessonPath, 'utf8');
+      const hugeStyle = `<style>/* HUGE_STYLE_MARKER ${'s'.repeat(80000)} */</style>`;
+      const filler = `<p>${'fillerword '.repeat(3500)}TAIL_SHOULD_BE_CUT</p>`;
+      const bloated = original
+        .replace('</head>', `${hugeStyle}</head>`)
+        .replace('</body>', `${filler}</body>`);
+      writeFileSync(lessonPath, bloated);
+
+      const qa = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001/qa', {
+        method: 'POST',
+        body: { question: 'What does the lesson say about Compose?' },
+      });
+      expect(qa.status).toBe(200);
+      const qaChat = ctx.stub!.requests
+        .filter((request) => request.url === '/api/chat')
+        .find((request) => String(request.body.messages[0].content).includes('TASK: answerLessonQuestion'));
+      const qaPrompt = String(qaChat?.body.messages[1].content ?? '');
+      expect(qaPrompt).toContain('Alpha Lesson');
+      expect(qaPrompt).toContain('Docker Compose Overview');
+      expect(qaPrompt).not.toContain('HUGE_STYLE_MARKER');
+      expect(qaPrompt).not.toContain('TAIL_SHOULD_BE_CUT');
+      expect(qaPrompt).not.toContain('<style');
+      expect(qaPrompt.length).toBeLessThan(20000);
+
+      const quiz = await requestJson(ctx.app, '/v1/workspaces/workspace/quizzes', {
+        method: 'POST',
+        body: { type: 'lesson_check', lessonId: '0001' },
+      });
+      expect(quiz.status).toBe(201);
+      const quizChat = ctx.stub!.requests
+        .filter((request) => request.url === '/api/chat')
+        .find((request) => String(request.body.messages[0].content).includes('TASK: generateLessonCheckQuiz'));
+      const quizPrompt = String(quizChat?.body.messages[1].content ?? '');
+      expect(quizPrompt).toContain('Alpha Lesson');
+      expect(quizPrompt).toContain('Docker Compose Overview');
+      expect(quizPrompt).not.toContain('HUGE_STYLE_MARKER');
+      expect(quizPrompt).not.toContain('TAIL_SHOULD_BE_CUT');
+      expect(quizPrompt).not.toContain('<style');
+      expect(quizPrompt.length).toBeLessThan(15000);
     } finally {
       await ctx.cleanup();
     }

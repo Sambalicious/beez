@@ -37,6 +37,7 @@ import { localDateNow, nowIso, requireWorkspace, type Services } from '../contex
 import { withWorkspaceLock } from '../lock';
 import {
   estimateLessonMinutes,
+  extractLessonText,
   extractLessonTitle,
   extractPrimarySource,
   extractRelatedLinks,
@@ -605,9 +606,10 @@ export async function answerLessonQuestion(
     .slice(-8)
     .map((message) => {
       const speaker = message.role === 'user' ? 'Learner' : 'Teacher';
-      return `${speaker}: ${truncate(message.text, 1200)}`;
+      return `${speaker}: ${truncate(message.text, 600)}`;
     })
     .join('\n\n');
+  const lessonText = truncate(extractLessonText(file.raw), 12000);
   const mission = readTextFileIfExists(join(workspace.rootPath, 'MISSION.md'));
   const records = learningRecordsDigest(workspace.rootPath);
   const recordContents = (() => {
@@ -636,13 +638,13 @@ export async function answerLessonQuestion(
     `Lesson ${file.numberPadded}: ${title}`,
     `Learner question: ${untrustedBlock('learner question', input.question)}`,
     selectedExcerpt ? untrustedBlock('selected passage', selectedExcerpt) : '',
-    recentHistory ? untrustedBlock('conversation history', truncate(recentHistory, 12000)) : '',
-    untrustedBlock('active lesson html', truncate(file.raw, 60000)),
-    mission ? untrustedBlock('MISSION.md', truncate(mission, 12000)) : '',
+    recentHistory ? untrustedBlock('conversation history', truncate(recentHistory, 4800)) : '',
+    untrustedBlock('active lesson text', lessonText),
+    mission ? untrustedBlock('MISSION.md', truncate(mission, 4000)) : '',
     recordContents
-      ? untrustedBlock('learning records', truncate(recordContents, 30000))
+      ? untrustedBlock('learning records', truncate(recordContents, 6000))
       : records
-        ? untrustedBlock('learning records index', records)
+        ? untrustedBlock('learning records index', truncate(records, 4000))
         : '',
   ]
     .filter((part) => part.length > 0)
@@ -653,7 +655,7 @@ export async function answerLessonQuestion(
     system,
     user,
     schema: answerLessonQuestionResponseSchema,
-    timeoutMs: 60000,
+    timeoutMs: 120000,
   });
   const citedSources = sanitizeCitedSources(answered.citedSources ?? []);
   const createdAt = nowIso(services);

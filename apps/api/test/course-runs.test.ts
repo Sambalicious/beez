@@ -211,7 +211,7 @@ describe('whole-course Udemy runs', () => {
         stopRequested: false,
         lastError: {
           code: 'AI_UNAVAILABLE',
-          message: 'Ollama is not running. Start Ollama and try again.',
+          message: 'Ollama could not complete the request (HTTP 503): stub failure',
         },
       });
       const statePaused = JSON.parse(

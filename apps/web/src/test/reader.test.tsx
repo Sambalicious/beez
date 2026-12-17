@@ -271,7 +271,11 @@ describe('lesson reader', () => {
         const body = (await request.json()) as { question: string };
         expect(body.question).toBe('When should I use named volumes vs bind mounts?');
         if (qaCalls === 1) {
-          return apiError(503, 'AI_UNAVAILABLE', 'Ollama is not running. Start Ollama and try again.');
+          return apiError(
+            503,
+            'AI_UNAVAILABLE',
+            'Ollama took too long to respond. Try again with a shorter request or a smaller model.',
+          );
         }
         const answerMarkdown = 'Use **named volumes** for state Docker manages; bind mounts map a host path.';
         const citedSources = ['lessons/0010-docker-compose-fundamentals.html', 'MISSION.md'];
@@ -308,9 +312,14 @@ describe('lesson reader', () => {
 
     expect(
       await within(drawer).findByText(
-        'AI is offline. Start Ollama or check Settings to ask follow-up questions. You can keep reading and printing this lesson.',
+        'Ollama took too long to respond. Try again with a shorter request or a smaller model.',
       ),
     ).toBeInTheDocument();
+    expect(
+      within(drawer).queryByText(
+        'AI is offline. Start Ollama or check Settings to ask follow-up questions. You can keep reading and printing this lesson.',
+      ),
+    ).not.toBeInTheDocument();
     expect(textarea).toHaveValue('When should I use named volumes vs bind mounts?');
 
     await user.click(within(drawer).getByRole('button', { name: 'Ask' }));

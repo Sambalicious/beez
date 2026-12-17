@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { wrapUntrusted, truncate } from '../src/ai/prompts';
 import { parseJsonLoose } from '../src/ai/gateway';
 import { getProviderConfig } from '../src/ai/config';
+import { createProviderAdapter } from '../src/ai/providers';
 import { createTestContext, requestJson } from './helpers';
 
 interface CapturedRequest {
@@ -471,6 +472,58 @@ describe('AI provider selection and connection test (S04_012 - S04_016)', () => 
       );
     } finally {
       await ctx.cleanup();
+    }
+  });
+});
+
+describe('Ollama chat failure reporting', () => {
+  it('reports context-length HTTP errors and timeouts without claiming Ollama is not running', async () => {
+    const stub = new ProviderStub();
+    const url = await stub.start();
+    let slow: Server | null = null;
+    const messages = [{ role: 'user' as const, content: 'Hello' }];
+    try {
+      stub.onRequest(() => ({
+        status: 400,
+        body: {
+          error:
+            'the prompt is longer than the context length currently available to the model; shorten the prompt, adjust the context length in settings, or use a model with a longer context length',
+        },
+      }));
+      const adapter = createProviderAdapter('ollama', { OLLAMA_BASE_URL: url });
+      await expect(adapter.chat(messages, { timeoutMs: 1000, jsonMode: true })).rejects.toMatchObject({
+        name: 'AiUnavailableError',
+        message: 'The prompt is too long for Ollama. Shorten the lesson or request and try again.',
+      });
+
+      stub.onRequest(() => ({ status: 500, body: { error: 'failed to load model weights' } }));
+      await expect(adapter.chat(messages, { timeoutMs: 1000, jsonMode: true })).rejects.toThrow(
+        'Ollama could not complete the request (HTTP 500): failed to load model weights',
+      );
+
+      slow = createServer((_req, _res) => {
+        // Deliberately never responds so the abort timeout fires.
+      });
+      await new Promise<void>((resolve) => slow?.listen(0, '127.0.0.1', () => resolve()));
+      const address = slow.address();
+      const slowPort = typeof address === 'object' && address ? address.port : 0;
+      const slowAdapter = createProviderAdapter('ollama', {
+        OLLAMA_BASE_URL: `http://127.0.0.1:${slowPort}`,
+      });
+      await expect(
+        slowAdapter.chat(messages, { timeoutMs: 30, jsonMode: true }),
+      ).rejects.toThrow(
+        'Ollama took too long to respond. Try again with a shorter request or a smaller model.',
+      );
+    } finally {
+      if (slow) {
+        const server = slow;
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve());
+          server.closeAllConnections?.();
+        });
+      }
+      await stub.stop();
     }
   });
 });

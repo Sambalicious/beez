@@ -433,7 +433,7 @@ export async function createQuiz(
           raw = '';
         }
         lessonExcerpts.push(
-          `## Lesson ${String(row.number_padded)}: ${String(row.title)}\n${truncate(extractLessonText(raw), 8000)}`,
+          `## Lesson ${String(row.number_padded)}: ${String(row.title)}\n${truncate(extractLessonText(raw), 6000)}`,
         );
       }
       const reviewText = matchingReviews
@@ -457,7 +457,7 @@ export async function createQuiz(
         `Topic: ${untrustedBlock('topic', topicTag)}`,
         reviewText ? untrustedBlock('review items for this topic', truncate(reviewText, 12000)) : '',
         lessonExcerpts.length > 0
-          ? untrustedBlock('lesson excerpts for this topic', truncate(lessonExcerpts.join('\n\n'), 30000))
+          ? untrustedBlock('lesson excerpts for this topic', truncate(lessonExcerpts.join('\n\n'), 18000))
           : '',
       ]
         .filter((part) => part.length > 0)
@@ -467,7 +467,7 @@ export async function createQuiz(
         system,
         user,
         schema: generatedQuizSchema,
-        timeoutMs: 60000,
+        timeoutMs: 90000,
         validate: generatedQuizIssues,
         fallback: fallbackQuiz,
       });
@@ -515,14 +515,14 @@ export async function createQuiz(
     ].join('\n');
     const user = [
       `Lesson ${lessonId}: ${lessonTitle}`,
-      untrustedBlock('lesson html', truncate(lessonFile.raw, 60000)),
+      untrustedBlock('lesson text', truncate(extractLessonText(lessonFile.raw), 12000)),
     ].join('\n\n');
     const generated = await services.gateway.generateStructured({
       task: 'generateLessonCheckQuiz',
       system,
       user,
       schema: generatedQuizSchema,
-      timeoutMs: 60000,
+      timeoutMs: 90000,
       validate: generatedQuizIssues,
       fallback: fallbackQuiz,
     });

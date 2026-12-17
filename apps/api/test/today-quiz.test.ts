@@ -917,6 +917,10 @@ describe('Quiz completion, learning records, and session log (S03_001 - S03_007)
       expect(quiz.questions).toHaveLength(3);
       const chat = ctx.stub!.requests.filter((request) => request.url === '/api/chat').at(-1);
       expect(chat?.body.messages[0].content).toContain('TASK: generateLessonCheckQuiz');
+      expect(chat?.body.messages[1].content).toContain('lesson text');
+      expect(chat?.body.messages[1].content).toContain('Docker Compose Overview');
+      expect(chat?.body.messages[1].content).not.toContain('<style');
+      expect(chat?.body.messages[1].content).not.toContain('font-family');
 
       ctx.stub!.grade = { verdict: 'nailed', feedback: 'Good.', reExplanation: null };
       const a1 = await requestJson(ctx.app, `/v1/workspaces/workspace/quizzes/${quiz.id}/answers`, {

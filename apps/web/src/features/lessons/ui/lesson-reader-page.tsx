@@ -202,7 +202,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
       setSelectedText(null);
       return true;
     } catch (error) {
-      if (isApiError(error, 'AI_UNAVAILABLE')) {
+      if (isApiError(error, 'AI_UNAVAILABLE') && offline) {
         setQaError(copy('reader.qa.offline'));
       } else {
         setQaError(errorMessage(error, 'Could not get an answer. Try again.'));

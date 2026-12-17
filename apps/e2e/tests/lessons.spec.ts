@@ -348,7 +348,9 @@ test('whole-course run pauses on a failed section and retries from the lesson li
 
   await expect(page.getByText('Paused', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Paused at section 1 of 2: HTML Foundations')).toBeVisible();
-  await expect(page.getByText('Ollama is not running. Start Ollama and try again.')).toBeVisible();
+  await expect(
+    page.getByText('Ollama could not complete the request (HTTP 503): forced 503 for generateLesson'),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry section', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue to next section', exact: true })).toBeVisible();
   expect((await listLessons(ws.id)).map((lesson) => lesson.id)).not.toContain('0011');

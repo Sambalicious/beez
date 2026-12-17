@@ -99,6 +99,24 @@ function unavailableDetail(id: AiProviderId): string {
   return 'Could not reach the OpenAI-compatible endpoint. Check OPENAI_BASE_URL, OPENAI_API_KEY, and network access.';
 }
 
+function ollamaChatErrorMessage(status: number, rawBody: string): string {
+  let detail = '';
+  try {
+    const parsed = JSON.parse(rawBody) as { error?: unknown };
+    if (typeof parsed.error === 'string') detail = parsed.error.trim();
+  } catch {
+    // Non-JSON error bodies still get a status-specific message.
+  }
+  if (/context length|too long|exceeds.*context/i.test(detail)) {
+    return 'The prompt is too long for Ollama. Shorten the lesson or request and try again.';
+  }
+  if (detail) {
+    const clipped = detail.length > 240 ? `${detail.slice(0, 240)}...` : detail;
+    return `Ollama could not complete the request (HTTP ${status}): ${clipped}`;
+  }
+  return `Ollama could not complete the request (HTTP ${status}). Check the Ollama logs and try again.`;
+}
+
 async function timedCheck(
   id: AiProviderId,
   model: string,
@@ -237,11 +255,23 @@ export function createProviderAdapter(id: AiProviderId, env: EnvMap): AiProvider
             }),
             signal: AbortSignal.timeout(options.timeoutMs),
           });
-        } catch {
+        } catch (error) {
+          if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+            throw new AiUnavailableError(
+              'ollama',
+              'Ollama took too long to respond. Try again with a shorter request or a smaller model.',
+            );
+          }
           throw new AiUnavailableError('ollama', unavailableDetail('ollama'));
         }
         if (!response.ok) {
-          throw new AiUnavailableError('ollama', unavailableDetail('ollama'));
+          let errorBody: string;
+          try {
+            errorBody = await readCappedText(response);
+          } catch {
+            errorBody = '';
+          }
+          throw new AiUnavailableError('ollama', ollamaChatErrorMessage(response.status, errorBody));
         }
         let body: { message?: { content?: unknown } };
         try {
