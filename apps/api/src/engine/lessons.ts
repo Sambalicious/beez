@@ -24,6 +24,7 @@ import {
   type LessonSummary,
   type ListLessonsResponse,
 } from '@beez/contracts';
+import { AI_TIMEOUTS } from '../ai/timeouts';
 import { AppError, diskWriteError } from '../errors';
 import { atomicWriteFileSync, ensureDirSync } from '../fs-utils';
 import {
@@ -396,7 +397,7 @@ export async function generateLesson(
       schema: generateLessonPlanSchema,
       jsonSchema: lessonPlanJsonSchema(),
       temperature: 0.3,
-      timeoutMs: 120000,
+      timeoutMs: AI_TIMEOUTS.lessonPlan,
       validate: (value) => {
         const issues = lessonPlanIssues(value, planFocus);
         // In course mode the primary source is replaced with the canonical Udemy course below.
@@ -423,7 +424,7 @@ export async function generateLesson(
         schema,
         jsonSchema,
         temperature: 0.3,
-        timeoutMs: 90000,
+        timeoutMs: AI_TIMEOUTS.lessonSection,
         validate: (value) => lessonSectionIssues(spec.role, plan.workedExample.kind, value, allowedNumbers),
         fallback: (value) => value,
       });
@@ -446,7 +447,7 @@ export async function generateLesson(
         schema: lessonConceptOutlineSchema,
         jsonSchema: lessonConceptOutlineJsonSchema(),
         temperature: 0.3,
-        timeoutMs: 60000,
+        timeoutMs: AI_TIMEOUTS.lessonOutline,
         validate: (value) => lessonConceptOutlineIssues(value, allowedNumbers),
         fallback: (value) => value,
       });
@@ -655,7 +656,7 @@ export async function answerLessonQuestion(
     system,
     user,
     schema: answerLessonQuestionResponseSchema,
-    timeoutMs: 120000,
+    timeoutMs: AI_TIMEOUTS.lessonQa,
   });
   const citedSources = sanitizeCitedSources(answered.citedSources ?? []);
   const createdAt = nowIso(services);

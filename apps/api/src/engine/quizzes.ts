@@ -16,6 +16,7 @@ import {
   type SubmitAnswerRequest,
   type SubmitAnswerResponse,
 } from '@beez/contracts';
+import { AI_TIMEOUTS } from '../ai/timeouts';
 import { AppError, validationError } from '../errors';
 import { atomicWriteFileSync, ensureDirSync } from '../fs-utils';
 import { addLocalDays } from '../dates';
@@ -329,7 +330,7 @@ export async function createQuiz(
         system,
         user,
         schema: generatedQuizSchema,
-        timeoutMs: 60000,
+        timeoutMs: AI_TIMEOUTS.dailyRecallQuiz,
         validate: generatedQuizIssues,
         fallback: fallbackQuiz,
       });
@@ -467,7 +468,7 @@ export async function createQuiz(
         system,
         user,
         schema: generatedQuizSchema,
-        timeoutMs: 90000,
+        timeoutMs: AI_TIMEOUTS.topicDrillQuiz,
         validate: generatedQuizIssues,
         fallback: fallbackQuiz,
       });
@@ -522,7 +523,7 @@ export async function createQuiz(
       system,
       user,
       schema: generatedQuizSchema,
-      timeoutMs: 90000,
+      timeoutMs: AI_TIMEOUTS.lessonCheckQuiz,
       validate: generatedQuizIssues,
       fallback: fallbackQuiz,
     });
@@ -743,7 +744,7 @@ export async function submitAnswer(
         system,
         user: userParts.join('\n\n'),
         schema: gradeAnswerResponseSchema,
-        timeoutMs: 60000,
+        timeoutMs: AI_TIMEOUTS.gradeAnswer,
       });
       verdict = graded.verdict;
       feedback =
@@ -996,7 +997,7 @@ export async function completeQuiz(
           system,
           user,
           schema: evaluateLearningRecordResponseSchema,
-          timeoutMs: 60000,
+          timeoutMs: AI_TIMEOUTS.evaluateLearningRecord,
         });
       } catch (cause) {
         if (!(cause instanceof AppError)) throw cause;

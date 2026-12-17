@@ -6,6 +6,7 @@ import { wrapUntrusted, truncate } from '../src/ai/prompts';
 import { parseJsonLoose } from '../src/ai/gateway';
 import { getProviderConfig } from '../src/ai/config';
 import { createProviderAdapter } from '../src/ai/providers';
+import { AI_TIMEOUTS } from '../src/ai/timeouts';
 import { createTestContext, requestJson } from './helpers';
 
 interface CapturedRequest {
@@ -586,5 +587,12 @@ describe('AI gateway structured output reliability (S01_006, S02_016)', () => {
     expect(wrapped).toContain('[removed delimiter]');
     expect(truncate('abcdef', 3)).toBe('abc\n[truncated]');
     expect(truncate('abc', 3)).toBe('abc');
+  });
+
+  it('keeps local AI timeouts long enough for cold model loading and quiz repair', () => {
+    expect(AI_TIMEOUTS.lessonCheckQuiz).toBeGreaterThanOrEqual(240_000);
+    expect(AI_TIMEOUTS.topicDrillQuiz).toBeGreaterThanOrEqual(240_000);
+    expect(AI_TIMEOUTS.dailyRecallQuiz).toBeGreaterThanOrEqual(120_000);
+    expect(AI_TIMEOUTS.lessonQa).toBeGreaterThanOrEqual(180_000);
   });
 });

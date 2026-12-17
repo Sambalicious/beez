@@ -26,6 +26,7 @@ import {
   type WorkspaceDetail,
   type WorkspaceSummary,
 } from '@beez/contracts';
+import { AI_TIMEOUTS } from '../ai/timeouts';
 import { AppError, diskWriteError, validationError } from '../errors';
 import { ensureDirSync, randomToken } from '../fs-utils';
 import { renderMission } from '../parsers/mission';
@@ -481,7 +482,7 @@ export async function refineMission(
     system,
     user,
     schema: refineMissionResponseSchema,
-    timeoutMs: 60000,
+    timeoutMs: AI_TIMEOUTS.refineMission,
   });
   return result;
 }
