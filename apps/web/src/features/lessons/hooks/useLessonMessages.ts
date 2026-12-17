@@ -7,13 +7,29 @@ interface LessonMessageHandlers {
   onReference: (path: string) => void;
   onExternal: (url: string) => void;
   onBlocked: () => void;
+  onSelection?: (text: string) => void;
+  onScroll?: (y: number) => void;
 }
 
-function readNavigateHref(data: unknown): string | null {
+type LessonFrameMessage =
+  | { type: 'navigate'; href: string }
+  | { type: 'selection'; text: string }
+  | { type: 'scroll'; y: number };
+
+function readFrameMessage(data: unknown): LessonFrameMessage | null {
   if (typeof data !== 'object' || data === null) return null;
   const record = data as Record<string, unknown>;
-  if (record.type !== 'beez:navigate' || typeof record.href !== 'string') return null;
-  return record.href;
+  if (record.type === 'beez:navigate' && typeof record.href === 'string') {
+    return { type: 'navigate', href: record.href };
+  }
+  if (record.type === 'beez:selection' && typeof record.text === 'string') {
+    const text = record.text.replace(/\s+/g, ' ').trim().slice(0, 1200);
+    return text.length > 0 ? { type: 'selection', text } : null;
+  }
+  if (record.type === 'beez:scroll' && typeof record.y === 'number' && Number.isFinite(record.y)) {
+    return { type: 'scroll', y: Math.max(0, Math.round(record.y)) };
+  }
+  return null;
 }
 
 /** Synchronizes with window message events posted by the sandboxed lesson iframe. */
@@ -23,14 +39,24 @@ export function useLessonMessages({
   onReference,
   onExternal,
   onBlocked,
+  onSelection,
+  onScroll,
 }: LessonMessageHandlers): void {
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const frameWindow = iframeRef.current?.contentWindow;
       if (!frameWindow || event.source !== frameWindow) return;
-      const href = readNavigateHref(event.data);
-      if (href === null) return;
-      const target = resolveLessonLink(href);
+      const message = readFrameMessage(event.data);
+      if (!message) return;
+      if (message.type === 'selection') {
+        onSelection?.(message.text);
+        return;
+      }
+      if (message.type === 'scroll') {
+        onScroll?.(message.y);
+        return;
+      }
+      const target = resolveLessonLink(message.href);
       if (target.kind === 'lesson') onLesson(target.lessonId);
       else if (target.kind === 'reference') onReference(target.path);
       else if (target.kind === 'external') onExternal(target.url);
@@ -38,5 +64,5 @@ export function useLessonMessages({
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [iframeRef, onLesson, onReference, onExternal, onBlocked]);
+  }, [iframeRef, onLesson, onReference, onExternal, onBlocked, onSelection, onScroll]);
 }

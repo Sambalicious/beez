@@ -1,11 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CompleteQuizResponse, ReviewUpdateResult } from '@beez/contracts';
+import type { CompleteQuizResponse, LessonQaMessage, ReviewUpdateResult } from '@beez/contracts';
 import { atomicWriteFileSync, ensureDirSync } from './fs-utils';
 import type { SessionEntry } from './db';
 
 export type StoredQuizQuestionKind = 'free_text' | 'mcq';
-export type StoredQuizType = 'daily_recall' | 'spaced_review' | 'lesson_check';
+export type StoredQuizType = 'daily_recall' | 'spaced_review' | 'lesson_check' | 'topic_drill';
 
 export interface StoredQuizQuestion {
   id: string;
@@ -39,6 +39,7 @@ export interface StoredQuiz {
   date: string;
   status: 'in_progress' | 'completed';
   lessonId: string | null;
+  topicTag: string | null;
   sourceSessionDate: string | null;
   questions: StoredQuizQuestion[];
   attempts: StoredQuizAttempt[];
@@ -128,6 +129,7 @@ export function readQuiz(rootPath: string, quizId: string): StoredQuiz | null {
       date: String(candidate.date ?? ''),
       status: candidate.status === 'completed' ? 'completed' : 'in_progress',
       lessonId: candidate.lessonId ?? null,
+      topicTag: typeof candidate.topicTag === 'string' ? candidate.topicTag : null,
       sourceSessionDate: candidate.sourceSessionDate ?? null,
       questions: candidate.questions,
       attempts: Array.isArray(candidate.attempts) ? candidate.attempts : [],
@@ -174,6 +176,67 @@ export function findInProgressQuiz(
     }
   }
   return null;
+}
+
+function qaThreadPath(rootPath: string, lessonId: string): string {
+  return join(rootPath, '.beez', 'qa', `${lessonId}.json`);
+}
+
+export function readLessonQaMessages(rootPath: string, lessonId: string): LessonQaMessage[] {
+  const filePath = qaThreadPath(rootPath, lessonId);
+  if (!existsSync(filePath)) return [];
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object') return [];
+    const rawMessages = (parsed as { messages?: unknown }).messages;
+    if (!Array.isArray(rawMessages)) return [];
+    const messages: LessonQaMessage[] = [];
+    for (const item of rawMessages) {
+      if (!item || typeof item !== 'object') continue;
+      const record = item as Record<string, unknown>;
+      if (
+        typeof record.id !== 'string' ||
+        (record.role !== 'user' && record.role !== 'assistant') ||
+        typeof record.text !== 'string' ||
+        typeof record.createdAt !== 'string'
+      ) {
+        continue;
+      }
+      messages.push({
+        id: record.id,
+        role: record.role,
+        text: record.text,
+        citedSources: Array.isArray(record.citedSources)
+          ? record.citedSources.filter((source): source is string => typeof source === 'string')
+          : [],
+        selectedExcerpt: typeof record.selectedExcerpt === 'string' ? record.selectedExcerpt : null,
+        createdAt: record.createdAt,
+      });
+    }
+    return messages;
+  } catch {
+    return [];
+  }
+}
+
+export function writeLessonQaMessages(
+  rootPath: string,
+  lessonId: string,
+  messages: LessonQaMessage[],
+): void {
+  ensureDirSync(join(rootPath, '.beez', 'qa'));
+  atomicWriteFileSync(
+    qaThreadPath(rootPath, lessonId),
+    `${JSON.stringify({ lessonId, messages }, null, 2)}\n`,
+  );
+}
+
+export function removeLessonQaThread(rootPath: string, lessonId: string): void {
+  try {
+    rmSync(qaThreadPath(rootPath, lessonId), { force: true });
+  } catch {
+    // A stale app-owned thread file is harmless; the lesson file is the source of truth.
+  }
 }
 
 export function readTextFileIfExists(filePath: string): string {

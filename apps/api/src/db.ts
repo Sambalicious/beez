@@ -12,7 +12,7 @@ import type { WorkspaceCounts } from '@beez/contracts';
 import { ensureDirSync } from './fs-utils';
 import { extractRetrievalPrompt, parseReview } from './parsers/review';
 import { parseNotesSessionLog } from './parsers/notes';
-import { estimateLessonMinutes, extractLessonTitle } from './parsers/lessons';
+import { estimateLessonMinutes, extractLessonText, extractLessonTitle } from './parsers/lessons';
 import { parseLearningRecordFile } from './parsers/learning-records';
 import { classifyTopic, lookupOverride, type TopicOverrides } from './parsers/topic';
 
@@ -104,6 +104,14 @@ CREATE TABLE IF NOT EXISTS session_logs (
   summary_text TEXT NOT NULL,
   source TEXT NOT NULL,
   PRIMARY KEY (workspace_id, date_iso, source)
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
+  workspace_id UNINDEXED,
+  kind UNINDEXED,
+  path UNINDEXED,
+  title UNINDEXED,
+  body,
+  tokenize = 'unicode61 remove_diacritics 2'
 );
 `;
 
@@ -220,10 +228,16 @@ export function touchWorkspace(db: Db, workspaceId: string, nowIso: string): voi
 }
 
 export function deleteWorkspaceRows(db: Db, workspaceId: string): void {
-  for (const table of ['review_items', 'lessons', 'learning_records', 'session_logs']) {
+  for (const table of ['review_items', 'lessons', 'learning_records', 'session_logs', 'search_index']) {
     db.prepare(`DELETE FROM ${table} WHERE workspace_id = ?`).run(workspaceId);
   }
   db.prepare('DELETE FROM workspaces WHERE id = ?').run(workspaceId);
+}
+
+function markdownHeading(content: string): string | null {
+  const match = content.match(/^#\s+(.+)$/m);
+  const heading = match?.[1]?.replace(/\s+/g, ' ').trim();
+  return heading || null;
 }
 
 export function detectGlossaryPath(rootPath: string): string | null {
@@ -315,6 +329,10 @@ export function indexWorkspaceContent(
   db.prepare('DELETE FROM lessons WHERE workspace_id = ?').run(workspaceId);
   db.prepare('DELETE FROM learning_records WHERE workspace_id = ?').run(workspaceId);
   db.prepare('DELETE FROM session_logs WHERE workspace_id = ?').run(workspaceId);
+  db.prepare('DELETE FROM search_index WHERE workspace_id = ?').run(workspaceId);
+  const insertSearch = db.prepare(
+    'INSERT INTO search_index (workspace_id, kind, path, title, body) VALUES (?, ?, ?, ?, ?)',
+  );
 
   // REVIEW.md
   const reviewPath = join(rootPath, 'REVIEW.md');
@@ -394,6 +412,7 @@ export function indexWorkspaceContent(
         stat.size,
         estimateLessonMinutes(raw),
       );
+      insertSearch.run(workspaceId, 'lesson', `lessons/${name}`, title, extractLessonText(raw));
     }
   }
 
@@ -445,7 +464,41 @@ export function indexWorkspaceContent(
         topicTag,
         'active',
       );
+      insertSearch.run(workspaceId, 'learning_record', `learning-records/${name}`, parsed.title, content);
     }
+  }
+
+  // Searchable core and reference files.
+  const indexSearchFile = (kind: 'core' | 'reference', relPath: string): void => {
+    const absolute = join(rootPath, ...relPath.split('/'));
+    let stat;
+    try {
+      stat = lstatSync(absolute);
+    } catch {
+      return;
+    }
+    if (!stat.isFile()) return;
+    let content: string;
+    try {
+      content = readFileSync(absolute, 'utf8');
+    } catch {
+      return;
+    }
+    const title = markdownHeading(content) ?? relPath.split('/').at(-1) ?? relPath;
+    insertSearch.run(workspaceId, kind, relPath, title, content);
+  };
+  for (const coreName of ['MISSION.md', 'NOTES.md', 'RESOURCES.md', 'REVIEW.md', 'GLOSSARY.md']) {
+    indexSearchFile('core', coreName);
+  }
+  const referenceDir = join(rootPath, 'reference');
+  if (existsSync(referenceDir)) {
+    let names: string[];
+    try {
+      names = readdirSync(referenceDir).filter((name) => !name.startsWith('.'));
+    } catch {
+      names = [];
+    }
+    for (const name of names) indexSearchFile('reference', `reference/${name}`);
   }
 
   // session logs: NOTES.md + .beez/sessions.json

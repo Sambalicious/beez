@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom';
-import { Menu } from 'lucide-react';
-import { ARIA, LABEL } from '../../shared/copy/copy';
+import { Menu, Search } from 'lucide-react';
+import { ARIA, copy, LABEL } from '../../shared/copy/copy';
 import { useFocusMainHeadingOnRouteChange } from '../../shared/hooks/useFocusMainHeading';
 import { IconButton } from '../../shared/ui/icon-button';
 import { SideDrawer } from '../../shared/ui/dialog';
@@ -9,6 +9,7 @@ import { ThemeToggle } from '../../shared/ui/theme-toggle';
 import { FullscreenToggle } from '../../shared/ui/fullscreen-toggle';
 import { useWorkspaces } from '../../features/workspaces/hooks/useWorkspaces';
 import { useActiveWorkspaceId, setActiveWorkspaceId } from '../../features/workspaces/hooks/useActiveWorkspace';
+import { SearchPalette } from '../../features/search/ui/search-palette';
 import { AiStatusPill } from './ai-status-pill';
 import { ShellNav } from './shell-nav';
 
@@ -18,8 +19,20 @@ export function AppShell() {
   const storedActiveId = useActiveWorkspaceId();
   const workspacesQuery = useWorkspaces();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useFocusMainHeadingOnRouteChange(location.pathname);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.key.toLowerCase() !== 'k') return;
+      if (!event.metaKey && !event.ctrlKey) return;
+      event.preventDefault();
+      setSearchOpen(true);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const routeParams = matchPath('/w/:workspaceId/*', location.pathname)?.params;
   const currentWorkspaceId = routeParams?.workspaceId ?? storedActiveId;
@@ -46,6 +59,7 @@ export function AppShell() {
           currentWorkspaceId={currentWorkspaceId}
           onNavigate={() => setDrawerOpen(false)}
           onSwitchWorkspace={switchWorkspace}
+          onOpenSearch={() => setSearchOpen(true)}
         />
       </aside>
 
@@ -55,6 +69,9 @@ export function AppShell() {
             <Menu size={21} strokeWidth={2} aria-hidden="true" />
           </IconButton>
           <span className="type-body min-w-0 flex-1 truncate font-semibold">{topBarName}</span>
+          <IconButton label={copy('search.action')} onClick={() => setSearchOpen(true)}>
+            <Search size={19} strokeWidth={2} aria-hidden="true" />
+          </IconButton>
           <AiStatusPill />
           <FullscreenToggle />
           <ThemeToggle />
@@ -82,8 +99,11 @@ export function AppShell() {
           currentWorkspaceId={currentWorkspaceId}
           onNavigate={() => setDrawerOpen(false)}
           onSwitchWorkspace={switchWorkspace}
+          onOpenSearch={() => setSearchOpen(true)}
         />
       </SideDrawer>
+
+      <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} workspaceId={currentWorkspaceId ?? null} />
     </div>
   );
 }

@@ -298,7 +298,8 @@ export class StubOllama {
         ],
       });
     }
-    if (task === 'generateLessonCheckQuiz') {
+    if (task === 'generateLessonCheckQuiz' || task === 'generateTopicDrillQuiz') {
+      const sourceRef = task === 'generateTopicDrillQuiz' ? 'topic-practice' : 'lesson-0001';
       return JSON.stringify({
         questions: [
           {
@@ -306,7 +307,7 @@ export class StubOllama {
             kind: 'free_text',
             prompt: 'What is the purpose of the first lesson section?',
             expectedConcepts: ['primary source'],
-            sourceRef: 'lesson-0001',
+            sourceRef,
           },
           {
             id: 'q2',
@@ -315,14 +316,14 @@ export class StubOllama {
             expectedConcepts: ['relative links'],
             options: ['Install package now', 'Update system files', 'Remove broken links', 'Restart local host'],
             correctOptionIndex: 2,
-            sourceRef: 'lesson-0001',
+            sourceRef,
           },
           {
             id: 'q3',
             kind: 'free_text',
             prompt: 'What should you review next?',
             expectedConcepts: ['glossary'],
-            sourceRef: 'lesson-0001',
+            sourceRef,
           },
         ],
       });

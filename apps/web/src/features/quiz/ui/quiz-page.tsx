@@ -161,7 +161,7 @@ function QuizContent({
     );
   }
 
-  const modeLabel = quizModeLabel(quiz.type);
+  const modeLabel = quizModeLabel(quiz.type, quiz.topicTag);
   const progressPercent = total > 0 ? Math.round((answeredCount / total) * 100) : 0;
 
   const handleSubmit = () => {

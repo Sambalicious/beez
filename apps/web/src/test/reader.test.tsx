@@ -273,9 +273,27 @@ describe('lesson reader', () => {
         if (qaCalls === 1) {
           return apiError(503, 'AI_UNAVAILABLE', 'Ollama is not running. Start Ollama and try again.');
         }
+        const answerMarkdown = 'Use **named volumes** for state Docker manages; bind mounts map a host path.';
+        const citedSources = ['lessons/0010-docker-compose-fundamentals.html', 'MISSION.md'];
         return HttpResponse.json({
-          answerMarkdown: 'Use **named volumes** for state Docker manages; bind mounts map a host path.',
-          citedSources: ['lessons/0010-docker-compose-fundamentals.html', 'MISSION.md'],
+          answerMarkdown,
+          citedSources,
+          userMessage: {
+            id: 'qa_user_1',
+            role: 'user',
+            text: body.question,
+            citedSources: [],
+            selectedExcerpt: null,
+            createdAt: '2026-12-15T10:01:00.000Z',
+          },
+          assistantMessage: {
+            id: 'qa_assistant_1',
+            role: 'assistant',
+            text: answerMarkdown,
+            citedSources,
+            selectedExcerpt: null,
+            createdAt: '2026-12-15T10:01:01.000Z',
+          },
         });
       }),
     );

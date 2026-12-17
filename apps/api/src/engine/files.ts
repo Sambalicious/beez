@@ -9,11 +9,14 @@ import {
 import { basename, dirname, join } from 'node:path';
 import {
   LIMITS,
+  type CreateReviewItemRequest,
   type ListFilesResponse,
   type ListReviewsResponse,
   type ReadFileResponse,
   type ReviewItem,
+  type ReviewMutationResponse,
   type SaveFileResponse,
+  type UpdateReviewItemRequest,
   type WorkspaceFileEntry,
   type WorkspaceFileGroup,
 } from '@beez/contracts';
@@ -22,7 +25,14 @@ import { atomicWriteFileSync } from '../fs-utils';
 import { reindexWorkspace } from '../db';
 import { localDateNow, nowIso, requireWorkspace, type Services } from '../context';
 import { withWorkspaceLock } from '../lock';
-import { extractRetrievalPrompt, parseReview } from '../parsers/review';
+import {
+  extractRetrievalPrompt,
+  nextReviewItemNumber,
+  parseReview,
+  serializeReview,
+  type ReviewRow,
+} from '../parsers/review';
+import { addLocalDays } from '../dates';
 import { classifyTopic } from '../parsers/topic';
 import { readTextFileIfExists } from '../store';
 
@@ -243,34 +253,67 @@ export async function saveWorkspaceFile(
   });
 }
 
+function reviewItemFromRow(row: ReviewRow, localDate: string): ReviewItem {
+  const prompt = extractRetrievalPrompt(row.correction);
+  const isActive = row.stage !== 'retired';
+  return {
+    itemNumber: row.itemNumber,
+    correction: row.correction,
+    prompt,
+    sourceRef: row.sourceRef,
+    stage: row.stage,
+    nextReview: row.nextReview,
+    isDue: isActive && row.nextReview <= localDate,
+    isOverdue: isActive && row.nextReview < localDate,
+    misses: row.misses,
+    retiredOn: row.retiredOn,
+    topicTag: classifyTopic(`${prompt} ${row.correction}`),
+  };
+}
+
+function reviewNotFound(itemNumber: number): AppError {
+  return new AppError(
+    404,
+    'REVIEW_ITEM_NOT_FOUND',
+    `Review item #${itemNumber} was not found in REVIEW.md.`,
+    { itemNumber },
+  );
+}
+
+function normalizeOptionalText(value: string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function composeReviewCorrection(prompt: string, detail: string | null | undefined): string {
+  const normalizedPrompt = prompt.replace(/\s+/g, ' ').trim();
+  const normalizedDetail = normalizeOptionalText(detail)?.replace(/\s+/g, ' ') ?? null;
+  const ask = `Ask: "${normalizedPrompt.replace(/"/g, "'")}"`;
+  return normalizedDetail ? `${normalizedDetail} (${ask})` : ask;
+}
+
+function persistReviewDoc(
+  services: Services,
+  workspaceId: string,
+  rootPath: string,
+  doc: ReturnType<typeof parseReview>,
+): void {
+  atomicWriteFileSync(join(rootPath, 'REVIEW.md'), serializeReview(doc));
+  reindexWorkspace(services.db, workspaceId, { touch: true, nowIso: nowIso(services) });
+}
+
 export function listReviews(services: Services, workspaceId: string): ListReviewsResponse {
   const workspace = requireWorkspace(services, workspaceId);
   reindexWorkspace(services.db, workspaceId, { touch: false });
   const localDate = localDateNow(services);
   const content = readTextFileIfExists(join(workspace.rootPath, 'REVIEW.md'));
   const parsed = parseReview(content);
-  const toItem = (row: (typeof parsed.active)[number]): ReviewItem => {
-    const prompt = extractRetrievalPrompt(row.correction);
-    const isActive = row.stage !== 'retired';
-    return {
-      itemNumber: row.itemNumber,
-      correction: row.correction,
-      prompt,
-      sourceRef: row.sourceRef,
-      stage: row.stage,
-      nextReview: row.nextReview,
-      isDue: isActive && row.nextReview <= localDate,
-      isOverdue: isActive && row.nextReview < localDate,
-      misses: row.misses,
-      retiredOn: row.retiredOn,
-      topicTag: classifyTopic(`${prompt} ${row.correction}`),
-    };
-  };
   const active = parsed.active
-    .map(toItem)
+    .map((row) => reviewItemFromRow(row, localDate))
     .sort((a, b) => a.nextReview.localeCompare(b.nextReview) || a.itemNumber - b.itemNumber);
   const retired = parsed.retired
-    .map(toItem)
+    .map((row) => reviewItemFromRow(row, localDate))
     .sort((a, b) => {
       if (a.retiredOn === b.retiredOn) return a.itemNumber - b.itemNumber;
       if (a.retiredOn === null) return 1;
@@ -283,4 +326,97 @@ export function listReviews(services: Services, workspaceId: string): ListReview
     retired,
     parseWarnings: parsed.parseWarnings,
   };
+}
+
+export async function createReviewItem(
+  services: Services,
+  workspaceId: string,
+  input: CreateReviewItemRequest,
+): Promise<ReviewMutationResponse> {
+  return withWorkspaceLock(workspaceId, () => {
+    const workspace = requireWorkspace(services, workspaceId);
+    const localDate = localDateNow(services);
+    const reviewPath = join(workspace.rootPath, 'REVIEW.md');
+    const doc = parseReview(readTextFileIfExists(reviewPath));
+    const row: ReviewRow = {
+      itemNumber: nextReviewItemNumber(doc),
+      correction: composeReviewCorrection(input.prompt, input.correction),
+      sourceRef: normalizeOptionalText(input.sourceRef),
+      stage: '1d',
+      nextReview: addLocalDays(localDate, 1),
+      misses: 0,
+      retiredOn: null,
+    };
+    doc.active.push(row);
+    persistReviewDoc(services, workspaceId, workspace.rootPath, doc);
+    return { item: reviewItemFromRow(row, localDate) };
+  });
+}
+
+export async function updateReviewItem(
+  services: Services,
+  workspaceId: string,
+  itemNumber: number,
+  input: UpdateReviewItemRequest,
+): Promise<ReviewMutationResponse> {
+  return withWorkspaceLock(workspaceId, () => {
+    const workspace = requireWorkspace(services, workspaceId);
+    const localDate = localDateNow(services);
+    const reviewPath = join(workspace.rootPath, 'REVIEW.md');
+    const doc = parseReview(readTextFileIfExists(reviewPath));
+    const row =
+      doc.active.find((item) => item.itemNumber === itemNumber) ??
+      doc.retired.find((item) => item.itemNumber === itemNumber);
+    if (!row) throw reviewNotFound(itemNumber);
+    row.correction = composeReviewCorrection(input.prompt, input.correction);
+    row.sourceRef = normalizeOptionalText(input.sourceRef);
+    persistReviewDoc(services, workspaceId, workspace.rootPath, doc);
+    return { item: reviewItemFromRow(row, localDate) };
+  });
+}
+
+export async function retireReviewItem(
+  services: Services,
+  workspaceId: string,
+  itemNumber: number,
+): Promise<ReviewMutationResponse> {
+  return withWorkspaceLock(workspaceId, () => {
+    const workspace = requireWorkspace(services, workspaceId);
+    const localDate = localDateNow(services);
+    const reviewPath = join(workspace.rootPath, 'REVIEW.md');
+    const doc = parseReview(readTextFileIfExists(reviewPath));
+    let row = doc.active.find((item) => item.itemNumber === itemNumber);
+    if (row) {
+      doc.active = doc.active.filter((item) => item.itemNumber !== itemNumber);
+      row.stage = 'retired';
+      row.nextReview = 'retired';
+      row.retiredOn = localDate;
+      doc.retired = [...doc.retired.filter((item) => item.itemNumber !== itemNumber), row];
+      persistReviewDoc(services, workspaceId, workspace.rootPath, doc);
+      return { item: reviewItemFromRow(row, localDate) };
+    }
+    row = doc.retired.find((item) => item.itemNumber === itemNumber);
+    if (!row) throw reviewNotFound(itemNumber);
+    return { item: reviewItemFromRow(row, localDate) };
+  });
+}
+
+export async function resetReviewItem(
+  services: Services,
+  workspaceId: string,
+  itemNumber: number,
+): Promise<ReviewMutationResponse> {
+  return withWorkspaceLock(workspaceId, () => {
+    const workspace = requireWorkspace(services, workspaceId);
+    const localDate = localDateNow(services);
+    const reviewPath = join(workspace.rootPath, 'REVIEW.md');
+    const doc = parseReview(readTextFileIfExists(reviewPath));
+    const row = doc.active.find((item) => item.itemNumber === itemNumber);
+    if (!row) throw reviewNotFound(itemNumber);
+    row.stage = '1d';
+    row.nextReview = addLocalDays(localDate, 1);
+    row.retiredOn = null;
+    persistReviewDoc(services, workspaceId, workspace.rootPath, doc);
+    return { item: reviewItemFromRow(row, localDate) };
+  });
 }

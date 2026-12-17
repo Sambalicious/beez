@@ -8,6 +8,7 @@ import type {
   TodaySessionResponse,
 } from '@beez/contracts';
 import {
+  getLessonDbRows,
   getReviewDbRows,
   isLoggedSessionEntry,
   reindexWorkspace,
@@ -17,6 +18,7 @@ import { localDateFromIsoDateTime } from '../dates';
 import { requireWorkspace, localDateNow, nowIso, type Services } from '../context';
 import { withWorkspaceLock } from '../lock';
 import { parseNotesSessionLog } from '../parsers/notes';
+import { lessonSummaryFromRow } from './lessons';
 import {
   findInProgressQuiz,
   listQuizzes,
@@ -190,6 +192,10 @@ export async function computeToday(
     stage1.status !== 'active' &&
     stage2.status !== 'active' &&
     (stage1.status === 'completed' || stage2.status === 'completed');
+  const nextLessonRow = getLessonDbRows(services.db, workspace.id).find(
+    (row) => row.status !== 'quizzed',
+  );
+  const nextLesson = nextLessonRow ? lessonSummaryFromRow(nextLessonRow) : null;
 
   return {
     workspaceId: workspace.id,
@@ -199,6 +205,7 @@ export async function computeToday(
     stage2,
     stage3,
     allRequiredComplete,
+    nextLesson,
   };
 }
 

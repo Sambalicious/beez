@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { DashboardResponse, TopicMastery, TimelineEvent } from '@beez/contracts';
-import { Archive, Brain, CalendarClock, Clock, Flame } from 'lucide-react';
+import { Archive, Brain, CalendarClock, Clock, Flame, Sparkles } from 'lucide-react';
 import { ARIA, copy, LABEL, label, fill } from '../../../shared/copy/copy';
 import { errorMessage } from '../../../shared/errors';
 import { formatDate, formatPercent, pluralize } from '../../../shared/format';
+import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { EmptyState, ErrorPanel, PageHeading, SectionHeading } from '../../../shared/ui/states';
 import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { StatusChip } from '../../../shared/ui/status-chip';
+import { useAiStatus } from '../../ai/hooks/useAiStatus';
+import { useCreateQuiz } from '../../quiz/hooks/useCreateQuiz';
 import { useDashboard } from '../hooks/useDashboard';
 import { timelineHref } from '../domain/timeline-links';
 import { RECALL_STATUS_SPEC, TIMELINE_TYPE_SPEC } from './dashboard-presenters';
@@ -89,10 +92,31 @@ export function ProgressPage() {
 }
 
 function ProgressContent({ workspaceId, data }: { workspaceId: string; data: DashboardResponse }) {
+  const navigate = useNavigate();
+  const aiStatus = useAiStatus();
+  const createQuizMutation = useCreateQuiz();
+  const [practiceError, setPracticeError] = useState<string | null>(null);
   const todayPath = `/w/${workspaceId}/today`;
+  const offline = aiStatus.data?.available === false;
+  const pendingTopic =
+    createQuizMutation.isPending && createQuizMutation.variables?.body.type === 'topic_drill'
+      ? createQuizMutation.variables.body.topicTag ?? null
+      : null;
   const recall = RECALL_STATUS_SPEC[data.dailyRecall.status];
   const recallTone =
     recall.tone === 'success' ? 'success' : recall.tone === 'info' ? 'info' : recall.tone === 'danger' ? 'warning' : 'warning';
+
+  const practiceTopic = (topic: string) => {
+    if (offline || createQuizMutation.isPending) return;
+    setPracticeError(null);
+    createQuizMutation.mutate(
+      { workspaceId, body: { type: 'topic_drill', lessonId: null, topicTag: topic } },
+      {
+        onSuccess: (response) => navigate(`/w/${workspaceId}/quiz/${response.quiz.id}`),
+        onError: (error) => setPracticeError(errorMessage(error, copy('progress.practiceError'))),
+      },
+    );
+  };
 
   return (
     <div>
@@ -105,6 +129,7 @@ function ProgressContent({ workspaceId, data }: { workspaceId: string; data: Das
       </PageHeading>
 
       <div className="flex flex-col gap-5 md:gap-7">
+        {practiceError ? <AlertPanel tone="danger">{practiceError}</AlertPanel> : null}
         <div className="grid gap-4 md:grid-cols-2">
           <section className="card metric-card p-5" aria-labelledby="metric-streak">
             <div className="flex items-center gap-3">
@@ -188,7 +213,12 @@ function ProgressContent({ workspaceId, data }: { workspaceId: string; data: Das
         </div>
 
         <div className="grid gap-4 xl:grid-cols-2">
-          <MasterySection topics={data.topicMastery} />
+          <MasterySection
+            topics={data.topicMastery}
+            offline={offline}
+            pendingTopic={pendingTopic}
+            onPractice={practiceTopic}
+          />
           <TimelineSection workspaceId={workspaceId} events={data.timeline} />
         </div>
       </div>
@@ -225,7 +255,17 @@ function RecallCardBody({
   );
 }
 
-function MasterySection({ topics }: { topics: TopicMastery[] }) {
+function MasterySection({
+  topics,
+  offline,
+  pendingTopic,
+  onPractice,
+}: {
+  topics: TopicMastery[];
+  offline: boolean;
+  pendingTopic: string | null;
+  onPractice: (topic: string) => void;
+}) {
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? topics : topics.slice(0, INITIAL_TOPIC_LIMIT);
   const hasMore = topics.length > INITIAL_TOPIC_LIMIT;
@@ -262,9 +302,23 @@ function MasterySection({ topics }: { topics: TopicMastery[] }) {
                     style={{ transform: `scaleX(${percent / 100})` }}
                   />
                 </div>
-                <p className="type-label tabular m-0 mt-1.5 text-muted">
-                  {`${pluralize(topic.learningRecordsCount, 'learning record')} · ${pluralize(topic.lessonsCount, 'lesson')} · ${topic.retiredReviewsCount} retired · ${topic.activeReviewsCount} active`}
-                </p>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="type-label tabular m-0 text-muted">
+                    {`${pluralize(topic.learningRecordsCount, 'learning record')} · ${pluralize(topic.lessonsCount, 'lesson')} · ${topic.retiredReviewsCount} retired · ${topic.activeReviewsCount} active`}
+                  </p>
+                  <Button
+                    variant="secondary"
+                    className="min-h-[32px] shrink-0 px-3 py-1 text-[13px]"
+                    aria-label={`Practice this topic: ${topic.topic}`}
+                    title={offline ? copy('review.practiceOffline') : undefined}
+                    loading={pendingTopic === topic.topic}
+                    disabled={offline || (pendingTopic !== null && pendingTopic !== topic.topic)}
+                    onClick={() => onPractice(topic.topic)}
+                  >
+                    <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
+                    {copy('review.practice')}
+                  </Button>
+                </div>
               </li>
             );
           })}

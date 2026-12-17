@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IsoDateSchema, IsoDateTimeSchema } from './common';
+import { LessonSummarySchema } from './lessons';
 
 const ACTIVE_STAGES = ['1d', '3d', '7d'] as const;
 
@@ -90,6 +91,7 @@ export const TodaySessionResponseSchema = z.object({
   stage2: Stage2StateSchema,
   stage3: Stage3StateSchema,
   allRequiredComplete: z.boolean(),
+  nextLesson: LessonSummarySchema.nullable().optional(),
 });
 
 export const SkipStage3RequestSchema = z.object({

@@ -640,6 +640,53 @@ describe('lesson generation (S03_018 - S03_023)', () => {
     }
   });
 
+  it('steers a regenerated lesson with depth and a refinement note', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: {
+          topicFocus: 'GitHub Actions CI',
+          replaceLessonId: '0002',
+          depth: 'quick',
+          refinementNote: 'Use simpler bank transfer analogies',
+        },
+      });
+      expect(res.status).toBe(201);
+      const planRequest = ctx.stub!.requests.find(
+        (request) =>
+          request.url === '/api/chat' &&
+          String(request.body?.messages?.[0]?.content ?? '').includes('TASK: generateLesson'),
+      );
+      expect(planRequest?.body.messages[0].content).toContain('Depth target: quick');
+      expect(planRequest?.body.messages[1].content).toContain('Use simpler bank transfer analogies');
+      const sectionRequest = ctx.stub!.requests.find(
+        (request) =>
+          request.url === '/api/chat' &&
+          String(request.body?.messages?.[0]?.content ?? '').includes('TASK: generateLessonSection'),
+      );
+      expect(sectionRequest?.body.messages[0].content).toContain('Length target: short');
+      expect(sectionRequest?.body.messages[0].content).toContain('learner requested a revision');
+      const invalidDepth = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { topicFocus: 'GitHub Actions CI', replaceLessonId: '0002', depth: 'epic' },
+      });
+      expect(invalidDepth.status).toBe(400);
+      const longNote = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: {
+          topicFocus: 'GitHub Actions CI',
+          replaceLessonId: '0002',
+          refinementNote: 'x'.repeat(501),
+        },
+      });
+      expect(longNote.status).toBe(400);
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
   it('returns 404 before calling AI when replaceLessonId is missing', async () => {
     const ctx = await createTestContext({ withStub: true });
     try {
@@ -711,13 +758,22 @@ describe('lesson Q&A (S03_016, S03_017)', () => {
         body: { question: '  When should I use named volumes?  ' },
       });
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({
+      expect(res.body).toMatchObject({
         answerMarkdown: 'Use **named volumes** for persistent state.',
         citedSources: [
           'lessons/0001-alpha-lesson.html',
           'MISSION.md',
           'learning-records/0003-gap-record.md',
         ],
+        userMessage: {
+          role: 'user',
+          text: 'When should I use named volumes?',
+          selectedExcerpt: null,
+        },
+        assistantMessage: {
+          role: 'assistant',
+          text: 'Use **named volumes** for persistent state.',
+        },
       });
       const chat = ctx.stub!.requests.find((request) => request.url === '/api/chat');
       expect(chat?.body.messages[0].content).toContain('TASK: answerLessonQuestion');
@@ -725,7 +781,131 @@ describe('lesson Q&A (S03_016, S03_017)', () => {
       expect(chat?.body.messages[1].content).toContain('When should I use named volumes?');
       expect(chat?.body.messages[1].content).toContain('Alpha Lesson');
       expect(chat?.body.messages[1].content).toContain('Learn DevOps to ship reliable systems at work.');
-      expect(snapshotTree(root)).toEqual(before);
+      const after = snapshotTree(root);
+      expect(after['.beez/qa/0001.json']).toBeDefined();
+      delete after['.beez/qa/0001.json'];
+      expect(after).toEqual(before);
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('persists a multi-turn thread and sends recent turns plus the selected passage to the model', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      let calls = 0;
+      ctx.stub!.onChat = (_body, task) => {
+        if (task === 'answerLessonQuestion') {
+          calls += 1;
+          return JSON.stringify({
+            answerMarkdown: calls === 1 ? '**First answer** about volumes.' : '**Second answer** about mounts.',
+            citedSources: ['lessons/0001-alpha-lesson.html'],
+          });
+        }
+        return '{}';
+      };
+      const first = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001/qa', {
+        method: 'POST',
+        body: {
+          question: 'What does this paragraph mean?',
+          selectedExcerpt: 'Use named volumes for persistent state.',
+        },
+      });
+      expect(first.status).toBe(200);
+      expect(first.body.userMessage.selectedExcerpt).toBe('Use named volumes for persistent state.');
+
+      const second = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001/qa', {
+        method: 'POST',
+        body: { question: 'And when would I use a bind mount instead?' },
+      });
+      expect(second.status).toBe(200);
+
+      const qaRequests = ctx.stub!.requests.filter((request) => request.url === '/api/chat');
+      expect(qaRequests).toHaveLength(2);
+      expect(qaRequests[0]?.body.messages[1].content).toContain('selected passage');
+      expect(qaRequests[0]?.body.messages[1].content).toContain('Use named volumes for persistent state.');
+      expect(qaRequests[1]?.body.messages[1].content).toContain('conversation history');
+      expect(qaRequests[1]?.body.messages[1].content).toContain('What does this paragraph mean?');
+      expect(qaRequests[1]?.body.messages[1].content).toContain('**First answer** about volumes.');
+
+      const thread = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001/qa');
+      expect(thread.status).toBe(200);
+      expect(thread.body.lessonId).toBe('0001');
+      expect(thread.body.messages.map((message: any) => message.role)).toEqual([
+        'user',
+        'assistant',
+        'user',
+        'assistant',
+      ]);
+      expect(thread.body.messages.map((message: any) => message.text)).toEqual([
+        'What does this paragraph mean?',
+        '**First answer** about volumes.',
+        'And when would I use a bind mount instead?',
+        '**Second answer** about mounts.',
+      ]);
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('appends a saved teacher answer to NOTES.md and reports missing answers', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      const ask = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001/qa', {
+        method: 'POST',
+        body: { question: 'Why do volumes outlive containers?' },
+      });
+      expect(ask.status).toBe(200);
+      const messageId = ask.body.assistantMessage.id as string;
+      const saved = await requestJson(
+        ctx.app,
+        `/v1/workspaces/workspace/lessons/0001/qa/${messageId}/notes`,
+        { method: 'POST' },
+      );
+      expect(saved.status).toBe(200);
+      expect(saved.body).toEqual({ path: 'NOTES.md', appended: true });
+      const notes = readFileSync(join(workspaceDir(ctx, 'workspace'), 'NOTES.md'), 'utf8');
+      expect(notes).toContain('- Lesson 0001 Q&A: Why do volumes outlive containers?');
+      expect(notes).toContain('named volumes');
+
+      const missing = await requestJson(
+        ctx.app,
+        '/v1/workspaces/workspace/lessons/0001/qa/qa_missing123/notes',
+        { method: 'POST' },
+      );
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('QA_MESSAGE_NOT_FOUND');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('clears saved Q&A threads when a lesson is deleted or regenerated', async () => {
+    const ctx = await createTestContext({ withStub: true });
+    try {
+      await importFixture(ctx);
+      const root = workspaceDir(ctx, 'workspace');
+      await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001/qa', {
+        method: 'POST',
+        body: { question: 'First lesson question?' },
+      });
+      expect(existsSync(join(root, '.beez', 'qa', '0001.json'))).toBe(true);
+      await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0001', { method: 'DELETE' });
+      expect(existsSync(join(root, '.beez', 'qa', '0001.json'))).toBe(false);
+
+      await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0002/qa', {
+        method: 'POST',
+        body: { question: 'Second lesson question?' },
+      });
+      expect(existsSync(join(root, '.beez', 'qa', '0002.json'))).toBe(true);
+      const regenerated = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { topicFocus: 'GitHub Actions CI', replaceLessonId: '0002' },
+      });
+      expect(regenerated.status).toBe(201);
+      expect(existsSync(join(root, '.beez', 'qa', '0002.json'))).toBe(false);
     } finally {
       await ctx.cleanup();
     }

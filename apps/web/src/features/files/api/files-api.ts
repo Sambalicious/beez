@@ -1,9 +1,12 @@
 import type {
+  CreateReviewItemRequest,
   ListFilesResponse,
   ListReviewsResponse,
   ReadFileResponse,
+  ReviewMutationResponse,
   SaveFileRequest,
   SaveFileResponse,
+  UpdateReviewItemRequest,
 } from '@beez/contracts';
 import { apiFetch } from '../../../shared/api/client';
 
@@ -26,4 +29,34 @@ export function saveFile(workspaceId: string, body: SaveFileRequest): Promise<Sa
 
 export function listReviews(workspaceId: string, signal?: AbortSignal): Promise<ListReviewsResponse> {
   return apiFetch<ListReviewsResponse>(`${base(workspaceId)}/reviews`, { signal });
+}
+
+export function createReviewItem(
+  workspaceId: string,
+  body: CreateReviewItemRequest,
+): Promise<ReviewMutationResponse> {
+  return apiFetch<ReviewMutationResponse>(`${base(workspaceId)}/reviews`, { method: 'POST', body });
+}
+
+export function updateReviewItem(
+  workspaceId: string,
+  itemNumber: number,
+  body: UpdateReviewItemRequest,
+): Promise<ReviewMutationResponse> {
+  return apiFetch<ReviewMutationResponse>(`${base(workspaceId)}/reviews/${itemNumber}`, {
+    method: 'PATCH',
+    body,
+  });
+}
+
+export function retireReviewItem(workspaceId: string, itemNumber: number): Promise<ReviewMutationResponse> {
+  return apiFetch<ReviewMutationResponse>(`${base(workspaceId)}/reviews/${itemNumber}/retire`, {
+    method: 'POST',
+  });
+}
+
+export function resetReviewItem(workspaceId: string, itemNumber: number): Promise<ReviewMutationResponse> {
+  return apiFetch<ReviewMutationResponse>(`${base(workspaceId)}/reviews/${itemNumber}/reset`, {
+    method: 'POST',
+  });
 }

@@ -16,6 +16,9 @@ export const defaultHandlers = [
   http.get('*/v1/ai/status', () => HttpResponse.json(aiStatus())),
   http.get('*/v1/workspaces', () => HttpResponse.json({ workspaces: [] })),
   http.get('*/v1/workspaces/:workspaceId/lessons/course-run', () => HttpResponse.json({ run: null })),
+  http.get('*/v1/workspaces/:workspaceId/lessons/:lessonId/qa', ({ params }) =>
+    HttpResponse.json({ lessonId: params.lessonId, messages: [] }),
+  ),
 ];
 
 export const server = setupServer(...defaultHandlers);

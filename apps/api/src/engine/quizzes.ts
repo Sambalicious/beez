@@ -20,6 +20,7 @@ import { AppError, validationError } from '../errors';
 import { atomicWriteFileSync, ensureDirSync } from '../fs-utils';
 import { addLocalDays } from '../dates';
 import {
+  getLessonDbRows,
   getReviewDbRows,
   reindexWorkspace,
   getLearningRecordDbRows,
@@ -46,6 +47,7 @@ import {
 import { advanceRow, resetRow } from '../domain/review-schedule';
 import { renderMission, parseMission } from '../parsers/mission';
 import { slugify } from '../parsers/topic';
+import { extractLessonText } from '../parsers/lessons';
 import {
   findInProgressQuiz,
   listQuizzes,
@@ -112,6 +114,7 @@ export function toPublicQuiz(quiz: StoredQuiz): QuizDetail {
     date: quiz.date,
     status: quiz.status,
     lessonId: quiz.lessonId,
+    topicTag: quiz.topicTag ?? null,
     sourceSessionDate: quiz.sourceSessionDate,
     questions,
     answeredCount: quiz.attempts.length,
@@ -341,6 +344,7 @@ export async function createQuiz(
         date: localDate,
         status: 'in_progress',
         lessonId: null,
+        topicTag: null,
         sourceSessionDate: newest,
         questions,
         attempts: [],
@@ -385,6 +389,100 @@ export async function createQuiz(
         date: localDate,
         status: 'in_progress',
         lessonId: null,
+        topicTag: null,
+        sourceSessionDate: null,
+        questions,
+        attempts: [],
+        createdAt: now,
+        completedAt: null,
+        filesWritten: [],
+      };
+      writeQuiz(rootPath, quiz);
+      return { status: 201, body: { resumed: false, quiz: toPublicQuiz(quiz) } };
+    }
+
+    if (input.type === 'topic_drill') {
+      const topicTag = input.topicTag?.trim();
+      if (!topicTag) {
+        throw validationError({ topicTag: 'topicTag is required for topic_drill quizzes.' });
+      }
+      const existing = listQuizzes(rootPath).find(
+        (quiz) =>
+          quiz.type === 'topic_drill' &&
+          quiz.status === 'in_progress' &&
+          quiz.date === localDate &&
+          (quiz.topicTag ?? '').toLowerCase() === topicTag.toLowerCase(),
+      );
+      if (existing) return { status: 200, body: { resumed: true, quiz: toPublicQuiz(existing) } };
+
+      reindexWorkspace(services.db, workspaceId, { touch: false });
+      const topicKey = topicTag.toLowerCase();
+      const matchingLessons = getLessonDbRows(services.db, workspaceId).filter(
+        (row) => String(row.topic_tag).toLowerCase() === topicKey,
+      );
+      const matchingReviews = getReviewDbRows(services.db, workspaceId).filter(
+        (row) => row.topicTag.toLowerCase() === topicKey,
+      );
+      const lessonExcerpts: string[] = [];
+      for (const row of matchingLessons) {
+        const relPath = String(row.path);
+        let raw: string;
+        try {
+          raw = readFileSync(join(rootPath, ...relPath.split('/')), 'utf8');
+        } catch {
+          raw = '';
+        }
+        lessonExcerpts.push(
+          `## Lesson ${String(row.number_padded)}: ${String(row.title)}\n${truncate(extractLessonText(raw), 8000)}`,
+        );
+      }
+      const reviewText = matchingReviews
+        .map(
+          (row) =>
+            `- Prompt: ${row.prompt}\n  Correction: ${row.correction}\n  Stage: ${row.stage}; misses: ${row.misses}`,
+        )
+        .join('\n');
+      if (lessonExcerpts.length === 0 && reviewText.length === 0) {
+        throw new AppError(422, 'NO_TOPIC_MATERIAL', undefined, { topicTag });
+      }
+
+      const system = [
+        'Create 3 retrieval questions for a focused practice drill on one topic.',
+        'Ground every question strictly in the provided review items and lesson excerpts for that topic.',
+        'Use a mix of free_text and mcq questions. Keep questions concise and no-hints.',
+        'For mcq questions provide 3 to 5 options of nearly equal character length (within 15% of the mean), with no bold, italic, or numbering hints, and a zero-based correctOptionIndex.',
+        'Return JSON shape: {"questions":[{"id":string,"kind":"free_text"|"mcq","prompt":string,"expectedConcepts":string[],"options"?:string[],"correctOptionIndex"?:number,"sourceRef":string}]}.',
+      ].join('\n');
+      const user = [
+        `Topic: ${untrustedBlock('topic', topicTag)}`,
+        reviewText ? untrustedBlock('review items for this topic', truncate(reviewText, 12000)) : '',
+        lessonExcerpts.length > 0
+          ? untrustedBlock('lesson excerpts for this topic', truncate(lessonExcerpts.join('\n\n'), 30000))
+          : '',
+      ]
+        .filter((part) => part.length > 0)
+        .join('\n\n');
+      const generated = await services.gateway.generateStructured({
+        task: 'generateTopicDrillQuiz',
+        system,
+        user,
+        schema: generatedQuizSchema,
+        timeoutMs: 60000,
+        validate: generatedQuizIssues,
+        fallback: fallbackQuiz,
+      });
+      const questions = normalizeGeneratedQuestions(generated, {
+        type: 'lesson_check',
+        fallbackSourceRef: `topic-${slugify(topicTag, 40) || 'practice'}`,
+      });
+      const quiz: StoredQuiz = {
+        id: newQuizId(),
+        workspaceId,
+        type: 'topic_drill',
+        date: localDate,
+        status: 'in_progress',
+        lessonId: null,
+        topicTag,
         sourceSessionDate: null,
         questions,
         attempts: [],
@@ -439,6 +537,7 @@ export async function createQuiz(
       date: localDate,
       status: 'in_progress',
       lessonId,
+      topicTag: null,
       sourceSessionDate: null,
       questions,
       attempts: [],
@@ -816,6 +915,9 @@ function defaultRecordTitle(quiz: StoredQuiz, rootPath: string, localDate: strin
   if (quiz.type === 'lesson_check' && quiz.lessonId) {
     return lessonTitleFromFile(rootPath, quiz.lessonId);
   }
+  if (quiz.type === 'topic_drill') {
+    return `Topic drill: ${quiz.topicTag ?? 'practice'}`;
+  }
   if (quiz.type === 'daily_recall') {
     return `Daily recall ${quiz.sourceSessionDate ?? localDate}`;
   }
@@ -977,16 +1079,18 @@ export async function completeQuiz(
     const bullet =
       quiz.type === 'daily_recall'
         ? `Daily recall of ${quiz.sourceSessionDate ?? 'prior session'}: ${nailedCount} of ${totalCount} nailed.`
-        : quiz.type === 'spaced_review'
-          ? `REVIEW (${totalCount} questions): ${quiz.attempts
-              .map((attempt) => {
-                const question = quiz.questions.find((item) => item.id === attempt.questionId);
-                const label = question?.reviewItemNumber ? `#${question.reviewItemNumber}` : attempt.questionId;
-                const mark = attempt.verdict === 'nailed' ? 'nailed' : 'missed';
-                return `${label} ${mark}`;
-              })
-              .join(', ')}.`
-          : `Lesson check ${quiz.lessonId} (${lessonTitle}): ${nailedCount}/${totalCount} nailed.`;
+        : quiz.type === 'topic_drill'
+          ? `Topic drill (${quiz.topicTag ?? 'practice'}): ${nailedCount}/${totalCount} nailed.`
+          : quiz.type === 'spaced_review'
+            ? `REVIEW (${totalCount} questions): ${quiz.attempts
+                .map((attempt) => {
+                  const question = quiz.questions.find((item) => item.id === attempt.questionId);
+                  const label = question?.reviewItemNumber ? `#${question.reviewItemNumber}` : attempt.questionId;
+                  const mark = attempt.verdict === 'nailed' ? 'nailed' : 'missed';
+                  return `${label} ${mark}`;
+                })
+                .join(', ')}.`
+            : `Lesson check ${quiz.lessonId} (${lessonTitle}): ${nailedCount}/${totalCount} nailed.`;
     const notesPath = join(rootPath, 'NOTES.md');
     const notesContent = readTextFileIfExists(notesPath);
     const updatedNotes = appendSessionLog(notesContent, { date: localDate, bullets: [bullet] });

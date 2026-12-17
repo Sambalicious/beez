@@ -52,6 +52,25 @@ function countProseWords(node: Parse5ChildNode | Parse5ParentNode): number {
   return count;
 }
 
+function collectProseText(node: Parse5ChildNode | Parse5ParentNode, parts: string[]): void {
+  if (!('childNodes' in node)) return;
+  for (const child of node.childNodes) {
+    if (isElement(child)) {
+      if (!NON_PROSE_ELEMENTS.has(child.tagName.toLowerCase())) collectProseText(child, parts);
+    } else if (isTextNode(child)) {
+      const trimmed = child.value.replace(/\s+/g, ' ').trim();
+      if (trimmed) parts.push(trimmed);
+    }
+  }
+}
+
+/** Extracts visible lesson prose for the offline search index, skipping head, scripts, styles, and diagrams. */
+export function extractLessonText(rawHtml: string): string {
+  const parts: string[] = [];
+  collectProseText(parse(rawHtml), parts);
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 /** Estimates how long a lesson takes to read and complete, rounded up to whole minutes. */
 export function estimateLessonMinutes(rawHtml: string): number {
   const words = countProseWords(parse(rawHtml));
@@ -121,7 +140,7 @@ const DROPPED_ATTRIBUTES = new Set([
 const URL_ATTRIBUTES = new Set(['href', 'src', 'xlink:href', 'poster']);
 
 export const BRIDGE_SCRIPT =
-  '(function(){function f(e){var t=e.target;while(t&&t.nodeType===1&&t.tagName!=="A"){t=t.parentNode;}if(!t||t.tagName!=="A"){return;}var h=t.getAttribute("href");if(!h){return;}e.preventDefault();window.parent.postMessage({type:"beez:navigate",href:h},"*");}document.addEventListener("click",f,true);window.addEventListener("message",function(e){var d=e.data;if(!d){return;}if(d.type==="beez:print"){window.print();}else if(d.type==="beez:theme"&&document.documentElement.dataset.beezLesson==="1"&&(d.theme==="dark"||d.theme==="light")){document.documentElement.dataset.theme=d.theme;}});})();';
+  '(function(){function f(e){var t=e.target;while(t&&t.nodeType===1&&t.tagName!=="A"){t=t.parentNode;}if(!t||t.tagName!=="A"){return;}var h=t.getAttribute("href");if(!h){return;}e.preventDefault();window.parent.postMessage({type:"beez:navigate",href:h},"*");}function s(){var t=window.getSelection?String(window.getSelection()).trim():"";if(t){window.parent.postMessage({type:"beez:selection",text:t.slice(0,1200)},"*");}}var st=0;document.addEventListener("click",f,true);document.addEventListener("mouseup",function(){setTimeout(s,0);},true);document.addEventListener("keyup",function(e){if(e.shiftKey||e.key==="Shift"){setTimeout(s,0);}},true);window.addEventListener("scroll",function(){var n=Date.now();if(n-st<200){return;}st=n;window.parent.postMessage({type:"beez:scroll",y:Math.max(0,Math.round(window.scrollY))},"*");},false);window.addEventListener("message",function(e){var d=e.data;if(!d){return;}if(d.type==="beez:print"){window.print();}else if(d.type==="beez:theme"&&document.documentElement.dataset.beezLesson==="1"&&(d.theme==="dark"||d.theme==="light")){document.documentElement.dataset.theme=d.theme;}else if(d.type==="beez:scrollTo"&&typeof d.y==="number"){window.scrollTo(0,Math.max(0,d.y));}});})();';
 
 export const BRIDGE_SCRIPT_HASH = `sha256-${createHash('sha256').update(BRIDGE_SCRIPT).digest('base64')}`;
 

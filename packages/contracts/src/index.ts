@@ -4,5 +4,6 @@ export * from './today';
 export * from './quizzes';
 export * from './lessons';
 export * from './files';
+export * from './search';
 export * from './dashboard';
 export * from './ai';

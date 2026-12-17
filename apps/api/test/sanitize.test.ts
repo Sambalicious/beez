@@ -152,6 +152,8 @@ describe('lesson HTML sanitizer (SEC-002)', () => {
     expect(output).toContain('Legacy lesson');
     expect(output).toContain('Keep this body.');
     expect(output).toContain('Why does this work?');
+    expect(output).toContain('beez:selection');
+    expect(output).toContain('beez:scrollTo');
   });
 
   it('keeps the same bridge nonce for unchanged lesson content and changes it for different content', () => {

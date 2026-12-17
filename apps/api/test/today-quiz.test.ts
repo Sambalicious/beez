@@ -77,6 +77,7 @@ describe('Today session state machine (S02_001 - S02_011)', () => {
       });
       expect(today.body.stage3).toEqual({ status: 'unlocked', skippedAt: null, reason: null });
       expect(today.body.allRequiredComplete).toBe(false);
+      expect(today.body.nextLesson).toBeNull();
     } finally {
       await ctx.cleanup();
     }
@@ -115,6 +116,13 @@ describe('Today session state machine (S02_001 - S02_011)', () => {
         reason: 'Complete daily recall and due reviews before starting new material.',
       });
       expect(today.body.allRequiredComplete).toBe(false);
+      expect(today.body.nextLesson).toMatchObject({
+        id: '0001',
+        numberPadded: '0001',
+        title: 'Alpha Lesson',
+        status: 'saved',
+        estimatedMinutes: 1,
+      });
     } finally {
       await ctx.cleanup();
     }
@@ -975,6 +983,8 @@ describe('Quiz completion, learning records, and session log (S03_001 - S03_007)
       expect(evaluateRequest).toBeDefined();
       expect(evaluateRequest?.body.messages[1].content).toContain('<untrusted_workspace_data>');
       const notesSnapshot = notesAfter;
+      const todayAfter = await requestJson(ctx.app, '/v1/workspaces/workspace/today');
+      expect(todayAfter.body.nextLesson).toMatchObject({ id: '0002', title: 'No title' });
       const replay = await requestJson(ctx.app, `/v1/workspaces/workspace/quizzes/${quiz.id}/complete`, {
         method: 'POST',
         body: {},

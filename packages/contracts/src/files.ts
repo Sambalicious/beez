@@ -65,6 +65,22 @@ export const ListReviewsResponseSchema = z.object({
   parseWarnings: z.array(ParseWarningSchema),
 });
 
+export const CreateReviewItemRequestSchema = z.object({
+  prompt: z.string().trim().min(1).max(1000),
+  correction: z.string().trim().max(2000).nullable().optional(),
+  sourceRef: z.string().trim().max(200).nullable().optional(),
+});
+
+export const UpdateReviewItemRequestSchema = z.object({
+  prompt: z.string().trim().min(1).max(1000),
+  correction: z.string().trim().max(2000).nullable().optional(),
+  sourceRef: z.string().trim().max(200).nullable().optional(),
+});
+
+export const ReviewMutationResponseSchema = z.object({
+  item: ReviewItemSchema,
+});
+
 export type WorkspaceFileGroup = z.infer<typeof WorkspaceFileGroupSchema>;
 export type WorkspaceFileEntry = z.infer<typeof WorkspaceFileEntrySchema>;
 export type ListFilesResponse = z.infer<typeof ListFilesResponseSchema>;
@@ -74,3 +90,6 @@ export type SaveFileRequest = z.infer<typeof SaveFileRequestSchema>;
 export type SaveFileResponse = z.infer<typeof SaveFileResponseSchema>;
 export type ReviewItem = z.infer<typeof ReviewItemSchema>;
 export type ListReviewsResponse = z.infer<typeof ListReviewsResponseSchema>;
+export type CreateReviewItemRequest = z.infer<typeof CreateReviewItemRequestSchema>;
+export type UpdateReviewItemRequest = z.infer<typeof UpdateReviewItemRequestSchema>;
+export type ReviewMutationResponse = z.infer<typeof ReviewMutationResponseSchema>;

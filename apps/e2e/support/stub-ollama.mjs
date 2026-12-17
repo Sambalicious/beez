@@ -84,6 +84,7 @@ function detectTask(systemText, userText, allText) {
     'generateDailyRecallQuiz',
     'gradeAnswer',
     'generateLessonCheckQuiz',
+    'generateTopicDrillQuiz',
     'evaluateLearningRecord',
     'generateLessonOutline',
     'generateLessonSection',
@@ -224,6 +225,33 @@ function buildPayload(task, force, userText, systemText = '') {
             prompt: 'Why store pipeline secrets as encrypted repository secrets instead of plain YAML?',
             expectedConcepts: ['keep secrets out of source control'],
             sourceRef: 'lesson',
+          },
+        ],
+      };
+    }
+    case 'generateTopicDrillQuiz': {
+      return {
+        questions: [
+          {
+            id: 'q_drill_1',
+            kind: 'free_text',
+            prompt: 'Explain the core idea behind this topic in your own words.',
+            expectedConcepts: ['core idea'],
+            sourceRef: 'topic-practice',
+          },
+          {
+            id: 'q_drill_2',
+            kind: 'free_text',
+            prompt: 'What is one common mistake learners make with this topic?',
+            expectedConcepts: ['common mistake'],
+            sourceRef: 'topic-practice',
+          },
+          {
+            id: 'q_drill_3',
+            kind: 'free_text',
+            prompt: 'Give a concrete example that shows this topic in practice.',
+            expectedConcepts: ['concrete example'],
+            sourceRef: 'topic-practice',
           },
         ],
       };

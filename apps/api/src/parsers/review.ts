@@ -273,8 +273,24 @@ export function parseReview(content: string): ParsedReview {
   return { preamble, active, retired, parseWarnings: warnings };
 }
 
+function escapeCellPipes(value: string): string {
+  let escaped = '';
+  let inBackticks = false;
+  for (const char of value) {
+    if (char === '`') {
+      inBackticks = !inBackticks;
+      escaped += char;
+    } else if (char === '|' && !inBackticks) {
+      escaped += '\\|';
+    } else {
+      escaped += char;
+    }
+  }
+  return escaped;
+}
+
 function cleanCellForWrite(value: string): string {
-  return value.replace(/\r?\n/g, ' ').trim();
+  return escapeCellPipes(value.replace(/\r?\n/g, ' ').trim());
 }
 
 export function serializeReview(doc: ParsedReview): string {

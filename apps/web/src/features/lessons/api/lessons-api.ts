@@ -5,8 +5,10 @@ import type {
   GenerateLessonResponse,
   GetCourseRunResponse,
   GetLessonResponse,
+  LessonQaNotesResponse,
   LessonQaRequest,
   LessonQaResponse,
+  LessonQaThreadResponse,
   ListLessonsResponse,
   ResumeCourseRunRequest,
   StartCourseRunRequest,
@@ -73,4 +75,23 @@ export function askLessonQuestion(
     method: 'POST',
     body,
   });
+}
+
+export function getLessonQaThread(
+  workspaceId: string,
+  lessonId: string,
+  signal?: AbortSignal,
+): Promise<LessonQaThreadResponse> {
+  return apiFetch<LessonQaThreadResponse>(`${base(workspaceId)}/${encodeURIComponent(lessonId)}/qa`, { signal });
+}
+
+export function appendQaAnswerToNotes(
+  workspaceId: string,
+  lessonId: string,
+  messageId: string,
+): Promise<LessonQaNotesResponse> {
+  return apiFetch<LessonQaNotesResponse>(
+    `${base(workspaceId)}/${encodeURIComponent(lessonId)}/qa/${encodeURIComponent(messageId)}/notes`,
+    { method: 'POST' },
+  );
 }

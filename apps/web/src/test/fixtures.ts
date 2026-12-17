@@ -146,6 +146,7 @@ export function todayResponse(overrides: Partial<TodaySessionResponse> = {}): To
       reason: 'Complete daily recall and due reviews before starting new material.',
     },
     allRequiredComplete: false,
+    nextLesson: null,
     ...overrides,
   };
 }
@@ -189,6 +190,7 @@ export function quizDetail(overrides: Partial<QuizDetail> = {}): QuizDetail {
     date: '2026-12-15',
     status: 'in_progress',
     lessonId: null,
+    topicTag: null,
     sourceSessionDate: null,
     questions: [freeTextQuestion()],
     answeredCount: 0,

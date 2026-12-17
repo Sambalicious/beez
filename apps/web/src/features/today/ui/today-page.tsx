@@ -119,7 +119,7 @@ function TodayContent({
       return;
     }
     createQuizMutation.mutate(
-      { workspaceId, body: { type, lessonId: null } },
+      { workspaceId, body: { type, lessonId: null, topicTag: null } },
       {
         onSuccess: (response) => navigate(`/w/${workspaceId}/quiz/${response.quiz.id}`),
         onError: (error) => {
@@ -282,9 +282,36 @@ function TodayContent({
               {copy('today.stage3.skip')}
             </Button>
           ) : (
-            <Button render={<Link to={`/w/${workspaceId}/lessons`} />}>
-              {brandNew ? LABEL.generateFirstLesson : LABEL.continueNewMaterial}
-            </Button>
+            <div className="flex flex-col gap-4">
+              {data.nextLesson ? (
+                <div className="flex flex-col gap-3 rounded-[16px] bg-fill p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="type-label m-0 font-semibold text-muted">{copy('today.nextUp')}</p>
+                    <p className="type-h2 m-0 mt-1 break-words font-semibold">
+                      {data.nextLesson.numberPadded} · {data.nextLesson.title}
+                    </p>
+                    <p className="type-label m-0 mt-1.5 text-muted tabular">
+                      {copy('today.nextUp.meta', {
+                        topic: data.nextLesson.topicTag || LABEL.savedStatus,
+                        minutes: data.nextLesson.estimatedMinutes,
+                      })}
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="self-start sm:self-auto"
+                    render={<Link to={`/w/${workspaceId}/lessons/${data.nextLesson.id}`} />}
+                  >
+                    {copy('today.nextUp.action')}
+                  </Button>
+                </div>
+              ) : null}
+              <div>
+                <Button render={<Link to={`/w/${workspaceId}/lessons`} />}>
+                  {brandNew ? LABEL.generateFirstLesson : LABEL.continueNewMaterial}
+                </Button>
+              </div>
+            </div>
           )}
         </StageCard>
       </div>

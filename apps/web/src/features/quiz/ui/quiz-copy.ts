@@ -5,6 +5,7 @@ const MODE_LABELS = {
   daily_recall: 'Daily recall',
   spaced_review: 'Spaced review',
   lesson_check: 'Lesson check',
+  topic_drill: 'Topic drill',
 } satisfies Record<QuizType, string>;
 
 const ACTION_LABELS = {
@@ -14,8 +15,9 @@ const ACTION_LABELS = {
   created: label('actionCreated'),
 } satisfies Record<ReviewUpdateResult['action'], string>;
 
-export function quizModeLabel(type: QuizType): string {
-  return copy('quiz.header.title', { modeLabel: MODE_LABELS[type] });
+export function quizModeLabel(type: QuizType, topicTag: string | null = null): string {
+  const modeLabel = type === 'topic_drill' && topicTag ? `Topic drill: ${topicTag}` : MODE_LABELS[type];
+  return copy('quiz.header.title', { modeLabel });
 }
 
 export function nailedVerdictText(update: ReviewUpdateResult | null): string {

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import {
   API_CONTRACT_VERSION,
   CreateQuizRequestSchema,
+  CreateReviewItemRequestSchema,
   CreateWorkspaceRequestSchema,
   GenerateLessonRequestSchema,
   ImportWorkspaceRequestSchema,
@@ -16,11 +17,13 @@ import {
   RefineMissionRequestSchema,
   ResumeCourseRunRequestSchema,
   SaveFileRequestSchema,
+  SearchQuerySchema,
   StartCourseRunRequestSchema,
   SelectAiProviderRequestSchema,
   SkipStage3RequestSchema,
   SubmitAnswerRequestSchema,
   TestAiConnectionRequestSchema,
+  UpdateReviewItemRequestSchema,
   type HealthResponse,
 } from '@beez/contracts';
 import { AppError, errorBody, validationError } from './errors';
@@ -39,9 +42,11 @@ import { getToday, skipStage3 } from './engine/today';
 import { completeQuiz, createQuiz, getQuiz, submitAnswer } from './engine/quizzes';
 import {
   answerLessonQuestion,
+  appendQaAnswerToNotes,
   deleteLesson,
   generateLesson,
   getLesson,
+  getLessonQaThread,
   listLessons,
 } from './engine/lessons';
 import {
@@ -52,11 +57,16 @@ import {
   stopCourseRun,
 } from './engine/course-runs';
 import {
+  createReviewItem,
   listReviews,
   listWorkspaceFiles,
   readWorkspaceFile,
+  resetReviewItem,
+  retireReviewItem,
   saveWorkspaceFile,
+  updateReviewItem,
 } from './engine/files';
+import { searchWorkspace } from './engine/search';
 import { getDashboard } from './engine/dashboard';
 import { BRIDGE_SCRIPT_HASH } from './parsers/lessons';
 import { fetchCoursePageWithNode, type CoursePageFetcher } from './course-fetch';
@@ -208,6 +218,20 @@ async function readJson<T>(
     throw validationError(fieldErrorsFromZod(parsed.error, options.friendly));
   }
   return parsed.data;
+}
+
+function reviewItemNumberParam(c: Context): number {
+  const raw = c.req.param('itemNumber') ?? '';
+  const itemNumber = Number.parseInt(raw, 10);
+  if (!/^\d+$/.test(raw) || !Number.isFinite(itemNumber) || itemNumber <= 0) {
+    throw new AppError(
+      404,
+      'REVIEW_ITEM_NOT_FOUND',
+      `Review item #${raw} was not found in REVIEW.md.`,
+      { itemNumber: raw },
+    );
+  }
+  return itemNumber;
 }
 
 interface BuiltApp {
@@ -460,6 +484,38 @@ function buildApp(options: ApiOptions): BuiltApp {
     return c.json(await deleteLesson(services, workspaceId, lessonId), 200);
   });
 
+  app.get('/v1/workspaces/:workspaceId/lessons/:lessonId/qa', (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const lessonId = c.req.param('lessonId') ?? '';
+    if (!/^\d{4}$/.test(lessonId)) {
+      throw new AppError(
+        404,
+        'LESSON_NOT_FOUND',
+        `Lesson ${lessonId} was not found in this workspace. Return to Lessons to pick another file.`,
+        { lessonId },
+      );
+    }
+    return c.json(getLessonQaThread(services, workspaceId, lessonId), 200);
+  });
+
+  app.post('/v1/workspaces/:workspaceId/lessons/:lessonId/qa/:messageId/notes', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const lessonId = c.req.param('lessonId') ?? '';
+    const messageId = c.req.param('messageId') ?? '';
+    if (!/^\d{4}$/.test(lessonId)) {
+      throw new AppError(
+        404,
+        'LESSON_NOT_FOUND',
+        `Lesson ${lessonId} was not found in this workspace. Return to Lessons to pick another file.`,
+        { lessonId },
+      );
+    }
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(messageId)) {
+      throw new AppError(404, 'QA_MESSAGE_NOT_FOUND', undefined, { messageId });
+    }
+    return c.json(await appendQaAnswerToNotes(services, workspaceId, lessonId, messageId), 200);
+  });
+
   app.post('/v1/workspaces/:workspaceId/lessons/:lessonId/qa', async (c) => {
     const workspaceId = c.req.param('workspaceId') ?? '';
     const lessonId = c.req.param('lessonId') ?? '';
@@ -499,6 +555,43 @@ function buildApp(options: ApiOptions): BuiltApp {
   app.get('/v1/workspaces/:workspaceId/reviews', (c) => {
     const workspaceId = c.req.param('workspaceId') ?? '';
     return c.json(listReviews(services, workspaceId), 200);
+  });
+
+  app.post('/v1/workspaces/:workspaceId/reviews', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const input = await readJson(c, CreateReviewItemRequestSchema);
+    return c.json(await createReviewItem(services, workspaceId, input), 201);
+  });
+
+  app.patch('/v1/workspaces/:workspaceId/reviews/:itemNumber', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const itemNumber = reviewItemNumberParam(c);
+    const input = await readJson(c, UpdateReviewItemRequestSchema);
+    return c.json(await updateReviewItem(services, workspaceId, itemNumber, input), 200);
+  });
+
+  app.post('/v1/workspaces/:workspaceId/reviews/:itemNumber/retire', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const itemNumber = reviewItemNumberParam(c);
+    return c.json(await retireReviewItem(services, workspaceId, itemNumber), 200);
+  });
+
+  app.post('/v1/workspaces/:workspaceId/reviews/:itemNumber/reset', async (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const itemNumber = reviewItemNumberParam(c);
+    return c.json(await resetReviewItem(services, workspaceId, itemNumber), 200);
+  });
+
+  app.get('/v1/workspaces/:workspaceId/search', (c) => {
+    const workspaceId = c.req.param('workspaceId') ?? '';
+    const parsed = SearchQuerySchema.safeParse({ q: c.req.query('q') ?? '' });
+    if (!parsed.success) {
+      throw validationError(
+        { q: 'Enter a search term between 1 and 200 characters.' },
+        'Enter a search term between 1 and 200 characters.',
+      );
+    }
+    return c.json(searchWorkspace(services, workspaceId, parsed.data.q), 200);
   });
 
   // Dashboard

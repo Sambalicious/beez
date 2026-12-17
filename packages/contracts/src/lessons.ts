@@ -45,12 +45,20 @@ export const GetLessonResponseSchema = z.object({
   lesson: LessonDetailSchema,
 });
 
+export const LESSON_DEPTHS = ['quick', 'standard', 'deep'] as const;
+
+export const LessonDepthSchema = z.enum(LESSON_DEPTHS);
+
 export const GenerateLessonRequestSchema = z.object({
   topicFocus: z.string().max(200).nullable().optional(),
   /** Public Udemy course link whose next unfinished section becomes the lesson source. */
   courseUrl: z.string().trim().max(500).nullable().optional(),
   /** Overwrite this existing lesson number in place instead of appending a new lesson. */
   replaceLessonId: z.string().regex(/^\d{4}$/).optional(),
+  /** Optional steering for regenerating a lesson, such as simpler analogies or a new example. */
+  refinementNote: z.string().trim().max(500).nullable().optional(),
+  /** Optional target lesson length: quick (~5 min), standard (~10 min), or deep (~20 min). */
+  depth: LessonDepthSchema.nullable().optional(),
 });
 
 export const GenerateLessonResponseSchema = z.object({
@@ -117,13 +125,35 @@ export const DeleteLessonResponseSchema = z.object({
   filename: z.string(),
 });
 
+export const LessonQaMessageSchema = z.object({
+  id: z.string(),
+  role: z.enum(['user', 'assistant']),
+  text: z.string(),
+  citedSources: z.array(z.string()).default([]),
+  selectedExcerpt: z.string().nullable().default(null),
+  createdAt: IsoDateTimeSchema,
+});
+
+export const LessonQaThreadResponseSchema = z.object({
+  lessonId: LessonIdSchema,
+  messages: z.array(LessonQaMessageSchema),
+});
+
 export const LessonQaRequestSchema = z.object({
   question: z.string().trim().min(1).max(2000),
+  selectedExcerpt: z.string().trim().max(1200).nullable().optional(),
 });
 
 export const LessonQaResponseSchema = z.object({
   answerMarkdown: z.string(),
   citedSources: z.array(z.string()),
+  userMessage: LessonQaMessageSchema,
+  assistantMessage: LessonQaMessageSchema,
+});
+
+export const LessonQaNotesResponseSchema = z.object({
+  path: z.literal('NOTES.md'),
+  appended: z.literal(true),
 });
 
 export type LessonStatus = z.infer<typeof LessonStatusSchema>;
@@ -133,6 +163,7 @@ export type LessonSummary = z.infer<typeof LessonSummarySchema>;
 export type ListLessonsResponse = z.infer<typeof ListLessonsResponseSchema>;
 export type LessonDetail = z.infer<typeof LessonDetailSchema>;
 export type GetLessonResponse = z.infer<typeof GetLessonResponseSchema>;
+export type LessonDepth = z.infer<typeof LessonDepthSchema>;
 export type GenerateLessonRequest = z.infer<typeof GenerateLessonRequestSchema>;
 export type GenerateLessonResponse = z.infer<typeof GenerateLessonResponseSchema>;
 export type CourseRunStatus = z.infer<typeof CourseRunStatusSchema>;
@@ -145,4 +176,7 @@ export type CourseRunResponse = z.infer<typeof CourseRunResponseSchema>;
 export type GetCourseRunResponse = z.infer<typeof GetCourseRunResponseSchema>;
 export type DeleteLessonResponse = z.infer<typeof DeleteLessonResponseSchema>;
 export type LessonQaRequest = z.infer<typeof LessonQaRequestSchema>;
+export type LessonQaMessage = z.infer<typeof LessonQaMessageSchema>;
+export type LessonQaThreadResponse = z.infer<typeof LessonQaThreadResponseSchema>;
 export type LessonQaResponse = z.infer<typeof LessonQaResponseSchema>;
+export type LessonQaNotesResponse = z.infer<typeof LessonQaNotesResponseSchema>;

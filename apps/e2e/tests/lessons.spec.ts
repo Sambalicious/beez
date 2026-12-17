@@ -15,6 +15,7 @@ import {
   readStubRequests,
   setAiOffline,
   setForce,
+  workspaceFixturePath,
 } from '../support/paths';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -179,7 +180,20 @@ test('lesson library order, sandboxed reader, in-app links, blocked link, missin
     await expect(page).toHaveURL(new RegExp(`/w/${ws.id}/lessons/0010/?$`));
   });
 
-  await test.step('Ask teacher Q&A returns a grounded answer with cited sources and writes no files [S03_016]', async () => {
+  await test.step('Ask teacher Q&A returns a grounded answer, persists the thread under .beez/qa, and leaves lesson files untouched [S03_016]', async () => {
+    const sourceLessonPath = path.join(
+      workspaceFixturePath('previous-day'),
+      'lessons',
+      '0010-docker-compose-fundamentals.html',
+    );
+    const managedLessonPath = path.join(
+      managedWorkspaceDir(ws.id),
+      'lessons',
+      '0010-docker-compose-fundamentals.html',
+    );
+    const sourceBefore = fs.readFileSync(sourceLessonPath, 'utf8');
+    const managedBefore = fs.readFileSync(managedLessonPath, 'utf8');
+
     await page.getByRole('button', { name: 'Ask teacher', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Ask teacher' })).toBeVisible();
     await page.getByLabel('Your question').fill('When should I use named volumes vs bind mounts?');
@@ -192,6 +206,35 @@ test('lesson library order, sandboxed reader, in-app links, blocked link, missin
     expect(text).toContain('learning-records/0002-containers-registries-and-compose.md');
     const qaRequests = readStubRequests().filter((r) => r.task === 'answerLessonQuestion');
     expect(qaRequests.length).toBeGreaterThanOrEqual(1);
+
+    const qaPath = path.join(managedWorkspaceDir(ws.id), '.beez', 'qa', '0010.json');
+    await expect.poll(() => fs.existsSync(qaPath)).toBe(true);
+    const thread = JSON.parse(fs.readFileSync(qaPath, 'utf8'));
+    expect(thread.lessonId).toBe('0010');
+    expect(thread.messages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: 'user',
+          text: 'When should I use named volumes vs bind mounts?',
+        }),
+        expect.objectContaining({
+          role: 'assistant',
+          text: expect.stringContaining('named volumes'),
+        }),
+      ]),
+    );
+    expect(fs.readFileSync(sourceLessonPath, 'utf8')).toBe(sourceBefore);
+    expect(fs.readFileSync(managedLessonPath, 'utf8')).toBe(managedBefore);
+
+    await page.reload();
+    await expect(
+      page.frameLocator('iframe').getByRole('heading', { name: 'Docker Compose Fundamentals' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Ask teacher', exact: true }).click();
+    await expect(
+      page.getByText('When should I use named volumes vs bind mounts?').first(),
+    ).toBeVisible();
+    await expect(page.getByText(/named volumes/).first()).toBeVisible();
   });
 
   await test.step('missing lesson id shows not-found panel with back link [S03_015]', async () => {
@@ -262,6 +305,7 @@ test('generates every unfinished section of a saved public Udemy outline and sho
 
   await page.getByLabel('Topic focus (optional)').fill('Use a restaurant menu example');
   await page.getByLabel('Udemy course link (optional)').fill(`${DEMO_COURSE_URL}?utm_source=e2e`);
+  const genBefore = countStubRequests((r) => r.task === 'generateLesson');
   await page.getByRole('button', { name: 'Generate whole course', exact: true }).click();
 
   await expect(page.getByRole('heading', { level: 2, name: 'Demo Web Course' })).toBeVisible();
@@ -283,7 +327,10 @@ test('generates every unfinished section of a saved public Udemy outline and sho
   expect(state.courses[DEMO_COURSE_URL].progress['sec-1'].lessonId).toBe('0011');
   expect(state.courses[DEMO_COURSE_URL].progress['sec-2'].lessonId).toBe('0012');
 
-  const plans = readStubRequests().filter((request) => request.task === 'generateLesson');
+  const plans = readStubRequests()
+    .filter((request) => request.task === 'generateLesson')
+    .slice(genBefore);
+  expect(plans).toHaveLength(2);
   expect(plans.some((request) => (request.userText ?? '').includes('Section 1 of 2: HTML Foundations'))).toBe(true);
   expect(plans.some((request) => (request.userText ?? '').includes('Section 2 of 2: CSS Basics'))).toBe(true);
   expect(plans.every((request) => (request.userText ?? '').includes('Use a restaurant menu example'))).toBe(true);

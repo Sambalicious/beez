@@ -23,6 +23,9 @@ export const DEFAULT_ERROR_MESSAGES: Record<ErrorCode, string> = {
   COURSE_RUN_NOT_FOUND: 'No whole-course run was found for this workspace.',
   COURSE_RUN_NOT_RESUMABLE: 'This whole-course run is already finished.',
   QUIZ_ALREADY_COMPLETED: 'This quiz has already been completed.',
+  REVIEW_ITEM_NOT_FOUND: 'Review item #{itemNumber} was not found in REVIEW.md.',
+  QA_MESSAGE_NOT_FOUND: 'That Q&A answer was not found in this lesson thread.',
+  NO_TOPIC_MATERIAL: 'No lessons or review items were found for that topic.',
   INVALID_WORKSPACE:
     'No recognizable workspace files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
   NO_PRIOR_SESSION: 'No prior session to recall yet.',

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { IsoDateSchema, IsoDateTimeSchema, LessonIdSchema, OperationWarningSchema } from './common';
 
-export const QUIZ_TYPES = ['daily_recall', 'spaced_review', 'lesson_check'] as const;
+export const QUIZ_TYPES = ['daily_recall', 'spaced_review', 'lesson_check', 'topic_drill'] as const;
 export const QUIZ_STATUSES = ['in_progress', 'completed'] as const;
 export const QUESTION_KINDS = ['free_text', 'mcq'] as const;
 export const GRADING_VERDICTS = ['nailed', 'missed'] as const;
@@ -59,6 +59,7 @@ export const QuizDetailSchema = z.object({
   date: IsoDateSchema,
   status: QuizStatusSchema,
   lessonId: LessonIdSchema.nullable(),
+  topicTag: z.string().nullable(),
   sourceSessionDate: IsoDateSchema.nullable(),
   questions: z.array(QuizQuestionPublicSchema),
   answeredCount: z.number().int().nonnegative(),
@@ -99,6 +100,7 @@ export const CreateQuizRequestSchema = z
   .object({
     type: QuizTypeSchema,
     lessonId: LessonIdSchema.nullable().optional().default(null),
+    topicTag: z.string().trim().min(1).max(120).nullable().optional().default(null),
   })
   .superRefine((value, ctx) => {
     if (value.type === 'lesson_check' && value.lessonId === null) {
@@ -113,6 +115,20 @@ export const CreateQuizRequestSchema = z
         code: 'custom',
         path: ['lessonId'],
         message: 'lessonId must be null for this quiz type.',
+      });
+    }
+    if (value.type === 'topic_drill' && value.topicTag === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['topicTag'],
+        message: 'topicTag is required for topic_drill quizzes.',
+      });
+    }
+    if (value.type !== 'topic_drill' && value.topicTag !== null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['topicTag'],
+        message: 'topicTag must be null for this quiz type.',
       });
     }
   });

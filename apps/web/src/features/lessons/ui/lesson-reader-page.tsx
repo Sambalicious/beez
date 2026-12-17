@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { LessonDepth, LessonQaMessage } from '@beez/contracts';
 import {
   ArrowLeft,
   BookOpen,
+  BookmarkPlus,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clock,
   ExternalLink,
@@ -14,8 +18,10 @@ import {
   Minimize2,
   Minus,
   Printer,
+  RefreshCw,
   ShieldAlert,
   Trash2,
+  X,
 } from 'lucide-react';
 import { ARIA, copy, LABEL } from '../../../shared/copy/copy';
 import { useTheme } from '../../../shared/hooks/useTheme';
@@ -31,14 +37,39 @@ import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { StatusChip } from '../../../shared/ui/status-chip';
 import { useToast } from '../../../shared/ui/toast';
 import { useAiStatus } from '../../ai/hooks/useAiStatus';
+import { useCreateReviewItem } from '../../files/hooks/useReviewMutations';
 import { useCreateQuiz } from '../../quiz/hooks/useCreateQuiz';
 import { encodeReferencePath } from '../domain/lesson-links';
+import {
+  answerToReviewCorrection,
+  selectionToReviewPrompt,
+} from '../domain/lesson-qa';
+import { useAppendQaAnswerToNotes } from '../hooks/useAppendQaAnswerToNotes';
 import { useDeleteLesson } from '../hooks/useDeleteLesson';
+import { useGenerateLesson } from '../hooks/useGenerateLesson';
 import { useLesson } from '../hooks/useLesson';
 import { lessonsKeys } from '../hooks/lessonsKeys';
 import { useLessonMessages } from '../hooks/useLessonMessages';
 import { useLessonQa } from '../hooks/useLessonQa';
-import { LessonQaDrawer, type QaMessage } from './lesson-qa-drawer';
+import { useLessons } from '../hooks/useLessons';
+import { LessonQaDrawer } from './lesson-qa-drawer';
+import { RegenerateLessonDialog } from './regenerate-lesson-dialog';
+
+const MAX_REVIEW_PROMPT_LENGTH = 1000;
+
+function scrollStorageKey(workspaceId: string, lessonId: string): string {
+  return `beez.lessonScroll.${workspaceId}.${lessonId}`;
+}
+
+function readSavedScroll(workspaceId: string, lessonId: string): number {
+  try {
+    const raw = window.localStorage.getItem(scrollStorageKey(workspaceId, lessonId));
+    const value = raw === null ? 0 : Number.parseInt(raw, 10);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export function LessonReaderPage() {
   const { workspaceId = '', lessonId = '' } = useParams();
@@ -49,21 +80,31 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
   const navigate = useNavigate();
   const { resolvedTheme } = useTheme();
   const lessonQuery = useLesson(workspaceId, lessonId);
+  const lessonsQuery = useLessons(workspaceId);
   const aiStatus = useAiStatus();
   const createQuizMutation = useCreateQuiz();
   const deleteMutation = useDeleteLesson();
+  const generateMutation = useGenerateLesson();
   const qaMutation = useLessonQa(workspaceId, lessonId);
+  const appendNotesMutation = useAppendQaAnswerToNotes(workspaceId, lessonId);
+  const createReviewMutation = useCreateReviewItem();
   const { pushToast } = useToast();
 
   const queryClient = useQueryClient();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const frameLoadedRef = useRef(false);
-  const nextMessageId = useRef(0);
   const deletedRef = useRef(false);
   const [panelMode, setPanelMode] = useState<'normal' | 'minimized' | 'maximized'>('normal');
   const [qaOpen, setQaOpen] = useState(false);
-  const [messages, setMessages] = useState<QaMessage[]>([]);
   const [qaError, setQaError] = useState<string | null>(null);
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
+  const [selectedText, setSelectedText] = useState<string | null>(null);
+  const [selectedExcerpt, setSelectedExcerpt] = useState<string | null>(null);
+  const [savingSelectionReview, setSavingSelectionReview] = useState(false);
+  const [savingReviewFor, setSavingReviewFor] = useState<string | null>(null);
+  const [savingNotesFor, setSavingNotesFor] = useState<string | null>(null);
+  const [regenOpen, setRegenOpen] = useState(false);
+  const [regenError, setRegenError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -97,6 +138,19 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
   const handleBlocked = useCallback(() => {
     setBlocked(true);
   }, []);
+  const handleSelection = useCallback((text: string) => {
+    setSelectedText(text);
+  }, []);
+  const handleScroll = useCallback(
+    (y: number) => {
+      try {
+        window.localStorage.setItem(scrollStorageKey(workspaceId, lessonId), String(Math.max(0, Math.round(y))));
+      } catch {
+        // Resuming scroll is a convenience; storage failures must not interrupt reading.
+      }
+    },
+    [lessonId, workspaceId],
+  );
 
   useLessonMessages({
     iframeRef,
@@ -104,6 +158,8 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
     onReference: handleReferenceNavigate,
     onExternal: handleExternal,
     onBlocked: handleBlocked,
+    onSelection: handleSelection,
+    onScroll: handleScroll,
   });
 
   const syncFrameTheme = useCallback(() => {
@@ -120,11 +176,112 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
   const handleFrameLoad = useCallback(() => {
     frameLoadedRef.current = true;
     syncFrameTheme();
-  }, [syncFrameTheme]);
+    const savedY = readSavedScroll(workspaceId, lessonId);
+    if (savedY > 0) {
+      try {
+        iframeRef.current?.contentWindow?.postMessage({ type: 'beez:scrollTo', y: savedY }, '*');
+      } catch {
+        // Ignore scroll restore failures; the lesson still renders at the top.
+      }
+    }
+  }, [lessonId, syncFrameTheme, workspaceId]);
 
   useEffect(() => {
     syncFrameTheme();
   }, [syncFrameTheme]);
+
+  const handleAsk = async (question: string, excerpt: string | null): Promise<boolean> => {
+    setQaError(null);
+    setPendingQuestion(question);
+    try {
+      await qaMutation.mutateAsync({
+        question,
+        ...(excerpt ? { selectedExcerpt: excerpt } : {}),
+      });
+      setSelectedExcerpt(null);
+      setSelectedText(null);
+      return true;
+    } catch (error) {
+      if (isApiError(error, 'AI_UNAVAILABLE')) {
+        setQaError(copy('reader.qa.offline'));
+      } else {
+        setQaError(errorMessage(error, 'Could not get an answer. Try again.'));
+      }
+      return false;
+    } finally {
+      setPendingQuestion(null);
+    }
+  };
+
+  const handleAddSelectionToReview = () => {
+    if (!selectedText || savingSelectionReview) return;
+    setSavingSelectionReview(true);
+    createReviewMutation.mutate(
+      {
+        workspaceId,
+        body: {
+          prompt: selectionToReviewPrompt(selectedText),
+          correction: null,
+          sourceRef: `lesson-${lessonId}`,
+        },
+      },
+      {
+        onSuccess: (response) => {
+          pushToast({
+            message: copy('review.form.toast.created', { itemNumber: response.item.itemNumber }),
+            tone: 'success',
+          });
+          setSelectedText(null);
+          setSelectedExcerpt(null);
+        },
+        onError: (error) => {
+          pushToast({ message: errorMessage(error, copy('review.form.error.create')), tone: 'danger' });
+        },
+        onSettled: () => setSavingSelectionReview(false),
+      },
+    );
+  };
+
+  const handleSaveAnswerToReview = (message: LessonQaMessage, question: LessonQaMessage | null) => {
+    if (savingReviewFor) return;
+    setSavingReviewFor(message.id);
+    const questionText = question?.text.trim() || `Explain this answer from Lesson ${lessonId}`;
+    const correction = answerToReviewCorrection(message.text);
+    createReviewMutation.mutate(
+      {
+        workspaceId,
+        body: {
+          prompt: questionText.slice(0, MAX_REVIEW_PROMPT_LENGTH),
+          correction: correction.length > 0 ? correction : null,
+          sourceRef: `lesson-${lessonId}`,
+        },
+      },
+      {
+        onSuccess: (response) => {
+          pushToast({
+            message: copy('reader.qa.toast.reviewSaved', { itemNumber: response.item.itemNumber }),
+            tone: 'success',
+          });
+        },
+        onError: (error) => {
+          pushToast({ message: errorMessage(error, copy('reader.qa.error.review')), tone: 'danger' });
+        },
+        onSettled: () => setSavingReviewFor(null),
+      },
+    );
+  };
+
+  const handleAppendToNotes = (message: LessonQaMessage) => {
+    if (savingNotesFor) return;
+    setSavingNotesFor(message.id);
+    appendNotesMutation.mutate(message.id, {
+      onSuccess: () => pushToast({ message: copy('reader.qa.toast.notesSaved'), tone: 'success' }),
+      onError: (error) => {
+        pushToast({ message: errorMessage(error, copy('reader.qa.error.notes')), tone: 'danger' });
+      },
+      onSettled: () => setSavingNotesFor(null),
+    });
+  };
 
   return renderQueryState(lessonQuery, {
     LoadingStateView: (
@@ -188,6 +345,11 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
     SuccessStateView: ({ data }) => {
       const lesson = data.lesson;
       const quizzed = lesson.status === 'quizzed';
+      const sortedLessons = [...(lessonsQuery.data?.lessons ?? [])].sort((a, b) => a.number - b.number);
+      const currentIndex = sortedLessons.findIndex((item) => item.id === lessonId);
+      const previousLesson = currentIndex > 0 ? sortedLessons[currentIndex - 1] ?? null : null;
+      const nextLesson =
+        currentIndex >= 0 && currentIndex < sortedLessons.length - 1 ? sortedLessons[currentIndex + 1] ?? null : null;
 
       const handlePrint = () => {
         iframeRef.current?.contentWindow?.postMessage({ type: 'beez:print' }, '*');
@@ -221,7 +383,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
       const startLessonQuiz = () => {
         setActionError(null);
         createQuizMutation.mutate(
-          { workspaceId, body: { type: 'lesson_check', lessonId } },
+          { workspaceId, body: { type: 'lesson_check', lessonId, topicTag: null } },
           {
             onSuccess: (response) => navigate(`/w/${workspaceId}/quiz/${response.quiz.id}`),
             onError: (error) => setActionError(errorMessage(error, 'Could not start a quiz for this lesson. Try again.')),
@@ -229,31 +391,56 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
         );
       };
 
-      const handleAsk = async (question: string): Promise<boolean> => {
-        setQaError(null);
-        nextMessageId.current += 1;
-        setMessages((current) => [...current, { id: nextMessageId.current, role: 'user', text: question }]);
-        try {
-          const response = await qaMutation.mutateAsync(question);
-          nextMessageId.current += 1;
-          setMessages((current) => [
-            ...current,
-            {
-              id: nextMessageId.current,
-              role: 'assistant',
-              text: response.answerMarkdown,
-              citedSources: response.citedSources,
+      const closeRegenerateDialog = () => {
+        if (generateMutation.isPending) return;
+        setRegenOpen(false);
+        setRegenError(null);
+      };
+
+      const submitRegenerate = (input: { depth: LessonDepth; refinementNote: string | null }) => {
+        setRegenError(null);
+        generateMutation.mutate(
+          {
+            workspaceId,
+            body: {
+              topicFocus: lesson.title.slice(0, 200),
+              replaceLessonId: lessonId,
+              depth: input.depth,
+              refinementNote: input.refinementNote,
             },
-          ]);
-          return true;
-        } catch (error) {
-          if (isApiError(error, 'AI_UNAVAILABLE')) {
-            setQaError(copy('reader.qa.offline'));
-          } else {
-            setQaError(errorMessage(error, 'Could not get an answer. Try again.'));
-          }
-          return false;
-        }
+          },
+          {
+            onSuccess: (response) => {
+              setRegenOpen(false);
+              setRegenError(null);
+              setQaOpen(false);
+              setQaError(null);
+              setSelectedText(null);
+              setSelectedExcerpt(null);
+              pushToast({
+                message: copy('reader.regen.toast', { filename: response.lesson.filename }),
+                tone: 'success',
+              });
+            },
+            onError: (error) => {
+              if (
+                isApiError(error, 'AI_UNAVAILABLE') ||
+                isApiError(error, 'AI_RESPONSE_INVALID') ||
+                isApiError(error, 'DISK_WRITE_FAILED') ||
+                isApiError(error, 'INTERNAL_ERROR')
+              ) {
+                setRegenError(copy('reader.regen.error'));
+                return;
+              }
+              setRegenError(errorMessage(error, 'Lesson regeneration failed. Try again.'));
+            },
+          },
+        );
+      };
+
+      const openGeneralQa = () => {
+        setSelectedExcerpt(null);
+        setQaOpen(true);
       };
 
       return (
@@ -295,7 +482,19 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
                 <ListChecks size={16} strokeWidth={2} aria-hidden="true" />
                 {LABEL.quizThisLesson}
               </Button>
-              <Button onClick={() => setQaOpen(true)} aria-expanded={qaOpen}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRegenError(null);
+                  setRegenOpen(true);
+                }}
+                disabled={offline}
+                title={offline ? copy('reader.regen.offline') : undefined}
+              >
+                <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />
+                {copy('reader.regen.action')}
+              </Button>
+              <Button onClick={openGeneralQa} aria-expanded={qaOpen}>
                 <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
                 {copy('reader.action.ask')}
               </Button>
@@ -311,6 +510,52 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
               </Button>
             </div>
           </div>
+
+          {sortedLessons.length > 0 ? (
+            <nav
+              aria-label={copy('reader.nav.label')}
+              className="mb-4 flex flex-wrap items-center justify-between gap-2"
+            >
+              {previousLesson ? (
+                <Button
+                  variant="secondary"
+                  className="min-h-[36px] px-3.5 py-1.5 text-[13px]"
+                  render={<Link to={`/w/${workspaceId}/lessons/${previousLesson.id}`} />}
+                  aria-label={copy('reader.prevNamed', {
+                    numberPadded: previousLesson.numberPadded,
+                    title: previousLesson.title,
+                  })}
+                  title={copy('reader.prevNamed', {
+                    numberPadded: previousLesson.numberPadded,
+                    title: previousLesson.title,
+                  })}
+                >
+                  <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
+                  {copy('reader.prev')}
+                </Button>
+              ) : (
+                <span />
+              )}
+              {nextLesson ? (
+                <Button
+                  variant="secondary"
+                  className="min-h-[36px] px-3.5 py-1.5 text-[13px]"
+                  render={<Link to={`/w/${workspaceId}/lessons/${nextLesson.id}`} />}
+                  aria-label={copy('reader.nextNamed', {
+                    numberPadded: nextLesson.numberPadded,
+                    title: nextLesson.title,
+                  })}
+                  title={copy('reader.nextNamed', {
+                    numberPadded: nextLesson.numberPadded,
+                    title: nextLesson.title,
+                  })}
+                >
+                  {copy('reader.next')}
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+                </Button>
+              ) : null}
+            </nav>
+          ) : null}
 
           {offline ? <p className="type-label mb-3 text-warning">{LABEL.quizThisLessonOffline}</p> : null}
 
@@ -357,6 +602,46 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
             >
               {copy('reader.alert.blocked')}
             </AlertPanel>
+          ) : null}
+
+          {selectedText ? (
+            <section
+              className="card mb-4 flex flex-col gap-2.5 p-4"
+              aria-label={copy('reader.selection.heading')}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="type-label m-0 font-semibold text-muted">{copy('reader.selection.heading')}</p>
+                <IconButton
+                  label={copy('reader.selection.dismiss')}
+                  className="-mt-2 -mr-2 h-9 w-9 shrink-0"
+                  onClick={() => setSelectedText(null)}
+                >
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
+                </IconButton>
+              </div>
+              <p className="type-body m-0 line-clamp-3 break-words text-ink">“{selectedText}”</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  className="min-h-[36px] px-4 py-1.5 text-[13px]"
+                  onClick={() => {
+                    setSelectedExcerpt(selectedText);
+                    setQaOpen(true);
+                  }}
+                >
+                  <MessageSquare size={15} strokeWidth={2} aria-hidden="true" />
+                  {copy('reader.selection.ask')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="min-h-[36px] px-4 py-1.5 text-[13px]"
+                  loading={savingSelectionReview}
+                  onClick={handleAddSelectionToReview}
+                >
+                  <BookmarkPlus size={15} strokeWidth={2} aria-hidden="true" />
+                  {copy('reader.selection.addReview')}
+                </Button>
+              </div>
+            </section>
           ) : null}
 
           <div className="paper-frame lesson-panel" data-mode={panelMode}>
@@ -412,13 +697,31 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
           <LessonQaDrawer
             open={qaOpen}
             onOpenChange={setQaOpen}
+            workspaceId={workspaceId}
             lessonId={lessonId}
-            messages={messages}
             pending={qaMutation.isPending}
+            pendingQuestion={pendingQuestion}
             error={qaError}
             offline={offline}
+            selectedExcerpt={selectedExcerpt}
+            onClearSelection={() => setSelectedExcerpt(null)}
             onAsk={handleAsk}
+            savingReviewFor={savingReviewFor}
+            savingNotesFor={savingNotesFor}
+            onSaveToReview={handleSaveAnswerToReview}
+            onAppendToNotes={handleAppendToNotes}
           />
+
+          {regenOpen ? (
+            <RegenerateLessonDialog
+              filename={lesson.filename}
+              pending={generateMutation.isPending}
+              offline={offline}
+              error={regenError}
+              onSubmit={submitRegenerate}
+              onClose={closeRegenerateDialog}
+            />
+          ) : null}
 
           <ConfirmDialog
             open={deleteOpen}

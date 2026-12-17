@@ -5,12 +5,14 @@ import {
   Files,
   FolderKanban,
   LayoutDashboard,
+  Search,
   Settings,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
 import { copy, LABEL } from '../../shared/copy/copy';
 import { BrandMark } from '../../shared/ui/brand-mark';
+import { Button } from '../../shared/ui/button';
 import { SelectField } from '../../shared/ui/field';
 import { ThemeToggle } from '../../shared/ui/theme-toggle';
 import { FullscreenToggle } from '../../shared/ui/fullscreen-toggle';
@@ -22,6 +24,7 @@ interface ShellNavProps {
   currentWorkspaceId: string | null;
   onNavigate: () => void;
   onSwitchWorkspace: (workspaceId: string) => void;
+  onOpenSearch: () => void;
 }
 
 interface NavItem {
@@ -31,7 +34,7 @@ interface NavItem {
   end?: boolean;
 }
 
-export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: ShellNavProps) {
+export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace, onOpenSearch }: ShellNavProps) {
   const workspacesQuery = useWorkspaces();
   const storedActiveId = useActiveWorkspaceId();
   const workspaces = workspacesQuery.data?.workspaces ?? [];
@@ -83,6 +86,19 @@ export function ShellNav({ currentWorkspaceId, onNavigate, onSwitchWorkspace }: 
             />
           </div>
         ) : null}
+
+        <Button
+          variant="secondary"
+          className="min-h-10 w-full justify-start px-3 py-2 text-[13px]"
+          onClick={() => {
+            onNavigate();
+            onOpenSearch();
+          }}
+        >
+          <Search size={16} strokeWidth={2} aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-left">{copy('search.action')}</span>
+          <kbd className="type-mono rounded-[6px] bg-raised px-1.5 py-0.5 text-muted">⌘K</kbd>
+        </Button>
       </div>
 
       <nav aria-label={LABEL.navigation} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
