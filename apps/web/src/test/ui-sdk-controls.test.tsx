@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { Button } from '../shared/ui/button';
 import { SelectField } from '../shared/ui/field';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { ToastProvider, useToast } from '../shared/ui/toast';
@@ -100,6 +101,38 @@ describe('ui-sdk controls composed shadcn-style', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it('hides a button icon when the loading spinner replaces it', async () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(
+        <Button loading>
+          <svg data-testid="button-icon" aria-hidden="true" />
+          Save
+        </Button>,
+      );
+      const icon = screen.getByTestId('button-icon');
+      expect(icon.parentElement).not.toHaveClass('[&_svg]:hidden');
+
+      await act(async () => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-busy', 'true');
+      expect(icon.parentElement).toHaveClass('[&_svg]:hidden');
+      expect(document.querySelector('svg.spinner')).not.toBeNull();
+
+      rerender(
+        <Button loading={false}>
+          <svg data-testid="button-icon" aria-hidden="true" />
+          Save
+        </Button>,
+      );
+      expect(icon.parentElement).not.toHaveClass('[&_svg]:hidden');
+      expect(document.querySelector('svg.spinner')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows a ui-sdk toast and dismisses it from the close button', async () => {

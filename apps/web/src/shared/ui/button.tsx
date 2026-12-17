@@ -62,7 +62,7 @@ export function Button({
       {...rest}
     >
       {showSpinner ? <Loader2 size={16} strokeWidth={2} className="spinner" aria-hidden="true" /> : null}
-      {children}
+      <span className={cn('contents', showSpinner && '[&_svg]:hidden')}>{children}</span>
     </ButtonPrimitive>
   );
 }
