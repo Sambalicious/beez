@@ -9,6 +9,7 @@ import { Button } from '../../../shared/ui/button';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { LoadingRegion } from '../../../shared/ui/skeleton';
 import { EmptyState, ErrorPanel, PageHeading } from '../../../shared/ui/states';
+import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { useToast } from '../../../shared/ui/toast';
 import { WorkspaceCard } from './workspace-card';
 import { CreateWorkspaceDialog } from './create-workspace-dialog';
@@ -133,43 +134,47 @@ export function HubPage() {
           </AlertPanel>
         ) : null}
 
-        {workspacesQuery.isPending ? (
-          <LoadingRegion label={LABEL.loading} />
-        ) : workspacesQuery.isError ? (
-          <ErrorPanel
-            message={errorMessage(workspacesQuery.error, 'Could not load workspaces. Try again.')}
-            onRetry={() => {
-              void workspacesQuery.refetch();
-            }}
-          />
-        ) : workspaces.length === 0 ? (
-          <EmptyState
-            heading={copy('hub.empty.heading')}
-            body={copy('hub.empty.body')}
-            actions={
-              <>
-                <Button onClick={() => setDialog('create')}>{copy('hub.action.create')}</Button>
-                <Button variant="secondary" onClick={() => setDialog('import')}>
-                  {copy('hub.action.import')}
-                </Button>
-              </>
-            }
-          />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {workspaces.map((workspace) => (
-              <WorkspaceCard
-                key={workspace.id}
-                workspace={workspace}
-                isActive={workspace.id === activeId}
-                onSelect={(target) => {
-                  void openWorkspace(target);
-                }}
-                onRemove={openRemoveDialog}
-              />
-            ))}
-          </div>
-        )}
+        {renderQueryState(workspacesQuery, {
+          LoadingStateView: <LoadingRegion label={LABEL.loading} />,
+          ErrorStateView: (error) => (
+            <ErrorPanel
+              message={errorMessage(error, 'Could not load workspaces. Try again.')}
+              onRetry={() => {
+                void workspacesQuery.refetch();
+              }}
+            />
+          ),
+          EmptyStateView: (
+            <EmptyState
+              heading={copy('hub.empty.heading')}
+              body={copy('hub.empty.body')}
+              actions={
+                <>
+                  <Button onClick={() => setDialog('create')}>{copy('hub.action.create')}</Button>
+                  <Button variant="secondary" onClick={() => setDialog('import')}>
+                    {copy('hub.action.import')}
+                  </Button>
+                </>
+              }
+            />
+          ),
+          isEmpty: (data) => data.workspaces.length === 0,
+          SuccessStateView: ({ data }) => (
+            <div className="grid gap-4 md:grid-cols-2">
+              {data.workspaces.map((workspace) => (
+                <WorkspaceCard
+                  key={workspace.id}
+                  workspace={workspace}
+                  isActive={workspace.id === activeId}
+                  onSelect={(target) => {
+                    void openWorkspace(target);
+                  }}
+                  onRemove={openRemoveDialog}
+                />
+              ))}
+            </div>
+          ),
+        })}
       </div>
 
       {dialog === 'create' ? (

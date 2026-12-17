@@ -8,6 +8,7 @@ import { formatDate, formatPercent, pluralize } from '../../../shared/format';
 import { Button } from '../../../shared/ui/button';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { EmptyState, ErrorPanel, PageHeading, SectionHeading } from '../../../shared/ui/states';
+import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { StatusChip } from '../../../shared/ui/status-chip';
 import { useDashboard } from '../hooks/useDashboard';
 import { timelineHref } from '../domain/timeline-links';
@@ -18,9 +19,11 @@ const INITIAL_TOPIC_LIMIT = 10;
 export function ProgressPage() {
   const { workspaceId = '' } = useParams();
   const dashboardQuery = useDashboard(workspaceId);
+  const todayPath = `/w/${workspaceId}/today`;
+  const lessonsPath = `/w/${workspaceId}/lessons`;
 
-  if (dashboardQuery.isPending) {
-    return (
+  return renderQueryState(dashboardQuery, {
+    LoadingStateView: (
       <div>
         <PageHeading>{copy('dashboard.header.title')}</PageHeading>
         <div className="flex flex-col gap-4">
@@ -49,11 +52,8 @@ export function ProgressPage() {
           </div>
         </div>
       </div>
-    );
-  }
-
-  if (dashboardQuery.isError) {
-    return (
+    ),
+    ErrorStateView: (error) => (
       <div>
         <PageHeading>{copy('dashboard.header.title')}</PageHeading>
         <ErrorPanel
@@ -62,18 +62,11 @@ export function ProgressPage() {
             void dashboardQuery.refetch();
           }}
         >
-          <p className="mb-0 mt-2 type-label">{errorMessage(dashboardQuery.error, '')}</p>
+          <p className="mb-0 mt-2 type-label">{errorMessage(error, '')}</p>
         </ErrorPanel>
       </div>
-    );
-  }
-
-  const data: DashboardResponse = dashboardQuery.data;
-  const todayPath = `/w/${workspaceId}/today`;
-  const lessonsPath = `/w/${workspaceId}/lessons`;
-
-  if (data.isEmpty) {
-    return (
+    ),
+    EmptyStateView: (
       <div>
         <PageHeading>{copy('dashboard.header.title')}</PageHeading>
         <EmptyState
@@ -89,9 +82,14 @@ export function ProgressPage() {
           }
         />
       </div>
-    );
-  }
+    ),
+    isEmpty: (data) => data.isEmpty,
+    SuccessStateView: ({ data }) => <ProgressContent workspaceId={workspaceId} data={data} />,
+  });
+}
 
+function ProgressContent({ workspaceId, data }: { workspaceId: string; data: DashboardResponse }) {
+  const todayPath = `/w/${workspaceId}/today`;
   const recall = RECALL_STATUS_SPEC[data.dailyRecall.status];
   const recallTone =
     recall.tone === 'success' ? 'success' : recall.tone === 'info' ? 'info' : recall.tone === 'danger' ? 'warning' : 'warning';

@@ -33,6 +33,9 @@ Beez is a local-first desktop learning app.
 - Before changing shared UI, read `apps/web/node_modules/@ui-sdk/react/docs/llms.txt`.
   Use `cn` from `cn` for class composition and style ui-sdk parts through `data-slot`
   and state attributes.
+- Query-backed UI renders loading, error, empty and success states through
+  `renderQueryState` in `apps/web/src/shared/ui/render-query-state.tsx` instead of
+  ad hoc `isPending`/`isError` branches.
 
 ## Commands
 - `pnpm install` (dependencies)

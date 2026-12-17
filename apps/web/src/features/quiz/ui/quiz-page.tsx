@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { CompleteQuizResponse, QuizAttempt, QuizQuestionPublic, SubmitAnswerRequest } from '@beez/contracts';
+import type { CompleteQuizResponse, QuizAttempt, QuizDetail, QuizQuestionPublic, SubmitAnswerRequest } from '@beez/contracts';
 import { ArrowLeft } from 'lucide-react';
 import { copy, LABEL, label } from '../../../shared/copy/copy';
 import { errorMessage, isApiError } from '../../../shared/errors';
@@ -10,6 +10,7 @@ import { Button } from '../../../shared/ui/button';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { ErrorPanel } from '../../../shared/ui/states';
+import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { useQuiz } from '../hooks/useQuiz';
 import { useSubmitAnswer } from '../hooks/useSubmitAnswer';
 import { useCompleteQuiz } from '../hooks/useCompleteQuiz';
@@ -24,8 +25,83 @@ export function QuizPage() {
 }
 
 function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: string }) {
-  const navigate = useNavigate();
   const quizQuery = useQuiz(workspaceId, quizId);
+
+  return renderQueryState(quizQuery, {
+    LoadingStateView: (
+      <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-3 w-full" />
+        <div className="card flex flex-col gap-3 p-6">
+          <Skeleton className="h-6 w-3/4" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-9 w-36" />
+        </div>
+      </div>
+    ),
+    ErrorStateView: (error) => {
+      const isMissingQuiz = isApiError(error, 'QUIZ_NOT_FOUND');
+      const isMissingWorkspace = isApiError(error, 'WORKSPACE_NOT_FOUND') || isApiError(error, 'WORKSPACE_DIR_MISSING');
+      return (
+        <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
+          <h1 tabIndex={-1} className="type-h1 m-0">
+            {LABEL.quizThisLesson}
+          </h1>
+          <ErrorPanel
+            message={errorMessage(error, 'Could not load this quiz. Try again.')}
+            onRetry={
+              isMissingQuiz || isMissingWorkspace
+                ? undefined
+                : () => {
+                    void quizQuery.refetch();
+                  }
+            }
+            action={
+              isMissingQuiz || isMissingWorkspace ? (
+                isMissingWorkspace ? (
+                  <Button variant="secondary" render={<Link to="/" />}>
+                    {copy('shell.nav.workspaces')}
+                  </Button>
+                ) : (
+                  <Button variant="secondary" render={<Link to={`/w/${workspaceId}/today`} />}>
+                    {copy('quiz.action.back')}
+                  </Button>
+                )
+              ) : undefined
+            }
+          />
+        </div>
+      );
+    },
+    SuccessStateView: ({ data }) => (
+      <QuizContent
+        workspaceId={workspaceId}
+        quizId={quizId}
+        quiz={data.quiz}
+        initialCompletion={data.completion}
+        onRefetchQuiz={() => {
+          void quizQuery.refetch();
+        }}
+      />
+    ),
+  });
+}
+
+function QuizContent({
+  workspaceId,
+  quizId,
+  quiz,
+  initialCompletion,
+  onRefetchQuiz,
+}: {
+  workspaceId: string;
+  quizId: string;
+  quiz: QuizDetail;
+  initialCompletion: CompleteQuizResponse | null;
+  onRefetchQuiz: () => void;
+}) {
+  const navigate = useNavigate();
   const submitMutation = useSubmitAnswer();
   const completeMutation = useCompleteQuiz();
 
@@ -43,70 +119,7 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
   const answerFor = (question: QuizQuestionPublic): QuizAttempt | null =>
     attempts[question.id] ?? question.attempt ?? null;
 
-  if (quizQuery.isPending) {
-    return (
-      <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-7 w-56" />
-        <Skeleton className="h-3 w-full" />
-        <div className="card flex flex-col gap-3 p-6">
-          <Skeleton className="h-6 w-3/4" />
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-9 w-36" />
-        </div>
-      </div>
-    );
-  }
-
-  if (quizQuery.isError) {
-    const error = quizQuery.error;
-    const isMissingQuiz = isApiError(error, 'QUIZ_NOT_FOUND');
-    const isMissingWorkspace = isApiError(error, 'WORKSPACE_NOT_FOUND') || isApiError(error, 'WORKSPACE_DIR_MISSING');
-    return (
-      <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
-        <h1 tabIndex={-1} className="type-h1 m-0">
-          {LABEL.quizThisLesson}
-        </h1>
-        <ErrorPanel
-          message={errorMessage(error, 'Could not load this quiz. Try again.')}
-          onRetry={
-            isMissingQuiz || isMissingWorkspace
-              ? undefined
-              : () => {
-                  void quizQuery.refetch();
-                }
-          }
-          action={
-            isMissingQuiz || isMissingWorkspace ? (
-              isMissingWorkspace ? (
-                <Button variant="secondary" render={<Link to="/" />}>
-                  {copy('shell.nav.workspaces')}
-                </Button>
-              ) : (
-                <Button variant="secondary" render={<Link to={`/w/${workspaceId}/today`} />}>
-                  {copy('quiz.action.back')}
-                </Button>
-              )
-            ) : undefined
-          }
-        />
-      </div>
-    );
-  }
-
-  const quiz = quizQuery.data?.quiz;
-  if (!quiz) {
-    return (
-      <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4">
-        <ErrorPanel message="Could not load this quiz. Try again." />
-        <Button variant="secondary" className="self-start" render={<Link to={`/w/${workspaceId}/today`} />}>
-          {copy('quiz.action.back')}
-        </Button>
-      </div>
-    );
-  }
-
-  const completion: CompleteQuizResponse | null = completeMutation.data ?? quizQuery.data?.completion ?? null;
+  const completion: CompleteQuizResponse | null = completeMutation.data ?? initialCompletion;
 
   if (completion) {
     return (
@@ -179,7 +192,7 @@ function QuizSession({ workspaceId, quizId }: { workspaceId: string; quizId: str
         },
         onError: (error) => {
           if (isApiError(error, 'QUIZ_ALREADY_COMPLETED')) {
-            void quizQuery.refetch();
+            onRefetchQuiz();
             return;
           }
           if (isApiError(error, 'AI_UNAVAILABLE') || isApiError(error, 'AI_RESPONSE_INVALID')) {

@@ -8,6 +8,7 @@ import { Button } from '../../../shared/ui/button';
 import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { ErrorPanel } from '../../../shared/ui/states';
+import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { useReferenceFile } from '../hooks/useReferenceFile';
 
 function decodeSplat(splat: string): string {
@@ -40,49 +41,53 @@ export function ReferencePage() {
         <p className="type-mono m-0 mt-1 text-muted">{rawPath}</p>
       </div>
 
-      {referenceQuery.isPending ? (
-        <div className="card flex flex-col gap-3 p-5">
-          <Skeleton className="h-5 w-1/2" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-          <Skeleton className="h-4 w-2/3" />
-        </div>
-      ) : referenceQuery.isError ? (
-        isApiError(referenceQuery.error, 'FILE_NOT_FOUND') ? (
-          <AlertPanel
-            tone="warning"
-            action={
-              <Button variant="secondary" render={<Link to={`/w/${workspaceId}/lessons`} />}>
-                {LABEL.referenceBack}
-              </Button>
-            }
-          >
-            {LABEL.referenceNotFound}
-          </AlertPanel>
-        ) : (
-          <ErrorPanel
-            message={errorMessage(referenceQuery.error, 'Could not load that reference file. Try again.')}
-            onRetry={() => {
-              void referenceQuery.refetch();
-            }}
-          />
-        )
-      ) : isHtml ? (
-        <div className="paper-frame">
-          <iframe
-            srcDoc={referenceQuery.data.content}
-            sandbox=""
-            title="Reference content"
-            className="block h-[calc(100vh-280px)] min-h-[420px] w-full border-0"
-          />
-        </div>
-      ) : (
-        <article className="card p-5 md:p-8">
-          <div className="prose-lesson">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{referenceQuery.data.content}</ReactMarkdown>
+      {renderQueryState(referenceQuery, {
+        LoadingStateView: (
+          <div className="card flex flex-col gap-3 p-5">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="h-4 w-2/3" />
           </div>
-        </article>
-      )}
+        ),
+        ErrorStateView: (error) =>
+          isApiError(error, 'FILE_NOT_FOUND') ? (
+            <AlertPanel
+              tone="warning"
+              action={
+                <Button variant="secondary" render={<Link to={`/w/${workspaceId}/lessons`} />}>
+                  {LABEL.referenceBack}
+                </Button>
+              }
+            >
+              {LABEL.referenceNotFound}
+            </AlertPanel>
+          ) : (
+            <ErrorPanel
+              message={errorMessage(error, 'Could not load that reference file. Try again.')}
+              onRetry={() => {
+                void referenceQuery.refetch();
+              }}
+            />
+          ),
+        SuccessStateView: ({ data }) =>
+          isHtml ? (
+            <div className="paper-frame">
+              <iframe
+                srcDoc={data.content}
+                sandbox=""
+                title="Reference content"
+                className="block h-[calc(100vh-280px)] min-h-[420px] w-full border-0"
+              />
+            </div>
+          ) : (
+            <article className="card p-5 md:p-8">
+              <div className="prose-lesson">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{data.content}</ReactMarkdown>
+              </div>
+            </article>
+          ),
+      })}
     </div>
   );
 }

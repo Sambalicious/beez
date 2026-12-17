@@ -12,6 +12,7 @@ import { SelectField } from '../../../shared/ui/field';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '../../../shared/ui/tabs';
 import { ErrorPanel, PageHeading } from '../../../shared/ui/states';
+import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { useFileContent } from '../hooks/useFileContent';
 import { useRevealWorkspace } from '../hooks/useRevealWorkspace';
 import { useFiles } from '../hooks/useFiles';
@@ -123,68 +124,72 @@ export function FilesPage() {
         </TabsPanel>
 
         <TabsPanel value="files">
-          {filesQuery.isPending ? (
-            <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
-              <div className="hidden flex-col gap-2 xl:flex">
-                <Skeleton className="mb-2 h-9 w-full" />
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
+          {renderQueryState(filesQuery, {
+            LoadingStateView: (
+              <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
+                <div className="hidden flex-col gap-2 xl:flex">
+                  <Skeleton className="mb-2 h-9 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </div>
+                <div className="card flex flex-col gap-3 p-4">
+                  <Skeleton className="h-5 w-1/3" />
+                  <Skeleton className="h-[420px] w-full" />
+                </div>
               </div>
-              <div className="card flex flex-col gap-3 p-4">
-                <Skeleton className="h-5 w-1/3" />
-                <Skeleton className="h-[420px] w-full" />
-              </div>
-            </div>
-          ) : filesQuery.isError ? (
-            <ErrorPanel
-              message={errorMessage(filesQuery.error, copy('files.error.load'))}
-              onRetry={() => {
-                void filesQuery.refetch();
-              }}
-            />
-          ) : (
-            <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
-              <aside className="hidden min-w-0 xl:block">
-                <FileTree
-                  files={files}
-                  selectedPath={selectedPath}
-                  filter={filter}
-                  onFilterChange={setFilter}
-                  onSelect={requestSelectPath}
-                />
-              </aside>
-
-              <div className="flex min-w-0 flex-col gap-4">
-                {files.length > 0 ? (
-                  <SelectField
-                    label={LABEL.fileSelectLabel}
-                    value={selectedPath}
-                    placeholder={LABEL.fileSelectLabel}
-                    entries={filteredGroups.map((group) => ({
-                      label: FILE_GROUP_LABELS[group.group],
-                      options: group.files.map((file) => ({ value: file.path, label: file.name })),
-                    }))}
-                    onValueChange={requestSelectPath}
-                    fieldClassName="xl:hidden"
+            ),
+            ErrorStateView: (error) => (
+              <ErrorPanel
+                message={errorMessage(error, copy('files.error.load'))}
+                onRetry={() => {
+                  void filesQuery.refetch();
+                }}
+              />
+            ),
+            SuccessStateView: () => (
+              <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
+                <aside className="hidden min-w-0 xl:block">
+                  <FileTree
+                    files={files}
+                    selectedPath={selectedPath}
+                    filter={filter}
+                    onFilterChange={setFilter}
+                    onSelect={requestSelectPath}
                   />
-                ) : null}
+                </aside>
 
-                {selectedPath ? (
-                  <FileContentPanel
-                    key={selectedPath}
-                    workspaceId={workspaceId}
-                    path={selectedPath}
-                    onDirtyChange={setEditorDirty}
-                  />
-                ) : (
-                  <div className="card p-6">
-                    <p className="type-body m-0">{copy('files.empty.state')}</p>
-                  </div>
-                )}
+                <div className="flex min-w-0 flex-col gap-4">
+                  {files.length > 0 ? (
+                    <SelectField
+                      label={LABEL.fileSelectLabel}
+                      value={selectedPath}
+                      placeholder={LABEL.fileSelectLabel}
+                      entries={filteredGroups.map((group) => ({
+                        label: FILE_GROUP_LABELS[group.group],
+                        options: group.files.map((file) => ({ value: file.path, label: file.name })),
+                      }))}
+                      onValueChange={requestSelectPath}
+                      fieldClassName="xl:hidden"
+                    />
+                  ) : null}
+
+                  {selectedPath ? (
+                    <FileContentPanel
+                      key={selectedPath}
+                      workspaceId={workspaceId}
+                      path={selectedPath}
+                      onDirtyChange={setEditorDirty}
+                    />
+                  ) : (
+                    <div className="card p-6">
+                      <p className="type-body m-0">{copy('files.empty.state')}</p>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            ),
+          })}
         </TabsPanel>
       </Tabs>
 
@@ -216,39 +221,36 @@ function FileContentPanel({
 }) {
   const contentQuery = useFileContent(workspaceId, path);
 
-  if (contentQuery.isPending) {
-    return (
+  return renderQueryState(contentQuery, {
+    LoadingStateView: (
       <div className="card flex flex-col gap-3 p-4">
         <Skeleton className="h-5 w-1/3" />
         <Skeleton className="h-[420px] w-full" />
       </div>
-    );
-  }
-
-  if (contentQuery.isError) {
-    const error = contentQuery.error;
-    if (isApiError(error, 'PAYLOAD_TOO_LARGE')) {
-      return <AlertPanel tone="danger">{copy('files.error.size')}</AlertPanel>;
-    }
-    return (
-      <AlertPanel
-        tone="danger"
-        action={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void contentQuery.refetch();
-            }}
-          >
-            {LABEL.tryAgain}
-          </Button>
-        }
-      >
-        <p className="m-0">{copy('files.error.load')}</p>
-        <p className="type-label m-0 mt-1">{errorMessage(error, '')}</p>
-      </AlertPanel>
-    );
-  }
-
-  return <FileEditor workspaceId={workspaceId} file={contentQuery.data} onDirtyChange={onDirtyChange} />;
+    ),
+    ErrorStateView: (error) =>
+      isApiError(error, 'PAYLOAD_TOO_LARGE') ? (
+        <AlertPanel tone="danger">{copy('files.error.size')}</AlertPanel>
+      ) : (
+        <AlertPanel
+          tone="danger"
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void contentQuery.refetch();
+              }}
+            >
+              {LABEL.tryAgain}
+            </Button>
+          }
+        >
+          <p className="m-0">{copy('files.error.load')}</p>
+          <p className="type-label m-0 mt-1">{errorMessage(error, '')}</p>
+        </AlertPanel>
+      ),
+    SuccessStateView: ({ data }) => (
+      <FileEditor workspaceId={workspaceId} file={data} onDirtyChange={onDirtyChange} />
+    ),
+  });
 }

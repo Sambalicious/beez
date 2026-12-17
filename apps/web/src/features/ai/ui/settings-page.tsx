@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AiProviderConfigSummary, AiProviderId } from '@beez/contracts';
+import type { AiProviderConfigSummary, AiProviderId, AiStatusResponse } from '@beez/contracts';
 import { CheckCircle2, ChevronRight, CircleDot, Cpu, Info, TriangleAlert, XCircle } from 'lucide-react';
 import { cn } from 'cn';
 import { copy, LABEL, fill } from '../../../shared/copy/copy';
@@ -9,6 +9,7 @@ import { AlertPanel } from '../../../shared/ui/alert-panel';
 import { Button } from '../../../shared/ui/button';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { ErrorPanel, PageHeading, SectionHeading } from '../../../shared/ui/states';
+import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { StatusChip } from '../../../shared/ui/status-chip';
 import { useToast } from '../../../shared/ui/toast';
 import { useAiStatus } from '../hooks/useAiStatus';
@@ -24,18 +25,9 @@ const APP_VERSION = '0.1.0';
 
 export function SettingsPage() {
   const aiQuery = useAiStatus();
-  const selectMutation = useSelectAiProvider();
-  const testMutation = useTestAiConnection();
-  const { pushToast } = useToast();
 
-  const [testOutcome, setTestOutcome] = useState<TestOutcome>(null);
-  const [providerError, setProviderError] = useState<string | null>(null);
-  const [switchingId, setSwitchingId] = useState<AiProviderId | null>(null);
-
-  const bridge = getDesktopBridge();
-
-  if (aiQuery.isPending) {
-    return (
+  return renderQueryState(aiQuery, {
+    LoadingStateView: (
       <div className="mx-auto w-full max-w-[740px]">
         <PageHeading>{copy('settings.header.title')}</PageHeading>
         <div className="flex flex-col gap-4">
@@ -52,24 +44,32 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
-    );
-  }
-
-  if (aiQuery.isError) {
-    return (
+    ),
+    ErrorStateView: (error) => (
       <div className="mx-auto w-full max-w-[740px]">
         <PageHeading>{copy('settings.header.title')}</PageHeading>
         <ErrorPanel
-          message={errorMessage(aiQuery.error, 'Could not load AI settings. Try again.')}
+          message={errorMessage(error, 'Could not load AI settings. Try again.')}
           onRetry={() => {
             void aiQuery.refetch();
           }}
         />
       </div>
-    );
-  }
+    ),
+    SuccessStateView: ({ data }) => <SettingsContent status={data} />,
+  });
+}
 
-  const status = aiQuery.data;
+function SettingsContent({ status }: { status: AiStatusResponse }) {
+  const selectMutation = useSelectAiProvider();
+  const testMutation = useTestAiConnection();
+  const { pushToast } = useToast();
+
+  const [testOutcome, setTestOutcome] = useState<TestOutcome>(null);
+  const [providerError, setProviderError] = useState<string | null>(null);
+  const [switchingId, setSwitchingId] = useState<AiProviderId | null>(null);
+
+  const bridge = getDesktopBridge();
   const activeProvider = status.providers.find((provider) => provider.id === status.provider);
 
   const runTest = () => {

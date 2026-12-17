@@ -16,6 +16,7 @@ import { Button } from '../../../shared/ui/button';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { ErrorPanel, PageHeading } from '../../../shared/ui/states';
+import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { useAiStatus } from '../../ai/hooks/useAiStatus';
 import { useCreateQuiz } from '../../quiz/hooks/useCreateQuiz';
 import { useToday } from '../hooks/useToday';
@@ -26,18 +27,10 @@ const DEFAULT_STAGE3_LOCKED = copy('today.stage3.locked');
 
 export function TodayPage() {
   const { workspaceId = '' } = useParams();
-  const navigate = useNavigate();
   const todayQuery = useToday(workspaceId);
-  const aiStatus = useAiStatus();
-  const skipMutation = useSkipStage3(workspaceId);
-  const createQuizMutation = useCreateQuiz();
 
-  const [skipOpen, setSkipOpen] = useState(false);
-  const [skipError, setSkipError] = useState<string | null>(null);
-  const [quizError, setQuizError] = useState<string | null>(null);
-
-  if (todayQuery.isPending) {
-    return (
+  return renderQueryState(todayQuery, {
+    LoadingStateView: (
       <div className="mx-auto w-full max-w-[740px]">
         <Skeleton className="mb-6 h-7 w-56" />
         <div className="flex flex-col gap-4">
@@ -55,39 +48,64 @@ export function TodayPage() {
           </div>
         </div>
       </div>
-    );
-  }
+    ),
+    ErrorStateView: (error) => {
+      const missingWorkspace = isApiError(error, 'WORKSPACE_NOT_FOUND') || isApiError(error, 'WORKSPACE_DIR_MISSING');
+      return (
+        <div className="mx-auto w-full max-w-[740px]">
+          <PageHeading>{copy('today.header.title')}</PageHeading>
+          <ErrorPanel
+            message={copy('today.alert.error')}
+            onRetry={
+              missingWorkspace
+                ? undefined
+                : () => {
+                    void todayQuery.refetch();
+                  }
+            }
+            action={
+              missingWorkspace ? (
+                <Button variant="secondary" render={<Link to="/" />}>
+                  {copy('shell.nav.workspaces')}
+                </Button>
+              ) : undefined
+            }
+          >
+            {missingWorkspace ? <p className="mb-0 mt-2 type-label">{errorMessage(error, '')}</p> : null}
+          </ErrorPanel>
+        </div>
+      );
+    },
+    SuccessStateView: ({ data }) => (
+      <TodayContent
+        workspaceId={workspaceId}
+        data={data}
+        onRefresh={() => {
+          void todayQuery.refetch();
+        }}
+      />
+    ),
+  });
+}
 
-  if (todayQuery.isError) {
-    const error = todayQuery.error;
-    const missingWorkspace = isApiError(error, 'WORKSPACE_NOT_FOUND') || isApiError(error, 'WORKSPACE_DIR_MISSING');
-    return (
-      <div className="mx-auto w-full max-w-[740px]">
-        <PageHeading>{copy('today.header.title')}</PageHeading>
-        <ErrorPanel
-          message={copy('today.alert.error')}
-          onRetry={
-            missingWorkspace
-              ? undefined
-              : () => {
-                  void todayQuery.refetch();
-                }
-          }
-          action={
-            missingWorkspace ? (
-              <Button variant="secondary" render={<Link to="/" />}>
-                {copy('shell.nav.workspaces')}
-              </Button>
-            ) : undefined
-          }
-        >
-          {missingWorkspace ? <p className="mb-0 mt-2 type-label">{errorMessage(error, '')}</p> : null}
-        </ErrorPanel>
-      </div>
-    );
-  }
+function TodayContent({
+  workspaceId,
+  data,
+  onRefresh,
+}: {
+  workspaceId: string;
+  data: TodaySessionResponse;
+  onRefresh: () => void;
+}) {
+  const navigate = useNavigate();
+  const aiStatus = useAiStatus();
+  const skipMutation = useSkipStage3(workspaceId);
+  const createQuizMutation = useCreateQuiz();
 
-  const data: TodaySessionResponse = todayQuery.data;
+  const [skipOpen, setSkipOpen] = useState(false);
+  const [skipError, setSkipError] = useState<string | null>(null);
+  const [quizError, setQuizError] = useState<string | null>(null);
+
   const aiAvailable = data.aiAvailable && aiStatus.data?.available !== false;
   const offline = !aiAvailable;
   const { stage1, stage2, stage3 } = data;
@@ -111,7 +129,7 @@ export function TodayPage() {
             isApiError(error, 'NO_DUE_REVIEWS') ||
             isApiError(error, 'QUIZ_ALREADY_COMPLETED')
           ) {
-            void todayQuery.refetch();
+            onRefresh();
           }
           setQuizError(errorMessage(error, copy('today.alert.error')));
         },

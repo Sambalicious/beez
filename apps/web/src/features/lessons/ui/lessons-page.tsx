@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { TextField } from '../../../shared/ui/field';
 import { SkeletonCard } from '../../../shared/ui/skeleton';
 import { EmptyState, ErrorPanel, PageHeading, SectionHeading } from '../../../shared/ui/states';
+import { renderQueryState } from '../../../shared/ui/render-query-state';
 import { StatusChip } from '../../../shared/ui/status-chip';
 import { useToast } from '../../../shared/ui/toast';
 import { useAiStatus } from '../../ai/hooks/useAiStatus';
@@ -291,60 +292,66 @@ export function LessonsPage() {
           </AlertPanel>
         ) : null}
 
-        {lessonsQuery.isPending ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            <SkeletonCard lines={3} />
-            <SkeletonCard lines={3} />
-            <SkeletonCard lines={3} />
-            <SkeletonCard lines={3} />
-          </div>
-        ) : lessonsQuery.isError ? (
-          <ErrorPanel
-            message={errorMessage(lessonsQuery.error, 'Could not load lessons. Try again.')}
-            onRetry={() => {
-              void lessonsQuery.refetch();
-            }}
-          />
-        ) : isEmpty ? (
-          <EmptyState
-            heading={copy('lessons.empty.heading')}
-            actions={
-              <>
-                <Button
-                  onClick={handleGenerate}
-                  loading={generating}
-                  disabled={offline || conflict || startingCourse || runActive}
-                  aria-describedby={offline ? 'lessons-offline-note' : undefined}
-                >
-                  {copy('lessons.empty.action')}
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={handleGenerateWholeCourse}
-                  loading={startingCourse}
-                  disabled={!canStartCourse}
-                >
-                  <Layers size={16} strokeWidth={2} aria-hidden="true" />
-                  {copy('lessons.generator.courseAction')}
-                </Button>
-              </>
-            }
-          />
-        ) : (
-          <div className="grid gap-5 md:grid-cols-2">
-            {lessons.map((lesson) => (
-              <LessonRow
-                key={lesson.id}
-                workspaceId={workspaceId}
-                lesson={lesson}
-                onDelete={(target) => {
-                  setDeleteError(null);
-                  setDeleteTarget(target);
-                }}
-              />
-            ))}
-          </div>
-        )}
+        {renderQueryState(lessonsQuery, {
+          LoadingStateView: (
+            <div className="grid gap-4 md:grid-cols-2">
+              <SkeletonCard lines={3} />
+              <SkeletonCard lines={3} />
+              <SkeletonCard lines={3} />
+              <SkeletonCard lines={3} />
+            </div>
+          ),
+          ErrorStateView: (error) => (
+            <ErrorPanel
+              message={errorMessage(error, 'Could not load lessons. Try again.')}
+              onRetry={() => {
+                void lessonsQuery.refetch();
+              }}
+            />
+          ),
+          EmptyStateView: (
+            <EmptyState
+              heading={copy('lessons.empty.heading')}
+              actions={
+                <>
+                  <Button
+                    onClick={handleGenerate}
+                    loading={generating}
+                    disabled={offline || conflict || startingCourse || runActive}
+                    aria-describedby={offline ? 'lessons-offline-note' : undefined}
+                  >
+                    {copy('lessons.empty.action')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={handleGenerateWholeCourse}
+                    loading={startingCourse}
+                    disabled={!canStartCourse}
+                  >
+                    <Layers size={16} strokeWidth={2} aria-hidden="true" />
+                    {copy('lessons.generator.courseAction')}
+                  </Button>
+                </>
+              }
+            />
+          ),
+          isEmpty: (data) => data.lessons.length === 0,
+          SuccessStateView: ({ data }) => (
+            <div className="grid gap-5 md:grid-cols-2">
+              {data.lessons.map((lesson) => (
+                <LessonRow
+                  key={lesson.id}
+                  workspaceId={workspaceId}
+                  lesson={lesson}
+                  onDelete={(target) => {
+                    setDeleteError(null);
+                    setDeleteTarget(target);
+                  }}
+                />
+              ))}
+            </div>
+          ),
+        })}
       </div>
 
       <ConfirmDialog
