@@ -78,7 +78,7 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <p className="type-body m-0 text-muted">
-          Beez copies only /teach workspace files into a managed copy. The folder you pick is never modified.
+          Beez copies only supported workspace files into a managed copy. The folder you pick is never modified.
         </p>
         {importError ? (
           <AlertPanel tone="danger" icon={importError.icon}>
@@ -95,7 +95,7 @@ export function ImportWorkspaceDialog({ open, onOpenChange, onImported }: Import
         />
         {importMutation.isPending ? (
           <p className="type-label m-0 text-info" role="status" aria-live="polite">
-            Copying teach files into a managed workspace...
+            Copying workspace files into a managed workspace...
           </p>
         ) : null}
         <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-line bg-[var(--material-thick)] px-5 py-4 backdrop-blur-2xl md:-mx-6 md:-mb-6 md:px-6">

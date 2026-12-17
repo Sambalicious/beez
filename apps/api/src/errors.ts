@@ -24,7 +24,7 @@ export const DEFAULT_ERROR_MESSAGES: Record<ErrorCode, string> = {
   COURSE_RUN_NOT_RESUMABLE: 'This whole-course run is already finished.',
   QUIZ_ALREADY_COMPLETED: 'This quiz has already been completed.',
   INVALID_WORKSPACE:
-    'No recognizable /teach files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
+    'No recognizable workspace files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
   NO_PRIOR_SESSION: 'No prior session to recall yet.',
   SAME_DAY_RECALL_BLOCKED: 'Daily recall runs on a later calendar day, never same-day.',
   NO_DUE_REVIEWS: 'No reviews due today.',

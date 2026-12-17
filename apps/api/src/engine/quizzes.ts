@@ -872,7 +872,7 @@ export async function completeQuiz(
         })
         .join('\n\n');
       const system = [
-        'Evaluate whether this quiz proves one of the four teach criteria for writing a learning record: demonstrated_understanding, disclosed_prior_knowledge, corrected_misconception, mission_shift.',
+        'Evaluate whether this quiz proves one of the four learning-record criteria: demonstrated_understanding, disclosed_prior_knowledge, corrected_misconception, mission_shift.',
         'Never write a record for mere exposure or when all answers were missed/skipped.',
         'Return JSON shape: {"shouldWrite":boolean,"criterion"?:"demonstrated_understanding"|"disclosed_prior_knowledge"|"corrected_misconception"|"mission_shift","slug"?:string,"title"?:string,"bodyMarkdown"?:string}.',
         'When shouldWrite is true, provide a concise kebab-case slug, a short title, and markdown body content without the top heading.',

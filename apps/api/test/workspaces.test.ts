@@ -271,7 +271,7 @@ describe('workspaces and safe import (S01)', () => {
     }
   });
 
-  it('copies only teach files and initializes missing standard files/folders (S01_016, S01_017)', async () => {
+  it('copies only workspace files and initializes missing standard files/folders (S01_016, S01_017)', async () => {
     const ctx = await createTestContext();
     const parent = copyFixtureToTemp('root-glossary');
     const minimalParent = copyFixtureToTemp('minimal');
@@ -323,7 +323,7 @@ describe('workspaces and safe import (S01)', () => {
       const res = await importFixture(ctx, source);
       expect(res.status).toBe(422);
       expect(res.body.error.code).toBe('INVALID_WORKSPACE');
-      expect(res.body.error.message).toContain('No recognizable /teach files');
+      expect(res.body.error.message).toContain('No recognizable workspace files');
       expect((await requestJson(ctx.app, '/v1/workspaces')).body.workspaces).toEqual([]);
       expect(existsSync(join(ctx.dataDir, 'workspaces', 'random-folder'))).toBe(false);
       const missing = await importFixture(ctx, join(parent, 'does-not-exist'));

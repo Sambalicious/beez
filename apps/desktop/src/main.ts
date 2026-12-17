@@ -107,7 +107,7 @@ function registerIpc(): void {
   ipcMain.handle('beez:pick-folder', async (event) => {
     if (!senderIsMainWindow(event)) return null;
     const options: Electron.OpenDialogOptions = {
-      title: 'Choose a /teach folder to import',
+      title: 'Choose a workspace folder to import',
       properties: ['openDirectory', 'createDirectory'],
     };
     const owner = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;

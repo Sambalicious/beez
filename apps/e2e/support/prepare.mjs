@@ -167,7 +167,7 @@ const minimal = path.join(workspacesRoot, 'minimal');
 fs.mkdirSync(minimal, { recursive: true });
 fs.writeFileSync(
   path.join(minimal, 'MISSION.md'),
-  '# Mission: Minimal Teach Workspace\n\n## Why\nExercise a folder that contains only MISSION.md.\n\n## Success looks like\n- Import succeeds and initializes missing files.\n\n## Constraints\n- None.\n\n## Out of scope (for now)\n- Everything else.\n',
+  '# Mission: Minimal Workspace\n\n## Why\nExercise a folder that contains only MISSION.md.\n\n## Success looks like\n- Import succeeds and initializes missing files.\n\n## Constraints\n- None.\n\n## Out of scope (for now)\n- Everything else.\n',
 );
 
 const rootGlossary = path.join(workspacesRoot, 'root-glossary');

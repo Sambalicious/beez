@@ -13,7 +13,7 @@ export const COPY = {
   'hub.action.import': 'Import existing workspace',
   'hub.empty.heading': 'Start your first learning workspace',
   'hub.empty.body':
-    'Create a workspace with a clear mission, or copy-import an existing /teach folder without modifying the original.',
+    'Create a workspace with a clear mission, or copy-import an existing workspace folder without modifying the original.',
   'hub.create.title': 'Create workspace',
   'hub.create.refine': 'Refine mission with AI',
   'hub.create.save': 'Save workspace',
@@ -23,7 +23,7 @@ export const COPY = {
   'hub.import.permission':
     'Beez cannot read that folder. Grant read permission in macOS settings or choose another folder.',
   'hub.import.invalid':
-    'No recognizable /teach files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
+    'No recognizable workspace files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
   'hub.switch.missing':
     'The managed folder for {name} is missing on disk. Remove this entry or import the workspace again.',
   'today.header.title': "Today's session",

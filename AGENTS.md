@@ -1,6 +1,6 @@
 # Beez project rules
 
-Beez is a local-first desktop learning app built around the `/teach` skill.
+Beez is a local-first desktop learning app.
 
 ## Source of truth
 - The factory workflow lives at `/Users/sambalicious/Desktop/codes/ai-team-main` (read-only).
@@ -12,7 +12,7 @@ Beez is a local-first desktop learning app built around the `/teach` skill.
 ## Stack
 - pnpm workspace. TypeScript everywhere, ESM.
 - `packages/contracts`: Zod schemas and shared API types. No runtime dependencies beyond Zod.
-- `apps/api`: Hono on Node, `node:sqlite`, filesystem teach-workspace access, AI providers.
+- `apps/api`: Hono on Node, `node:sqlite`, filesystem workspace access, AI providers.
 - `apps/web`: React 19 + Vite + React Router + TanStack Query + Tailwind CSS v4 + `@ui-sdk/react` components composed shadcn-style with `cn` and `class-variance-authority`. No Radix.
 - `apps/desktop`: Electron shell + electron-builder packaging.
 - `apps/e2e`: Playwright API/UI/Electron smoke coverage.
@@ -21,7 +21,7 @@ Beez is a local-first desktop learning app built around the `/teach` skill.
 - Workspace files (`MISSION.md`, `NOTES.md`, `RESOURCES.md`, `REVIEW.md`, `lessons/`,
   `learning-records/`, `reference/`) are the durable, human-readable source of truth.
   App-owned structured state lives only under `.beez/` inside the managed workspace copy.
-- Importing a teach workspace NEVER modifies the source directory. All work happens in a
+- Importing a workspace NEVER modifies the source directory. All work happens in a
   copy under the app data directory.
 - Never trust AI output or workspace file content: validate with Zod, cap sizes, render
   lesson HTML only in a sandboxed iframe, and never execute workspace HTML in the app origin.

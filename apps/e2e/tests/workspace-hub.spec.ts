@@ -62,7 +62,7 @@ test('first launch with zero workspaces shows guided empty state [S01_010]', asy
     await expect(page.getByRole('heading', { name: 'Start your first learning workspace' })).toBeVisible();
     await expect(
       page.getByText(
-        'Create a workspace with a clear mission, or copy-import an existing /teach folder without modifying the original.',
+        'Create a workspace with a clear mission, or copy-import an existing workspace folder without modifying the original.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create workspace', exact: true })).toBeVisible();
@@ -367,12 +367,12 @@ test('boundary workspace names, duplicate names, and over-limit mission fields [
 });
 
 test('import rejects invalid folders, initializes minimal ones, and detects root GLOSSARY [S01_016, S01_017, S01_019]', async ({ page }) => {
-  await test.step('folder with no teach structure shows actionable error and creates nothing [S01_019]', async () => {
+  await test.step('folder with no workspace structure shows actionable error and creates nothing [S01_019]', async () => {
     const before = await workspaceIds();
     await submitImportPath(page, workspaceFixturePath('not-teach'));
     await expect(
       page.getByText(
-        'No recognizable /teach files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
+        'No recognizable workspace files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
       ),
     ).toBeVisible();
     expect(await workspaceIds()).toEqual(before);
@@ -437,7 +437,7 @@ test('import previous-day workspace copies safely with counts, skips symlinks, a
     ).toBeVisible();
   });
 
-  await test.step('managed copy contains only allowlisted teach files and correct counts', async () => {
+  await test.step('managed copy contains only allowlisted workspace files and correct counts', async () => {
     expect(await listLessons(firstWorkspace.id)).toHaveLength(10);
     const files = (await getFiles(firstWorkspace.id)).map((f) => f.path);
     expect(files.filter((p) => p.startsWith('lessons/'))).toHaveLength(0); // lessons are served via /lessons, not the editor list

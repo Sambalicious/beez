@@ -1,6 +1,6 @@
 # Beez
 
-Beez is a local-first desktop learning app built around the `/teach` skill. You import an existing `/teach` workspace or create a new one, and Beez runs a daily loop over it: a recall check from your last session, spaced reviews due today, and new material with generated lessons. Quizzes, grading, lesson generation and teacher Q&A use a local Ollama model by default, or a hosted Anthropic or OpenAI-compatible provider when you configure one.
+Beez is a local-first desktop learning app. You import an existing workspace or create a new one, and Beez runs a daily loop over it: a recall check from your last session, spaced reviews due today, and new material with generated lessons. Quizzes, grading, lesson generation and teacher Q&A use a local Ollama model by default, or a hosted Anthropic or OpenAI-compatible provider when you configure one.
 
 Beez keeps your Markdown and HTML workspace files as the source of truth. It copies an imported workspace into its own data directory and never writes to the folder you imported from. Everything runs on your machine on `127.0.0.1`.
 
@@ -56,7 +56,7 @@ The reference workspace at `/Users/sambalicious/Desktop/devops/road-to-devops` c
 2. In Electron click **Choose folder** and pick `/Users/sambalicious/Desktop/devops/road-to-devops`. In a plain browser, type the path.
 3. Confirm the import. Beez reports the counts it parsed and any warnings.
 
-Import is copy-only. Beez copies allowlisted `/teach` files (`MISSION.md`, `NOTES.md`, `RESOURCES.md`, `REVIEW.md`, root `GLOSSARY.md`, `lessons/*.html`, `learning-records/*.md`, `reference/*`) into `BEEZ_DATA_DIR/workspaces/<workspaceId>/`. Hidden folders such as `.git`, `.kilo` and `.DS_Store`, `node_modules`, and symlinks are skipped. The source folder is opened read-only and is never modified. All later writes happen in the managed copy.
+Import is copy-only. Beez copies allowlisted workspace files (`MISSION.md`, `NOTES.md`, `RESOURCES.md`, `REVIEW.md`, root `GLOSSARY.md`, `lessons/*.html`, `learning-records/*.md`, `reference/*`) into `BEEZ_DATA_DIR/workspaces/<workspaceId>/`. Hidden folders such as `.git`, `.kilo` and `.DS_Store`, `node_modules`, and symlinks are skipped. The source folder is opened read-only and is never modified. All later writes happen in the managed copy.
 
 ## Environment variables
 
@@ -128,7 +128,7 @@ BEEZ_DATA_DIR/
 
 ## Workspace file layout
 
-Markdown and HTML files are the durable source of truth and stay readable and editable outside Beez. `MISSION.md`, `NOTES.md`, `RESOURCES.md` and `REVIEW.md` are canonical `/teach` files. Lessons live in `lessons/` as self-contained printable HTML, learning records in `learning-records/` as Markdown, and references and the glossary in `reference/`. `GLOSSARY.md` is detected at `reference/GLOSSARY.md` or the workspace root.
+Markdown and HTML files are the durable source of truth and stay readable and editable outside Beez. `MISSION.md`, `NOTES.md`, `RESOURCES.md` and `REVIEW.md` are the canonical workspace files. Lessons live in `lessons/` as self-contained printable HTML, learning records in `learning-records/` as Markdown, and references and the glossary in `reference/`. `GLOSSARY.md` is detected at `reference/GLOSSARY.md` or the workspace root.
 
 App-owned structured state lives only under `.beez/` inside the managed copy: `workspace.json` (identity and import source), `sessions.json` (completed or skipped daily sessions), `quizzes/<quizId>.json` (quiz questions, attempts, files written) and optional `topics.json` overrides.
 

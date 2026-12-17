@@ -11,7 +11,7 @@ describe('workspace hub', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Workspaces' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Start your first learning workspace' })).toBeInTheDocument();
-    expect(screen.getByText(/copy-import an existing \/teach folder/)).toBeInTheDocument();
+    expect(screen.getByText(/copy-import an existing workspace folder/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create workspace' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import existing workspace' })).toBeInTheDocument();
   });
@@ -49,7 +49,7 @@ describe('workspace hub', () => {
         apiError(
           422,
           'INVALID_WORKSPACE',
-          'No recognizable /teach files found in that folder.',
+          'No recognizable workspace files found in that folder.',
         ),
       ),
     );
@@ -62,7 +62,7 @@ describe('workspace hub', () => {
 
     expect(
       await screen.findByText(
-        'No recognizable /teach files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
+        'No recognizable workspace files found in that folder. Choose a folder containing MISSION.md, REVIEW.md, lessons, or learning records.',
       ),
     ).toBeInTheDocument();
   });
