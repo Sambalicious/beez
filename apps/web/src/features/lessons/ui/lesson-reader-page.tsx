@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronUp,
+  Clock,
   ExternalLink,
   ListChecks,
   Maximize2,
@@ -273,6 +274,10 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
                   label={quizzed ? LABEL.quizzedStatus : LABEL.savedStatus}
                 />
                 {lesson.topicTag ? <span className="type-label text-muted">{lesson.topicTag}</span> : null}
+                <span className="type-label inline-flex items-center gap-1 text-muted tabular">
+                  <Clock size={14} strokeWidth={2} aria-hidden="true" />
+                  {copy('lessons.estimatedTime', { minutes: lesson.estimatedMinutes })}
+                </span>
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">

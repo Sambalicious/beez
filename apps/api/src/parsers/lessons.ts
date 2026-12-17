@@ -35,6 +35,29 @@ export function stripTags(html: string): string {
     .trim();
 }
 
+const LESSON_WORDS_PER_MINUTE = 150;
+const NON_PROSE_ELEMENTS = new Set(['head', 'script', 'style', 'noscript', 'template', 'svg', 'math']);
+const WORD_RE = /[\p{L}\p{N}]+(?:['\u2019-][\p{L}\p{N}]+)*/gu;
+
+function countProseWords(node: Parse5ChildNode | Parse5ParentNode): number {
+  if (!('childNodes' in node)) return 0;
+  let count = 0;
+  for (const child of node.childNodes) {
+    if (isElement(child)) {
+      if (!NON_PROSE_ELEMENTS.has(child.tagName.toLowerCase())) count += countProseWords(child);
+    } else if (isTextNode(child)) {
+      count += child.value.match(WORD_RE)?.length ?? 0;
+    }
+  }
+  return count;
+}
+
+/** Estimates how long a lesson takes to read and complete, rounded up to whole minutes. */
+export function estimateLessonMinutes(rawHtml: string): number {
+  const words = countProseWords(parse(rawHtml));
+  return Math.max(1, Math.ceil(words / LESSON_WORDS_PER_MINUTE));
+}
+
 export function extractLessonTitle(rawHtml: string, slug: string): string {
   const match = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   let title = match?.[1] ? stripTags(match[1]) : '';

@@ -12,7 +12,7 @@ import type { WorkspaceCounts } from '@beez/contracts';
 import { ensureDirSync } from './fs-utils';
 import { extractRetrievalPrompt, parseReview } from './parsers/review';
 import { parseNotesSessionLog } from './parsers/notes';
-import { extractLessonTitle } from './parsers/lessons';
+import { estimateLessonMinutes, extractLessonTitle } from './parsers/lessons';
 import { parseLearningRecordFile } from './parsers/learning-records';
 import { classifyTopic, lookupOverride, type TopicOverrides } from './parsers/topic';
 
@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS lessons (
   status TEXT NOT NULL,
   mtime_iso TEXT NOT NULL,
   size_bytes INTEGER NOT NULL,
+  estimated_minutes INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (workspace_id, number)
 );
 CREATE TABLE IF NOT EXISTS learning_records (
@@ -126,6 +127,10 @@ export function openDatabase(dataDir: string): Db {
   }
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA_SQL);
+  const lessonColumns = db.prepare('PRAGMA table_info(lessons)').all() as Array<Record<string, unknown>>;
+  if (!lessonColumns.some((column) => column.name === 'estimated_minutes')) {
+    db.exec('ALTER TABLE lessons ADD COLUMN estimated_minutes INTEGER NOT NULL DEFAULT 1');
+  }
   db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run('schema_version', '1');
   return db;
 }
@@ -341,8 +346,8 @@ export function indexWorkspaceContent(
   const lessonsDir = join(rootPath, 'lessons');
   if (existsSync(lessonsDir)) {
     const insertLesson = db.prepare(
-      `INSERT OR REPLACE INTO lessons (workspace_id, number, number_padded, slug, filename, path, title, topic_tag, status, mtime_iso, size_bytes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO lessons (workspace_id, number, number_padded, slug, filename, path, title, topic_tag, status, mtime_iso, size_bytes, estimated_minutes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     let names: string[];
     try {
@@ -387,6 +392,7 @@ export function indexWorkspaceContent(
         status,
         stat.mtime.toISOString(),
         stat.size,
+        estimateLessonMinutes(raw),
       );
     }
   }

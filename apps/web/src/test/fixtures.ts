@@ -256,6 +256,7 @@ export function lessonSummary(overrides: Partial<LessonSummary> = {}): LessonSum
     status: 'saved',
     mtimeIso: '2026-08-15T14:22:00.000Z',
     sizeBytes: 18432,
+    estimatedMinutes: 6,
     ...overrides,
   };
 }

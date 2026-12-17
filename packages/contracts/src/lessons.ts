@@ -28,6 +28,7 @@ export const LessonSummarySchema = z.object({
   status: LessonStatusSchema,
   mtimeIso: IsoDateTimeSchema,
   sizeBytes: z.number().int().nonnegative(),
+  estimatedMinutes: z.number().int().positive(),
 });
 
 export const ListLessonsResponseSchema = z.object({

@@ -51,6 +51,7 @@ describe('lesson listing and reading (S03_008 - S03_015)', () => {
       });
       expect(typeof res.body.lessons[0].mtimeIso).toBe('string');
       expect(res.body.lessons[0].sizeBytes).toBeGreaterThan(0);
+      expect(res.body.lessons[0].estimatedMinutes).toBe(1);
     } finally {
       await ctx.cleanup();
     }
@@ -81,6 +82,7 @@ describe('lesson listing and reading (S03_008 - S03_015)', () => {
       expect(lesson).toMatchObject({
         id: '0001',
         title: 'Alpha Lesson',
+        estimatedMinutes: 1,
         primarySource: {
           title: 'Docker Compose Overview',
           url: 'https://docs.docker.com/compose/',
@@ -265,6 +267,7 @@ describe('lesson generation (S03_018 - S03_023)', () => {
         topicTag: 'Git & CI/CD',
         status: 'saved',
       });
+      expect(res.body.lesson.estimatedMinutes).toBeGreaterThan(1);
       const root = workspaceDir(ctx, 'workspace');
       const html = readFileSync(join(root, res.body.lesson.path), 'utf8');
       expect(html).toContain('<!DOCTYPE html>');

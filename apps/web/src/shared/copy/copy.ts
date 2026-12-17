@@ -71,6 +71,7 @@ export const COPY = {
   'lessons.empty.heading': 'No lessons in this workspace yet',
   'lessons.empty.action': 'Generate first lesson',
   'lessons.toast.generated': 'Saved lessons/{filename}.',
+  'lessons.estimatedTime': 'About {minutes} min',
   'lessons.action.delete': 'Delete lesson',
   'lessons.action.deleteNamed': 'Delete lesson {numberPadded}: {title}',
   'lessons.delete.title': 'Delete lesson?',

@@ -85,6 +85,7 @@ describe('lesson library and generator', () => {
       filename: '0001-path-to-production.html',
       path: 'lessons/0001-path-to-production.html',
       title: 'Path to Production',
+      estimatedMinutes: 4,
     });
     const tenth = lessonSummary();
     const eleventh = lessonSummary({
@@ -125,6 +126,8 @@ describe('lesson library and generator', () => {
       '/w/road-to-devops/lessons/0001',
       '/w/road-to-devops/lessons/0010',
     ]);
+    expect(screen.getByText('About 4 min')).toBeInTheDocument();
+    expect(screen.getByText('About 6 min')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Topic focus (optional)'), 'GitHub Actions CI');
     await user.click(screen.getByRole('button', { name: 'Generate lesson' }));

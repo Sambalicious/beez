@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { LessonSummary } from '@beez/contracts';
-import { ArrowUpRight, BookOpen, CheckCircle2, Layers, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CheckCircle2, Clock, Layers, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
 import { errorMessage, isApiError } from '../../../shared/errors';
 import { formatDate } from '../../../shared/format';
@@ -416,6 +416,11 @@ function LessonRow({
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 type-label text-muted">
           {lesson.topicTag ? <span className="break-words">{lesson.topicTag}</span> : null}
           {lesson.topicTag ? <span aria-hidden="true">·</span> : null}
+          <span className="inline-flex items-center gap-1 tabular">
+            <Clock size={13} strokeWidth={2} aria-hidden="true" />
+            {copy('lessons.estimatedTime', { minutes: lesson.estimatedMinutes })}
+          </span>
+          <span aria-hidden="true">·</span>
           <span className="tabular">{formatDate(lesson.mtimeIso)}</span>
         </div>
         <Button

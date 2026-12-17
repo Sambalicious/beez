@@ -81,6 +81,7 @@ describe('lesson reader', () => {
     expect(iframe.getAttribute('srcdoc')).toContain('<h1>Docker Compose Fundamentals</h1>');
     expect(screen.queryByText('Lesson body text.')).not.toBeInTheDocument();
     expect(screen.getByText('Docker Compose Overview')).toBeInTheDocument();
+    expect(screen.getByText('About 6 min')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Print or export lesson as PDF' })).toBeInTheDocument();
   });
 

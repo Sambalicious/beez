@@ -32,6 +32,7 @@ import { localDateFromIsoDateTime } from '../dates';
 import { nowIso, requireWorkspace, type Services } from '../context';
 import { withWorkspaceLock } from '../lock';
 import {
+  estimateLessonMinutes,
   extractLessonTitle,
   extractPrimarySource,
   extractRelatedLinks,
@@ -110,6 +111,7 @@ function rowToSummary(row: Record<string, unknown>): LessonSummary {
     status: row.status === 'quizzed' ? 'quizzed' : 'saved',
     mtimeIso: String(row.mtime_iso),
     sizeBytes: Number(row.size_bytes),
+    estimatedMinutes: Math.max(1, Number(row.estimated_minutes) || 1),
   };
 }
 
@@ -261,6 +263,7 @@ export function getLesson(services: Services, workspaceId: string, lessonId: str
     status: quizzed ? 'quizzed' : 'saved',
     mtimeIso: file.mtimeIso,
     sizeBytes: file.sizeBytes,
+    estimatedMinutes: estimateLessonMinutes(file.raw),
   };
   const resources = readTextFileIfExists(join(workspace.rootPath, 'RESOURCES.md'));
   const detail: LessonDetail = {
@@ -513,6 +516,7 @@ export async function generateLesson(
           status: 'saved',
           mtimeIso: stat.mtime.toISOString(),
           sizeBytes: stat.size,
+          estimatedMinutes: estimateLessonMinutes(html),
         },
       };
     });
