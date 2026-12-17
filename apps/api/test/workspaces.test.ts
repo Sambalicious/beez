@@ -204,7 +204,9 @@ describe('workspaces and safe import (S01)', () => {
       expect(chat?.body.messages[1].content).toContain('<untrusted_workspace_data>');
       expect(chat?.body.stream).toBe(false);
       expect(chat?.body.format).toBe('json');
-      expect(chat?.body.model).toBe('qwen2.5:7b');
+      expect(chat?.body.model).toBe('gemma4:12b-it-qat');
+      expect(chat?.body.think).toBe(false);
+      expect(chat?.body.options).toMatchObject({ num_ctx: 32768 });
     } finally {
       await ctx.cleanup();
     }

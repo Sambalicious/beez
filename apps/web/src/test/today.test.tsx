@@ -76,7 +76,7 @@ describe("today's session", () => {
       http.get('*/v1/ai/status', () =>
         HttpResponse.json({
           provider: 'ollama',
-          model: 'qwen2.5:7b',
+          model: 'gemma4:12b-it-qat',
           baseUrl: 'http://127.0.0.1:11434',
           available: false,
           detail: 'Ollama is not running. Start Ollama and try again.',

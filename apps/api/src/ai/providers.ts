@@ -148,6 +148,8 @@ async function timedCheck(
   }
 }
 
+const OLLAMA_CONTEXT_WINDOW = 32768;
+
 function modelNameMatches(available: string[], wanted: string): boolean {
   if (available.length === 0) return true;
   const base = wanted.replace(/:latest$/, '');
@@ -226,7 +228,12 @@ export function createProviderAdapter(id: AiProviderId, env: EnvMap): AiProvider
               messages: messages.map((message) => ({ role: message.role, content: message.content })),
               stream: false,
               format: options.jsonSchema ?? 'json',
-              ...(options.temperature === undefined ? {} : { options: { temperature: options.temperature } }),
+              // Structured lesson calls need fast, bounded responses; thinking and huge default contexts make local generation time out.
+              think: false,
+              options: {
+                num_ctx: OLLAMA_CONTEXT_WINDOW,
+                ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
+              },
             }),
             signal: AbortSignal.timeout(options.timeoutMs),
           });

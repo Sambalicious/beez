@@ -47,10 +47,10 @@ export function workspaceSummary(overrides: Partial<WorkspaceSummary> = {}): Wor
 export function aiStatus(overrides: Partial<AiStatusResponse> = {}): AiStatusResponse {
   return {
     provider: 'ollama',
-    model: 'qwen2.5:7b',
+    model: 'gemma4:12b-it-qat',
     baseUrl: 'http://127.0.0.1:11434',
     available: true,
-    detail: 'Ollama reachable with model qwen2.5:7b.',
+    detail: 'Ollama reachable with model gemma4:12b-it-qat.',
     envHint: null,
     dataDir: '/Users/me/Library/Application Support/Beez',
     providers: [
@@ -60,7 +60,7 @@ export function aiStatus(overrides: Partial<AiStatusResponse> = {}): AiStatusRes
         configured: true,
         active: true,
         baseUrl: 'http://127.0.0.1:11434',
-        model: 'qwen2.5:7b',
+        model: 'gemma4:12b-it-qat',
         envVar: null,
         envHint: null,
       },
@@ -99,12 +99,12 @@ export function offlineAiStatus(): AiStatusResponse {
 export function testConnectionSuccess(overrides: Partial<TestAiConnectionResponse> = {}): TestAiConnectionResponse {
   return {
     provider: 'ollama',
-    model: 'qwen2.5:7b',
+    model: 'gemma4:12b-it-qat',
     baseUrl: 'http://127.0.0.1:11434',
     reachable: true,
     modelAvailable: true,
     latencyMs: 42,
-    detail: 'Connected to ollama (qwen2.5:7b) in 42 ms.',
+    detail: 'Connected to ollama (gemma4:12b-it-qat) in 42 ms.',
     ...overrides,
   };
 }

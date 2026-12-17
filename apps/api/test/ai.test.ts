@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { wrapUntrusted, truncate } from '../src/ai/prompts';
 import { parseJsonLoose } from '../src/ai/gateway';
+import { getProviderConfig } from '../src/ai/config';
 import { createTestContext, requestJson } from './helpers';
 
 interface CapturedRequest {
@@ -87,6 +88,13 @@ function openAiReply(text: string): { status: number; body: unknown } {
   return { status: 200, body: { choices: [{ message: { content: text } }] } };
 }
 
+describe('Ollama defaults', () => {
+  it('uses Gemma 4 12B QAT by default and still allows an env override', () => {
+    expect(getProviderConfig('ollama', {}).model).toBe('gemma4:12b-it-qat');
+    expect(getProviderConfig('ollama', { BEEZ_OLLAMA_MODEL: 'qwen2.5:7b' }).model).toBe('qwen2.5:7b');
+  });
+});
+
 describe('health and AI status endpoints (S04_012, S04_017)', () => {
   it('GET /v1/health reports version and aiAvailable true when the stub model is reachable', async () => {
     const ctx = await createTestContext({ withStub: true });
@@ -117,10 +125,10 @@ describe('health and AI status endpoints (S04_012, S04_017)', () => {
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({
         provider: 'ollama',
-        model: 'qwen2.5:7b',
+        model: 'gemma4:12b-it-qat',
         baseUrl: ctx.stub!.url,
         available: true,
-        detail: 'Ollama reachable with model qwen2.5:7b.',
+        detail: 'Ollama reachable with model gemma4:12b-it-qat.',
         envHint: null,
         dataDir: ctx.dataDir,
       });
@@ -135,7 +143,7 @@ describe('health and AI status endpoints (S04_012, S04_017)', () => {
         configured: true,
         active: true,
         baseUrl: ctx.stub!.url,
-        model: 'qwen2.5:7b',
+        model: 'gemma4:12b-it-qat',
         envVar: null,
         envHint: null,
       });
@@ -169,7 +177,7 @@ describe('health and AI status endpoints (S04_012, S04_017)', () => {
     try {
       const res = await requestJson(missing.app, '/v1/ai/status');
       expect(res.body.available).toBe(false);
-      expect(res.body.detail).toBe('Model qwen2.5:7b not found. Run: ollama pull qwen2.5:7b');
+      expect(res.body.detail).toBe('Model gemma4:12b-it-qat not found. Run: ollama pull gemma4:12b-it-qat');
     } finally {
       await missing.cleanup();
     }
@@ -239,13 +247,13 @@ describe('AI provider selection and connection test (S04_012 - S04_016)', () => 
       expect(empty.status).toBe(200);
       expect(empty.body).toMatchObject({
         provider: 'ollama',
-        model: 'qwen2.5:7b',
+        model: 'gemma4:12b-it-qat',
         baseUrl: ctx.stub!.url,
         reachable: true,
         modelAvailable: true,
       });
       expect(typeof empty.body.latencyMs).toBe('number');
-      expect(empty.body.detail).toMatch(/^Connected to ollama \(qwen2\.5:7b\) in \d+ ms\.$/);
+      expect(empty.body.detail).toMatch(/^Connected to ollama \(gemma4:12b-it-qat\) in \d+ ms\.$/);
       const explicit = await requestJson(ctx.app, '/v1/ai/test', {
         method: 'POST',
         body: { provider: 'ollama' },
@@ -267,7 +275,7 @@ describe('AI provider selection and connection test (S04_012 - S04_016)', () => 
         message: 'Ollama is not running. Start Ollama and try again.',
         details: {
           provider: 'ollama',
-          model: 'qwen2.5:7b',
+          model: 'gemma4:12b-it-qat',
           baseUrl: offline.env.OLLAMA_BASE_URL,
           reachable: false,
           modelAvailable: false,
@@ -286,7 +294,7 @@ describe('AI provider selection and connection test (S04_012 - S04_016)', () => 
       expect(res.status).toBe(503);
       expect(res.body.error.code).toBe('AI_UNAVAILABLE');
       expect(res.body.error.message).toBe(
-        'Model qwen2.5:7b is not installed. Run: ollama pull qwen2.5:7b',
+        'Model gemma4:12b-it-qat is not installed. Run: ollama pull gemma4:12b-it-qat',
       );
       expect(res.body.error.details).toMatchObject({
         reachable: true,

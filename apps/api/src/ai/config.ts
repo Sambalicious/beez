@@ -44,7 +44,7 @@ export function getProviderConfig(id: AiProviderId, env: EnvMap): ProviderConfig
       id,
       label: 'Ollama (local default)',
       baseUrl: stripTrailingSlash(trimmed(env.OLLAMA_BASE_URL) || 'http://127.0.0.1:11434'),
-      model: trimmed(env.BEEZ_OLLAMA_MODEL) || 'qwen2.5:7b',
+      model: trimmed(env.BEEZ_OLLAMA_MODEL) || 'gemma4:12b-it-qat',
       configured: true,
       envVar: null,
       envHint: null,

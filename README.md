@@ -12,7 +12,7 @@ Beez keeps your Markdown and HTML workspace files as the source of truth. It cop
 - Optional, for AI features: [Ollama](https://ollama.com) with the default model:
 
   ```sh
-  ollama pull qwen2.5:7b
+  ollama pull gemma4:12b-it-qat
   ```
 
   Browsing, importing, reading, file editing and progress still work when no AI provider is available.
@@ -68,7 +68,7 @@ Copy `.env.example` to `.env` to keep local settings. `pnpm dev` loads `.env` fr
 | `BEEZ_API_PORT` | `3141` in dev, `0` (ephemeral) in packaged Electron | Port on `127.0.0.1`. `pnpm dev` forces `3141` for the dev API so the Vite proxy matches |
 | `BEEZ_AI_PROVIDER` | auto: Anthropic key, else OpenAI key, else Ollama | Explicit provider: `ollama`, `anthropic` or `openai-compatible` |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Local Ollama server |
-| `BEEZ_OLLAMA_MODEL` | `qwen2.5:7b` | Ollama model tag |
+| `BEEZ_OLLAMA_MODEL` | `gemma4:12b-it-qat` | Ollama model tag |
 | `ANTHROPIC_API_KEY` | unset | Enables Anthropic |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic base URL |
 | `BEEZ_ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Anthropic model |
@@ -215,7 +215,7 @@ BEEZ_DATA_DIR="$HOME/beez-data" apps/desktop/release/mac-arm64/Beez.app/Contents
 
 ## Troubleshooting
 
-**AI shows offline or a request returns `AI_UNAVAILABLE` (503).** Beez defaults to Ollama at `http://127.0.0.1:11434`. Start Ollama (`ollama serve` or the Ollama app) and pull the model with `ollama pull qwen2.5:7b`. Check `curl http://127.0.0.1:3141/v1/health` in dev; `aiAvailable` reflects the active provider's health. When AI is down, reading, importing, file editing, progress and review scheduling still work.
+**AI shows offline or a request returns `AI_UNAVAILABLE` (503).** Beez defaults to Ollama at `http://127.0.0.1:11434`. Start Ollama (`ollama serve` or the Ollama app) and pull the model with `ollama pull gemma4:12b-it-qat`. Check `curl http://127.0.0.1:3141/v1/health` in dev; `aiAvailable` reflects the active provider's health. When AI is down, reading, importing, file editing, progress and review scheduling still work.
 
 **Hosted provider says `PROVIDER_NOT_CONFIGURED` (422).** Export the key named in the message (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`), put it in the repo-root `.env` for `pnpm dev`, and restart. The Settings page shows provider status and tests the connection but does not accept or store secrets. After changing keys, re-run `pnpm dev`; the packaged app reads variables from its launching environment.
 

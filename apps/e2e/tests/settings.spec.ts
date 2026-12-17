@@ -11,7 +11,7 @@ test('AI settings shows Ollama active, unconfigured providers with env guidance,
   await test.step('stub status is reachable and Ollama is the active provider', async () => {
     const status = await getAiStatus();
     expect(status.provider).toBe('ollama');
-    expect(status.model).toBe('qwen2.5:7b');
+    expect(status.model).toBe('gemma4:12b-it-qat');
     expect(status.available).toBe(true);
     const anthropic = status.providers.find((p: any) => p.id === 'anthropic');
     const openai = status.providers.find((p: any) => p.id === 'openai-compatible');
@@ -29,7 +29,7 @@ test('AI settings shows Ollama active, unconfigured providers with env guidance,
     await expect(page.getByRole('heading', { level: 1, name: 'AI & app settings' })).toBeVisible();
     await expect(page.getByText('Ollama (local default)').first()).toBeVisible();
     await expect(page.getByText('http://127.0.0.1:11435').first()).toBeVisible();
-    await expect(page.getByText('qwen2.5:7b').first()).toBeVisible();
+    await expect(page.getByText('gemma4:12b-it-qat').first()).toBeVisible();
     await expect(page.getByText('AI ready').first()).toBeVisible();
     await expect(page.getByText('How to configure a hosted API key').first()).toBeVisible();
     await page.getByText('How to configure a hosted API key').first().click();
@@ -59,7 +59,7 @@ test('AI settings shows Ollama active, unconfigured providers with env guidance,
 
   await test.step('Test connection succeeds with model and latency [S04_015]', async () => {
     await page.getByRole('button', { name: 'Test connection', exact: true }).click();
-    await expect(page.getByText(/Connected to .*qwen2\.5:7b\) in \d+ ms\./)).toBeVisible();
+    await expect(page.getByText(/Connected to .*gemma4:12b-it-qat\) in \d+ ms\./)).toBeVisible();
   });
 
   await test.step('with Ollama offline, pill shows AI offline and Test connection shows an actionable error [S04_016, S04_017]', async () => {
@@ -71,7 +71,7 @@ test('AI settings shows Ollama active, unconfigured providers with env guidance,
     await expect(page.getByText(/Could not reach .*Fix the configuration and try again\./)).toBeVisible();
     const text = await page.locator('body').innerText();
     expect(text).toMatch(/Ollama is not running|Start Ollama|ollama pull|Ollama/i);
-    expect(text).not.toMatch(/Connected to .*qwen2\.5:7b\) in \d+ ms\./);
+    expect(text).not.toMatch(/Connected to .*gemma4:12b-it-qat\) in \d+ ms\./);
 
     // Non-AI surfaces still load with the offline pill present.
     await page.goto('/');
@@ -90,7 +90,7 @@ test('Test connection ignores repeated clicks while a check is in flight [S04_01
   await expect(button).toBeDisabled();
   // A second click while disabled is ignored by the browser/UI.
   await button.click({ force: true, timeout: 500 }).catch(() => {});
-  await expect(page.getByText(/Connected to .*qwen2\.5:7b\) in \d+ ms\./)).toBeVisible({ timeout: 10_000 });
-  const successTexts = await page.getByText(/Connected to .*qwen2\.5:7b\) in \d+ ms\./).allTextContents();
+  await expect(page.getByText(/Connected to .*gemma4:12b-it-qat\) in \d+ ms\./)).toBeVisible({ timeout: 10_000 });
+  const successTexts = await page.getByText(/Connected to .*gemma4:12b-it-qat\) in \d+ ms\./).allTextContents();
   expect(successTexts).toHaveLength(1);
 });

@@ -207,7 +207,7 @@ export class StubOllama {
   url = '';
 
   constructor(options: { tags?: string[] } = {}) {
-    this.tags = options.tags ?? ['qwen2.5:7b'];
+    this.tags = options.tags ?? ['gemma4:12b-it-qat'];
   }
 
   async start(): Promise<string> {
@@ -382,7 +382,7 @@ export class StubOllama {
           : this.defaultTaskResponse(task, system);
         if (typeof result === 'string') {
           this.sendJson(res, 200, {
-            model: body?.model ?? 'qwen2.5:7b',
+            model: body?.model ?? 'gemma4:12b-it-qat',
             message: { role: 'assistant', content: result },
             done: true,
           });
@@ -445,7 +445,7 @@ export async function createTestContext(
   if (options.withStub) {
     stub = new StubOllama({ tags: options.stubTags });
     env.OLLAMA_BASE_URL = await stub.start();
-    env.BEEZ_OLLAMA_MODEL = env.BEEZ_OLLAMA_MODEL ?? 'qwen2.5:7b';
+    env.BEEZ_OLLAMA_MODEL = env.BEEZ_OLLAMA_MODEL ?? 'gemma4:12b-it-qat';
   } else if (!env.OLLAMA_BASE_URL) {
     env.OLLAMA_BASE_URL = 'http://127.0.0.1:1';
   }

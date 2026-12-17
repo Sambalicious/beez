@@ -44,7 +44,7 @@ describe('AI and app settings', () => {
     await screen.findByRole('article', { name: 'Ollama (local default)' });
     await user.click(screen.getByRole('button', { name: 'Test connection' }));
 
-    expect(await screen.findByText('Connected to ollama (qwen2.5:7b) in 42 ms.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected to ollama (gemma4:12b-it-qat) in 42 ms.')).toBeInTheDocument();
     await waitFor(() => expect(testedProvider).toBe('ollama'));
   });
 
@@ -54,7 +54,7 @@ describe('AI and app settings', () => {
       http.post('*/v1/ai/test', () =>
         apiError(503, 'AI_UNAVAILABLE', 'Ollama is not running. Start Ollama and try again.', {
           provider: 'ollama',
-          model: 'qwen2.5:7b',
+          model: 'gemma4:12b-it-qat',
           baseUrl: 'http://127.0.0.1:11434',
           reachable: false,
           modelAvailable: false,
@@ -87,7 +87,7 @@ describe('AI and app settings', () => {
         available = false;
         return apiError(503, 'AI_UNAVAILABLE', 'Ollama is not running. Start Ollama and try again.', {
           provider: 'ollama',
-          model: 'qwen2.5:7b',
+          model: 'gemma4:12b-it-qat',
           baseUrl: 'http://127.0.0.1:11434',
           reachable: false,
           modelAvailable: false,
@@ -126,7 +126,7 @@ describe('AI and app settings', () => {
     const statusFor = () => ({
       ...base,
       provider: activeId,
-      model: activeId === 'anthropic' ? 'claude-sonnet-5-5' : 'qwen2.5:7b',
+      model: activeId === 'anthropic' ? 'claude-sonnet-5-5' : 'gemma4:12b-it-qat',
       baseUrl: activeId === 'anthropic' ? 'https://api.anthropic.com' : 'http://127.0.0.1:11434',
       providers: configuredProviders.map((provider) => ({ ...provider, active: provider.id === activeId })),
     });

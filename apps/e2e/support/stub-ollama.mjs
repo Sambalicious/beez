@@ -25,7 +25,7 @@ const forceFile = path.join(tmpDir, 'force');
 const logFile = path.join(tmpDir, 'stub-requests.log');
 const HOST = '127.0.0.1';
 const PORT = 11435;
-const MODEL = 'qwen2.5:7b';
+const MODEL = 'gemma4:12b-it-qat';
 
 function ensureTmp() {
   fs.mkdirSync(tmpDir, { recursive: true });
