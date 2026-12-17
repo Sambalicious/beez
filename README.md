@@ -84,15 +84,17 @@ Hosted API keys are read from the environment only. They are never accepted from
 |---|---|
 | `pnpm install` | Installs workspace dependencies, including the Electron binary |
 | `pnpm dev` | API + web + Electron via `scripts/dev.mjs` |
-| `pnpm build` | Builds every workspace package (`@beez/api` with tsup, `@beez/web` with Vite, `@beez/desktop` with esbuild) |
-| `pnpm typecheck` | `tsc --noEmit` across packages |
-| `pnpm lint` | ESLint across packages that define it |
-| `pnpm test` | Vitest suites for contracts, API and web |
+| `pnpm build` | Builds every workspace package through Turborepo (`@beez/api` with tsup, `@beez/web` with Vite, `@beez/desktop` with esbuild) |
+| `pnpm typecheck` | `tsc --noEmit` across packages through Turborepo |
+| `pnpm lint` | ESLint across packages that define it through Turborepo |
+| `pnpm test` | Test suites across packages through Turborepo |
 | `pnpm build && pnpm test:e2e` | Playwright API, UI and Electron smoke tests (see Testing) |
 | `pnpm package` | Builds the desktop shell and produces an unsigned macOS `.app` directory |
 | `pnpm check` | `typecheck` then `lint` then `test` |
 
 Single-package shortcuts: `pnpm --filter @beez/desktop build`, `pnpm --filter @beez/desktop dev`, `pnpm --filter @beez/api dev`, `pnpm --filter @beez/web dev`.
+
+Turborepo (`turbo.json`) caches task results per package in `.turbo/`. Filter a task with `pnpm turbo run build --filter=@beez/web`; add `--force` to bypass the cache.
 
 ## Data directory
 
@@ -144,7 +146,7 @@ Writes go to disk first, then `.beez/` JSON, then SQLite. SQLite is derived and 
 | `apps/desktop` | Electron main process, preload bridge, esbuild build script and electron-builder config |
 | `apps/e2e` | Playwright API, UI and Electron smoke tests |
 | `scripts/dev.mjs` | Dev orchestrator behind `pnpm dev` |
-| `.github/workflows/ci.yml` | CI: install, typecheck, lint, test, build |
+| `.github/workflows/ci.yml` | CI: install, cache Turborepo, typecheck, lint, test, build |
 
 Desktop runtime:
 
@@ -242,4 +244,4 @@ BEEZ_DATA_DIR="$HOME/beez-data" apps/desktop/release/mac-arm64/Beez.app/Contents
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on Ubuntu with Node 24 and pnpm 10: frozen-lockfile install, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`. Playwright E2E and Electron packaging are not run in CI for v1; they are documented above for local runs.
+`.github/workflows/ci.yml` runs on Ubuntu with Node 24 and pnpm 10: frozen-lockfile install, a `.turbo` cache restore, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`. Playwright E2E and Electron packaging are not run in CI for v1; they are documented above for local runs.

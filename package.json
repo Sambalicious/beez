@@ -9,12 +9,15 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "pnpm -r --if-present build",
-    "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "pnpm -r --if-present lint",
-    "test": "pnpm -r --if-present test",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
     "test:e2e": "pnpm --filter @beez/e2e test",
     "package": "pnpm --filter @beez/desktop package",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17"
   }
 }
