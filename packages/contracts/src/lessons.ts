@@ -51,7 +51,7 @@ export const LessonDepthSchema = z.enum(LESSON_DEPTHS);
 
 export const GenerateLessonRequestSchema = z.object({
   topicFocus: z.string().max(200).nullable().optional(),
-  /** Public Udemy course link whose next unfinished section becomes the lesson source. */
+  /** Public Udemy course link whose next unfinished subsection becomes the lesson source. */
   courseUrl: z.string().trim().max(500).nullable().optional(),
   /** Overwrite this existing lesson number in place instead of appending a new lesson. */
   replaceLessonId: z.string().regex(/^\d{4}$/).optional(),
@@ -75,10 +75,12 @@ export const COURSE_RUN_STATUSES = [
 
 export const CourseRunStatusSchema = z.enum(COURSE_RUN_STATUSES);
 
-export const CourseRunSectionSchema = z.object({
+export const CourseRunLessonSchema = z.object({
   id: z.string(),
   number: z.number().int().positive(),
   title: z.string(),
+  /** Parent Udemy section title when the lesson comes from a subsection. */
+  sectionTitle: z.string().nullable(),
 });
 
 export const CourseRunErrorSchema = z.object({
@@ -91,10 +93,10 @@ export const CourseRunSchema = z.object({
   courseUrl: z.string(),
   courseTitle: z.string(),
   status: CourseRunStatusSchema,
-  totalSections: z.number().int().nonnegative(),
-  completedSections: z.number().int().nonnegative(),
-  skippedSections: z.array(CourseRunSectionSchema),
-  currentSection: CourseRunSectionSchema.nullable(),
+  totalLessons: z.number().int().nonnegative(),
+  completedLessons: z.number().int().nonnegative(),
+  skippedLessons: z.array(CourseRunLessonSchema),
+  currentLesson: CourseRunLessonSchema.nullable(),
   stopRequested: z.boolean(),
   lastError: CourseRunErrorSchema.nullable(),
   startedAt: IsoDateTimeSchema,
@@ -107,7 +109,7 @@ export const StartCourseRunRequestSchema = z.object({
 });
 
 export const ResumeCourseRunRequestSchema = z.object({
-  /** Retry the failed section, or skip it for this run and continue with the next section. */
+  /** Retry the failed lesson, or skip it for this run and continue with the next lesson. */
   mode: z.enum(['retry', 'continue']).optional(),
 });
 
@@ -167,7 +169,7 @@ export type LessonDepth = z.infer<typeof LessonDepthSchema>;
 export type GenerateLessonRequest = z.infer<typeof GenerateLessonRequestSchema>;
 export type GenerateLessonResponse = z.infer<typeof GenerateLessonResponseSchema>;
 export type CourseRunStatus = z.infer<typeof CourseRunStatusSchema>;
-export type CourseRunSection = z.infer<typeof CourseRunSectionSchema>;
+export type CourseRunLesson = z.infer<typeof CourseRunLessonSchema>;
 export type CourseRunError = z.infer<typeof CourseRunErrorSchema>;
 export type CourseRun = z.infer<typeof CourseRunSchema>;
 export type StartCourseRunRequest = z.infer<typeof StartCourseRunRequestSchema>;

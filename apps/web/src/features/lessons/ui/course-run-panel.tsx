@@ -41,31 +41,31 @@ export function CourseRunPanel({ workspaceId, run }: { workspaceId: string; run:
   }, [run.id, run.status, run.lastError?.message]);
 
   const meta = STATUS_META[run.status];
-  const skippedCount = run.skippedSections.length;
-  const skippedLabel = pluralize(skippedCount, 'section skipped', 'sections skipped');
+  const skippedCount = run.skippedLessons.length;
+  const skippedLabel = pluralize(skippedCount, 'lesson skipped', 'lessons skipped');
   const percent =
-    run.totalSections > 0
-      ? Math.min(100, Math.round((run.completedSections / run.totalSections) * 100))
+    run.totalLessons > 0
+      ? Math.min(100, Math.round((run.completedLessons / run.totalLessons) * 100))
       : 0;
   const progressText =
     skippedCount > 0
       ? copy('lessons.courseRun.progressWithSkipped', {
-          completed: run.completedSections,
-          total: run.totalSections,
+          completed: run.completedLessons,
+          total: run.totalLessons,
           skippedLabel,
         })
       : copy('lessons.courseRun.progress', {
-          completed: run.completedSections,
-          total: run.totalSections,
+          completed: run.completedLessons,
+          total: run.totalLessons,
         });
-  const sectionVars = run.currentSection
+  const lessonVars = run.currentLesson
     ? {
-        number: run.currentSection.number,
-        total: run.totalSections,
-        title: run.currentSection.title,
+        number: run.currentLesson.number,
+        total: run.totalLessons,
+        title: run.currentLesson.title,
       }
     : null;
-  const currentLine = sectionVars ? copy('lessons.courseRun.current', sectionVars) : null;
+  const currentLine = lessonVars ? copy('lessons.courseRun.current', lessonVars) : null;
 
   const triggerResume = (mode: 'retry' | 'continue', action: 'retry' | 'continue' | 'resume') => {
     if (pendingAction) return;
@@ -120,8 +120,8 @@ export function CourseRunPanel({ workspaceId, run }: { workspaceId: string; run:
           role="progressbar"
           aria-label={copy('lessons.courseRun.progressLabel')}
           aria-valuemin={0}
-          aria-valuemax={run.totalSections}
-          aria-valuenow={run.completedSections}
+          aria-valuemax={run.totalLessons}
+          aria-valuenow={run.completedLessons}
         >
           <div
             className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
@@ -159,9 +159,9 @@ export function CourseRunPanel({ workspaceId, run }: { workspaceId: string; run:
 
       {run.status === 'paused' ? (
         <div className="flex flex-col gap-3">
-          {sectionVars ? (
+          {lessonVars ? (
             <p className="type-body m-0 font-medium">
-              {copy('lessons.courseRun.paused', sectionVars)}
+              {copy('lessons.courseRun.paused', lessonVars)}
             </p>
           ) : null}
           <AlertPanel
@@ -197,14 +197,14 @@ export function CourseRunPanel({ workspaceId, run }: { workspaceId: string; run:
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="type-body m-0 max-w-[560px]">
             {run.status === 'interrupted'
-              ? sectionVars
-                ? copy('lessons.courseRun.interrupted', sectionVars)
+              ? lessonVars
+                ? copy('lessons.courseRun.interrupted', lessonVars)
                 : copy('lessons.courseRun.interruptedNoSection')
-              : sectionVars
-                ? copy('lessons.courseRun.stopped', sectionVars)
+              : lessonVars
+                ? copy('lessons.courseRun.stopped', lessonVars)
                 : copy('lessons.courseRun.stoppedNoSection')}
           </p>
-          {run.status === 'interrupted' || sectionVars ? (
+          {run.status === 'interrupted' || lessonVars ? (
             <Button
               onClick={() => triggerResume('retry', 'resume')}
               loading={pendingAction === 'resume'}
@@ -225,11 +225,11 @@ export function CourseRunPanel({ workspaceId, run }: { workspaceId: string; run:
         >
           {skippedCount > 0
             ? copy('lessons.courseRun.completedWithSkipped', {
-                completed: run.completedSections,
-                total: run.totalSections,
+                completed: run.completedLessons,
+                total: run.totalLessons,
                 skippedLabel,
               })
-            : copy('lessons.courseRun.completed', { total: run.totalSections })}
+            : copy('lessons.courseRun.completed', { total: run.totalLessons })}
         </AlertPanel>
       ) : null}
 

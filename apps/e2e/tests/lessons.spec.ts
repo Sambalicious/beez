@@ -69,6 +69,10 @@ function writeSavedDemoCourse(workspaceId: string): void {
                     title: 'How HTML tags work',
                     summary: 'Tags mark up headings, paragraphs, and lists.',
                   },
+                  {
+                    title: 'Links and images',
+                    summary: 'Connect pages with anchors and embed images with alt text.',
+                  },
                 ],
               },
               {
@@ -79,6 +83,10 @@ function writeSavedDemoCourse(workspaceId: string): void {
                   {
                     title: 'Selectors and rules',
                     summary: 'Target elements and change their colour and spacing.',
+                  },
+                  {
+                    title: 'The box model',
+                    summary: 'Padding, borders, and margins sit around every element.',
                   },
                 ],
               },
@@ -297,7 +305,7 @@ test('lesson generator validates a public Udemy course link before generating', 
   expect((await listLessons(ws.id)).map((l) => l.id)).toHaveLength(10);
 });
 
-test('generates every unfinished section of a saved public Udemy outline and shows completion', async ({ page }) => {
+test('generates every unfinished subsection of a saved public Udemy outline and shows completion', async ({ page }) => {
   const ws = await importFixture('previous-day');
   writeSavedDemoCourse(ws.id);
   await openWorkspaceRoute(page, ws.id, 'lessons');
@@ -311,32 +319,46 @@ test('generates every unfinished section of a saved public Udemy outline and sho
   await expect(page.getByRole('heading', { level: 2, name: 'Demo Web Course' })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Whole-course progress' })).toBeVisible();
   await expect(
-    page.getByText('All 2 sections in this course now have lessons.'),
-  ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('link', { name: /0011 GitHub Actions CI/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /0012 GitHub Actions CI/ })).toBeVisible();
+    page.getByText('All 4 lessons in this course are generated.'),
+  ).toBeVisible({ timeout: 30_000 });
+  for (const id of ['0011', '0012', '0013', '0014']) {
+    await expect(page.getByRole('link', { name: new RegExp(`${id} GitHub Actions CI`) })).toBeVisible();
+  }
 
   const lessonIds = (await listLessons(ws.id)).map((lesson) => lesson.id);
-  expect(lessonIds).toEqual(expect.arrayContaining(['0011', '0012']));
+  expect(lessonIds).toEqual(expect.arrayContaining(['0011', '0012', '0013', '0014']));
   const state = JSON.parse(
     fs.readFileSync(
       path.join(managedWorkspaceDir(ws.id), '.beez', 'udemy-courses.json'),
       'utf8',
     ),
   );
-  expect(state.courses[DEMO_COURSE_URL].progress['sec-1'].lessonId).toBe('0011');
-  expect(state.courses[DEMO_COURSE_URL].progress['sec-2'].lessonId).toBe('0012');
+  const progress = state.courses[DEMO_COURSE_URL].progress;
+  expect(progress['sec-1::subsection-1'].lessonId).toBe('0011');
+  expect(progress['sec-1::subsection-2'].lessonId).toBe('0012');
+  expect(progress['sec-2::subsection-1'].lessonId).toBe('0013');
+  expect(progress['sec-2::subsection-2'].lessonId).toBe('0014');
 
   const plans = readStubRequests()
     .filter((request) => request.task === 'generateLesson')
     .slice(genBefore);
-  expect(plans).toHaveLength(2);
-  expect(plans.some((request) => (request.userText ?? '').includes('Section 1 of 2: HTML Foundations'))).toBe(true);
-  expect(plans.some((request) => (request.userText ?? '').includes('Section 2 of 2: CSS Basics'))).toBe(true);
-  expect(plans.every((request) => (request.userText ?? '').includes('Use a restaurant menu example'))).toBe(true);
+  expect(plans).toHaveLength(4);
+  const userTexts = plans.map((request) => request.userText ?? '');
+  const focuses = [
+    ['1', 'How HTML tags work', 'Section 1 of 2: HTML Foundations'],
+    ['2', 'Links and images', 'Section 1 of 2: HTML Foundations'],
+    ['3', 'Selectors and rules', 'Section 2 of 2: CSS Basics'],
+    ['4', 'The box model', 'Section 2 of 2: CSS Basics'],
+  ];
+  focuses.forEach(([number, title, parent], index) => {
+    expect(userTexts[index]).toContain(`Lesson focus: subsection ${number} of 4`);
+    expect(userTexts[index]).toContain(title);
+    expect(userTexts[index]).toContain(parent);
+  });
+  expect(userTexts.every((text) => text.includes('Use a restaurant menu example'))).toBe(true);
 });
 
-test('whole-course run pauses on a failed section and retries from the lesson library', async ({ page }) => {
+test('whole-course run pauses on a failed lesson and retries from the lesson library', async ({ page }) => {
   const ws = await importFixture('previous-day');
   writeSavedDemoCourse(ws.id);
   setForce({ generateLesson: '503' });
@@ -347,21 +369,21 @@ test('whole-course run pauses on a failed section and retries from the lesson li
   await page.getByRole('button', { name: 'Generate whole course', exact: true }).click();
 
   await expect(page.getByText('Paused', { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Paused at section 1 of 2: HTML Foundations')).toBeVisible();
+  await expect(page.getByText('Paused at lesson 1 of 4: How HTML tags work')).toBeVisible();
   await expect(
     page.getByText('Ollama could not complete the request (HTTP 503): forced 503 for generateLesson'),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Retry section', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue to next section', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry lesson', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue to next lesson', exact: true })).toBeVisible();
   expect((await listLessons(ws.id)).map((lesson) => lesson.id)).not.toContain('0011');
 
   setForce(null);
-  await page.getByRole('button', { name: 'Retry section', exact: true }).click();
+  await page.getByRole('button', { name: 'Retry lesson', exact: true }).click();
   await expect(
-    page.getByText('All 2 sections in this course now have lessons.'),
-  ).toBeVisible({ timeout: 20_000 });
+    page.getByText('All 4 lessons in this course are generated.'),
+  ).toBeVisible({ timeout: 30_000 });
   expect((await listLessons(ws.id)).map((lesson) => lesson.id)).toEqual(
-    expect.arrayContaining(['0011', '0012']),
+    expect.arrayContaining(['0011', '0012', '0013', '0014']),
   );
 });
 

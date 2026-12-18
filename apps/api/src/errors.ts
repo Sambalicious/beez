@@ -19,7 +19,7 @@ export const DEFAULT_ERROR_MESSAGES: Record<ErrorCode, string> = {
   GENERATION_IN_PROGRESS: 'Lesson generation is already in progress for this workspace.',
   COURSE_FETCH_FAILED:
     'Could not read the public Udemy course outline. Check that the link points to a public Udemy course and try again.',
-  COURSE_COMPLETE: 'All sections in this Udemy course already have lessons.',
+  COURSE_COMPLETE: 'All lessons in this Udemy course are already generated.',
   COURSE_RUN_NOT_FOUND: 'No whole-course run was found for this workspace.',
   COURSE_RUN_NOT_RESUMABLE: 'This whole-course run is already finished.',
   QUIZ_ALREADY_COMPLETED: 'This quiz has already been completed.',

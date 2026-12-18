@@ -324,8 +324,8 @@ function learningRecordsDigest(rootPath: string): string {
 }
 
 export interface GenerateLessonOptions {
-  /** Internal exact-section override used by whole-course runs so skipped sections stay skipped. */
-  sectionId?: string;
+  /** Internal exact-lesson override used by whole-course runs so skipped lessons stay skipped. */
+  unitId?: string;
 }
 
 export async function generateLesson(
@@ -358,7 +358,7 @@ export async function generateLesson(
         workspaceId,
         rootPath,
         courseUrl,
-        options.sectionId,
+        options.unitId,
       );
     }
 

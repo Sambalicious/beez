@@ -67,7 +67,7 @@ export const COPY = {
   'lessons.generator.courseLabel': 'Udemy course link (optional)',
   'lessons.generator.coursePlaceholder': 'https://www.udemy.com/course/...',
   'lessons.generator.courseHelper':
-    'Paste a public Udemy course link. Beez saves the public outline and generates the next unfinished section. Topic focus can still add a specific angle.',
+    'Paste a public Udemy course link. Beez saves the public outline and generates the next unfinished subsection (or section when the outline has none). Topic focus can still add a specific angle.',
   'lessons.empty.heading': 'No lessons in this workspace yet',
   'lessons.empty.action': 'Generate first lesson',
   'lessons.toast.generated': 'Saved lessons/{filename}.',
@@ -93,26 +93,26 @@ export const COPY = {
   'lessons.courseRun.progressWithSkipped':
     '{completed} of {total} lessons generated, {skippedLabel}',
   'lessons.courseRun.progressLabel': 'Whole-course progress',
-  'lessons.courseRun.current': 'Section {number} of {total}: {title}',
+  'lessons.courseRun.current': 'Lesson {number} of {total}: {title}',
   'lessons.courseRun.runningNote':
     'Lessons are saved one at a time. You can keep using Beez while the run continues.',
   'lessons.courseRun.stopping': 'Stopping after the current lesson finishes...',
-  'lessons.courseRun.paused': 'Paused at section {number} of {total}: {title}',
+  'lessons.courseRun.paused': 'Paused at lesson {number} of {total}: {title}',
   'lessons.courseRun.interrupted':
-    'Beez closed before this run finished. Resume to continue from section {number} of {total}: {title}.',
+    'Beez closed before this run finished. Resume to continue from lesson {number} of {total}: {title}.',
   'lessons.courseRun.interruptedNoSection':
-    'Beez closed before this run finished. Resume to finish the remaining sections.',
+    'Beez closed before this run finished. Resume to finish the remaining lessons.',
   'lessons.courseRun.stopped':
-    'Run stopped. Resume to continue from section {number} of {total}: {title}.',
+    'Run stopped. Resume to continue from lesson {number} of {total}: {title}.',
   'lessons.courseRun.stoppedNoSection': 'Run stopped.',
   'lessons.courseRun.finishedTitle': 'Run finished',
-  'lessons.courseRun.completed': 'All {total} sections in this course now have lessons.',
+  'lessons.courseRun.completed': 'All {total} lessons in this course are generated.',
   'lessons.courseRun.completedWithSkipped':
     '{completed} of {total} lessons generated. {skippedLabel}.',
   'lessons.courseRun.action.stop': 'Stop run',
   'lessons.courseRun.action.stopping': 'Stopping...',
-  'lessons.courseRun.action.retry': 'Retry section',
-  'lessons.courseRun.action.continue': 'Continue to next section',
+  'lessons.courseRun.action.retry': 'Retry lesson',
+  'lessons.courseRun.action.continue': 'Continue to next lesson',
   'lessons.courseRun.action.resume': 'Resume run',
   'lessons.courseRun.error.start': 'Could not start the whole-course run. Try again.',
   'lessons.courseRun.error.stop': 'Could not stop the whole-course run. Try again.',

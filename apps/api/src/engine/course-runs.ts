@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type {
   CourseRun,
   CourseRunError,
-  CourseRunSection,
+  CourseRunLesson,
   CourseRunStatus,
   CourseRunResponse,
   GetCourseRunResponse,
@@ -19,12 +19,13 @@ import {
   COURSE_FETCH_FAILED_MESSAGE,
   courseCompleteError,
   ensureStoredCourse,
-  findNextUnfinishedSection,
+  findNextUnfinishedLesson,
   getStoredCourse,
+  listCourseUnits,
   parseCourseUrlOrThrow,
+  type CourseLessonUnit,
   type StoredUdemyCourse,
 } from './udemy';
-import type { UdemySection } from '../parsers/udemy';
 import { generateLesson, isLessonGenerationInProgress } from './lessons';
 
 type PersistedRunStatus = 'running' | 'paused' | 'completed' | 'stopped';
@@ -35,10 +36,10 @@ interface StoredCourseRun {
   courseTitle: string;
   topicFocus: string | null;
   status: PersistedRunStatus;
-  currentSectionId: string | null;
-  failedSectionId: string | null;
+  currentLessonId: string | null;
+  failedLessonId: string | null;
   lastError: CourseRunError | null;
-  skippedSectionIds: string[];
+  skippedLessonIds: string[];
   startedAt: string;
   updatedAt: string;
 }
@@ -75,8 +76,16 @@ function isStoredError(value: unknown): value is CourseRunError {
   );
 }
 
-function isStoredRun(value: unknown): value is StoredCourseRun {
-  if (!isRecord(value)) return false;
+function fieldWithLegacy(
+  record: Record<string, unknown>,
+  key: string,
+  legacyKey: string,
+): unknown {
+  return Object.hasOwn(record, key) ? record[key] : record[legacyKey];
+}
+
+function parseStoredRun(value: unknown): StoredCourseRun | null {
+  if (!isRecord(value)) return null;
   if (
     typeof value['id'] !== 'string' ||
     typeof value['courseUrl'] !== 'string' ||
@@ -84,20 +93,35 @@ function isStoredRun(value: unknown): value is StoredCourseRun {
     typeof value['startedAt'] !== 'string' ||
     typeof value['updatedAt'] !== 'string'
   ) {
-    return false;
+    return null;
   }
-  if (value['topicFocus'] !== null && typeof value['topicFocus'] !== 'string') return false;
-  if (!isPersistedStatus(value['status'])) return false;
-  if (value['currentSectionId'] !== null && typeof value['currentSectionId'] !== 'string') return false;
-  if (value['failedSectionId'] !== null && typeof value['failedSectionId'] !== 'string') return false;
-  if (value['lastError'] !== null && !isStoredError(value['lastError'])) return false;
+  if (value['topicFocus'] !== null && typeof value['topicFocus'] !== 'string') return null;
+  if (!isPersistedStatus(value['status'])) return null;
+  const currentLessonId = fieldWithLegacy(value, 'currentLessonId', 'currentSectionId');
+  if (currentLessonId !== null && typeof currentLessonId !== 'string') return null;
+  const failedLessonId = fieldWithLegacy(value, 'failedLessonId', 'failedSectionId');
+  if (failedLessonId !== null && typeof failedLessonId !== 'string') return null;
+  if (value['lastError'] !== null && !isStoredError(value['lastError'])) return null;
+  const skippedLessonIds = fieldWithLegacy(value, 'skippedLessonIds', 'skippedSectionIds');
   if (
-    !Array.isArray(value['skippedSectionIds']) ||
-    !value['skippedSectionIds'].every((item) => typeof item === 'string')
+    !Array.isArray(skippedLessonIds) ||
+    !skippedLessonIds.every((item) => typeof item === 'string')
   ) {
-    return false;
+    return null;
   }
-  return true;
+  return {
+    id: value['id'],
+    courseUrl: value['courseUrl'],
+    courseTitle: value['courseTitle'],
+    topicFocus: value['topicFocus'],
+    status: value['status'],
+    currentLessonId,
+    failedLessonId,
+    lastError: value['lastError'],
+    skippedLessonIds: [...skippedLessonIds],
+    startedAt: value['startedAt'],
+    updatedAt: value['updatedAt'],
+  };
 }
 
 function readStoredRun(rootPath: string): StoredCourseRun | null {
@@ -105,8 +129,8 @@ function readStoredRun(rootPath: string): StoredCourseRun | null {
   if (!existsSync(filePath)) return null;
   try {
     const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
-    if (!isRecord(parsed) || !isStoredRun(parsed['run'])) return null;
-    return parsed['run'];
+    if (!isRecord(parsed)) return null;
+    return parseStoredRun(parsed['run']);
   } catch {
     return null;
   }
@@ -159,18 +183,18 @@ export function isCourseRunActive(services: Services, workspaceId: string): bool
   );
 }
 
-function sectionAt(course: StoredUdemyCourse, sectionIndex: number, section: UdemySection): CourseRunSection {
-  return { id: section.id, number: sectionIndex + 1, title: section.title };
+function lessonAt(unit: CourseLessonUnit): CourseRunLesson {
+  return {
+    id: unit.id,
+    number: unit.number,
+    title: unit.title,
+    sectionTitle: unit.lecture ? unit.section.title : null,
+  };
 }
 
-function findSection(
-  course: StoredUdemyCourse,
-  sectionId: string | null,
-): { section: UdemySection; sectionIndex: number } | null {
-  if (!sectionId) return null;
-  const sectionIndex = course.sections.findIndex((section) => section.id === sectionId);
-  if (sectionIndex === -1) return null;
-  return { section: course.sections[sectionIndex]!, sectionIndex };
+function findLesson(course: StoredUdemyCourse, lessonId: string | null): CourseLessonUnit | null {
+  if (!lessonId) return null;
+  return listCourseUnits(course).find((unit) => unit.id === lessonId) ?? null;
 }
 
 function buildRunResponse(
@@ -182,28 +206,31 @@ function buildRunResponse(
   let status: CourseRunStatus = stored.status;
   if (stored.status === 'running' && !control) status = 'interrupted';
 
-  const totalSections = course?.sections.length ?? 0;
-  const completedSections = course
-    ? course.sections.filter((section) => Boolean(course.progress[section.id])).length
+  const units = course ? listCourseUnits(course) : [];
+  const totalLessons = units.length;
+  const completedLessons = course
+    ? units.filter((unit) => Boolean(course.progress[unit.id])).length
     : 0;
-  const skippedSet = new Set(stored.skippedSectionIds);
-  const skippedSections: CourseRunSection[] = course
-    ? course.sections.flatMap((section, index) =>
-        skippedSet.has(section.id) ? [sectionAt(course, index, section)] : [],
-      )
-    : [];
+  const skippedSet = new Set(stored.skippedLessonIds);
+  const skippedLessons = units.filter((unit) => skippedSet.has(unit.id)).map(lessonAt);
 
-  let currentSection: CourseRunSection | null = null;
+  if (stored.status === 'completed' && course && findNextUnfinishedLesson(course, skippedSet)) {
+    // The saved outline gained lessons (for example subsections after an earlier run) or a lesson
+    // was deleted after this run finished. Treat it as stopped so the learner can resume.
+    status = 'stopped';
+  }
+
+  let currentLesson: CourseRunLesson | null = null;
   if (status !== 'completed' && course) {
     const storedCurrent =
-      findSection(course, stored.failedSectionId) ?? findSection(course, stored.currentSectionId);
-    const next = findNextUnfinishedSection(course, skippedSet);
+      findLesson(course, stored.failedLessonId) ?? findLesson(course, stored.currentLessonId);
+    const next = findNextUnfinishedLesson(course, skippedSet);
     if (storedCurrent && status !== 'stopped' && status !== 'interrupted') {
-      currentSection = sectionAt(course, storedCurrent.sectionIndex, storedCurrent.section);
+      currentLesson = lessonAt(storedCurrent);
     } else if (next) {
-      currentSection = sectionAt(course, next.sectionIndex, next.section);
+      currentLesson = lessonAt(next);
     } else if (storedCurrent && status === 'paused') {
-      currentSection = sectionAt(course, storedCurrent.sectionIndex, storedCurrent.section);
+      currentLesson = lessonAt(storedCurrent);
     }
   }
 
@@ -212,10 +239,10 @@ function buildRunResponse(
     courseUrl: stored.courseUrl,
     courseTitle: course?.title ?? stored.courseTitle,
     status,
-    totalSections,
-    completedSections,
-    skippedSections,
-    currentSection,
+    totalLessons,
+    completedLessons,
+    skippedLessons,
+    currentLesson,
     stopRequested: status === 'running' && control?.stopRequested === true,
     lastError: status === 'paused' ? stored.lastError : null,
     startedAt: stored.startedAt,
@@ -235,8 +262,8 @@ async function markStopped(services: Services, workspaceId: string, runId: strin
     updateStoredRunLocked(rootPath, runId, (run) => ({
       ...run,
       status: 'stopped',
-      currentSectionId: null,
-      failedSectionId: null,
+      currentLessonId: null,
+      failedLessonId: null,
       lastError: null,
       updatedAt: nowIso(services),
     }));
@@ -247,7 +274,7 @@ async function pauseRun(
   services: Services,
   workspaceId: string,
   runId: string,
-  sectionId: string | null,
+  lessonId: string | null,
   error: CourseRunError,
 ): Promise<void> {
   const rootPath = requireWorkspace(services, workspaceId).rootPath;
@@ -255,8 +282,8 @@ async function pauseRun(
     updateStoredRunLocked(rootPath, runId, (run) => ({
       ...run,
       status: 'paused',
-      currentSectionId: sectionId ?? run.currentSectionId,
-      failedSectionId: sectionId,
+      currentLessonId: lessonId ?? run.currentLessonId,
+      failedLessonId: lessonId,
       lastError: error,
       updatedAt: nowIso(services),
     }));
@@ -286,14 +313,14 @@ async function runCourseLoop(
         });
         return;
       }
-      const next = findNextUnfinishedSection(course, new Set(current.skippedSectionIds));
+      const next = findNextUnfinishedLesson(course, new Set(current.skippedLessonIds));
       if (!next) {
         await withWorkspaceLock(workspaceId, () => {
           updateStoredRunLocked(rootPath, runId, (run) => ({
             ...run,
             status: 'completed',
-            currentSectionId: null,
-            failedSectionId: null,
+            currentLessonId: null,
+            failedLessonId: null,
             lastError: null,
             updatedAt: nowIso(services),
           }));
@@ -301,13 +328,13 @@ async function runCourseLoop(
         return;
       }
 
-      const sectionId = next.section.id;
+      const lessonId = next.id;
       await withWorkspaceLock(workspaceId, () => {
         updateStoredRunLocked(rootPath, runId, (run) => ({
           ...run,
           status: 'running',
-          currentSectionId: sectionId,
-          failedSectionId: null,
+          currentLessonId: lessonId,
+          failedLessonId: null,
           lastError: null,
           updatedAt: nowIso(services),
         }));
@@ -326,10 +353,10 @@ async function runCourseLoop(
             courseUrl: current.courseUrl,
             ...(current.topicFocus ? { topicFocus: current.topicFocus } : {}),
           },
-          { sectionId },
+          { unitId: lessonId },
         );
       } catch (cause) {
-        await pauseRun(services, workspaceId, runId, sectionId, runError(cause));
+        await pauseRun(services, workspaceId, runId, lessonId, runError(cause));
         return;
       }
 
@@ -396,7 +423,7 @@ export async function startCourseRun(
           courseUrl: normalized.url,
         });
       }
-      const next = findNextUnfinishedSection(course);
+      const next = findNextUnfinishedLesson(course);
       if (!next) throw courseCompleteError(course);
       const stored: StoredCourseRun = {
         id: runId,
@@ -404,10 +431,10 @@ export async function startCourseRun(
         courseTitle: course.title,
         topicFocus: focus,
         status: 'running',
-        currentSectionId: next.section.id,
-        failedSectionId: null,
+        currentLessonId: next.id,
+        failedLessonId: null,
         lastError: null,
-        skippedSectionIds: [],
+        skippedLessonIds: [],
         startedAt,
         updatedAt: startedAt,
       };
@@ -459,29 +486,32 @@ export async function resumeCourseRun(
       const rootPath = workspace.rootPath;
       const current = readStoredRun(rootPath);
       if (!current) throw new AppError(404, 'COURSE_RUN_NOT_FOUND');
-      if (current.status === 'completed') {
-        throw new AppError(409, 'COURSE_RUN_NOT_RESUMABLE');
-      }
       const course = getStoredCourse(rootPath, current.courseUrl);
       if (!course) throw new AppError(404, 'COURSE_RUN_NOT_FOUND');
-      const skipped = [...current.skippedSectionIds];
+      if (
+        current.status === 'completed' &&
+        !findNextUnfinishedLesson(course, new Set(current.skippedLessonIds))
+      ) {
+        throw new AppError(409, 'COURSE_RUN_NOT_RESUMABLE');
+      }
+      const skipped = [...current.skippedLessonIds];
       if (
         mode === 'continue' &&
-        current.failedSectionId &&
-        !skipped.includes(current.failedSectionId)
+        current.failedLessonId &&
+        !skipped.includes(current.failedLessonId)
       ) {
-        skipped.push(current.failedSectionId);
+        skipped.push(current.failedLessonId);
       }
-      const next = findNextUnfinishedSection(course, new Set(skipped));
+      const next = findNextUnfinishedLesson(course, new Set(skipped));
       const updatedAt = nowIso(services);
       if (!next) {
         const completed: StoredCourseRun = {
           ...current,
           status: 'completed',
-          currentSectionId: null,
-          failedSectionId: null,
+          currentLessonId: null,
+          failedLessonId: null,
           lastError: null,
-          skippedSectionIds: skipped,
+          skippedLessonIds: skipped,
           updatedAt,
         };
         writeStoredRun(rootPath, completed);
@@ -490,10 +520,10 @@ export async function resumeCourseRun(
       const stored: StoredCourseRun = {
         ...current,
         status: 'running',
-        currentSectionId: next.section.id,
-        failedSectionId: null,
+        currentLessonId: next.id,
+        failedLessonId: null,
         lastError: null,
-        skippedSectionIds: skipped,
+        skippedLessonIds: skipped,
         updatedAt,
       };
       writeStoredRun(rootPath, stored);
@@ -546,8 +576,8 @@ export async function stopCourseRun(
     const stopped: StoredCourseRun = {
       ...stored,
       status: 'stopped',
-      currentSectionId: null,
-      failedSectionId: null,
+      currentLessonId: null,
+      failedLessonId: null,
       lastError: null,
       updatedAt: nowIso(services),
     };

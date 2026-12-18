@@ -9,6 +9,7 @@ import {
   parseUdemyCoursePage,
   type NormalizedUdemyCourseUrl,
   type UdemyCourseOutline,
+  type UdemyLecture,
   type UdemySection,
 } from '../parsers/udemy';
 import { truncate, untrustedBlock } from '../ai/prompts';
@@ -29,10 +30,20 @@ interface UdemyCoursesState {
   courses: Record<string, StoredUdemyCourse>;
 }
 
-export interface CourseLessonSelection {
-  course: StoredUdemyCourse;
+export interface CourseLessonUnit {
+  id: string;
+  number: number;
+  title: string;
+  summary: string | null;
   section: UdemySection;
   sectionIndex: number;
+  lecture: UdemyLecture | null;
+  lectureIndex: number | null;
+}
+
+export interface CourseLessonSelection {
+  course: StoredUdemyCourse;
+  unit: CourseLessonUnit;
 }
 
 const COURSES_FILE = 'udemy-courses.json';
@@ -111,6 +122,47 @@ function writeCoursesState(rootPath: string, state: UdemyCoursesState): void {
   atomicWriteFileSync(coursesFilePath(rootPath), `${JSON.stringify(state, null, 2)}\n`);
 }
 
+function unitId(sectionId: string, lectureIndex: number | null): string {
+  return lectureIndex === null ? `${sectionId}::section` : `${sectionId}::subsection-${lectureIndex + 1}`;
+}
+
+/**
+ * Flattens the saved Udemy outline into lesson units. Every lecture/subsection becomes its own
+ * unit in course order. A section without listed lectures (for example a JSON-LD-only outline)
+ * stays one unit so the course still produces lessons.
+ */
+export function listCourseUnits(course: Pick<UdemyCourseOutline, 'sections'>): CourseLessonUnit[] {
+  const units: CourseLessonUnit[] = [];
+  for (const [sectionIndex, section] of course.sections.entries()) {
+    if (section.lectures.length === 0) {
+      units.push({
+        id: unitId(section.id, null),
+        number: units.length + 1,
+        title: section.title,
+        summary: section.description,
+        section,
+        sectionIndex,
+        lecture: null,
+        lectureIndex: null,
+      });
+      continue;
+    }
+    for (const [lectureIndex, lecture] of section.lectures.entries()) {
+      units.push({
+        id: unitId(section.id, lectureIndex),
+        number: units.length + 1,
+        title: lecture.title,
+        summary: lecture.summary,
+        section,
+        sectionIndex,
+        lecture,
+        lectureIndex,
+      });
+    }
+  }
+  return units;
+}
+
 function saveFetchedCourse(
   rootPath: string,
   outline: UdemyCourseOutline,
@@ -118,11 +170,11 @@ function saveFetchedCourse(
 ): StoredUdemyCourse {
   const state = readCoursesState(rootPath);
   const previous = state.courses[outline.url];
-  const sectionIds = new Set(outline.sections.map((section) => section.id));
+  const unitIds = new Set(listCourseUnits(outline).map((unit) => unit.id));
   const progress: Record<string, UdemyCourseProgressEntry> = {};
   if (previous) {
-    for (const [sectionId, entry] of Object.entries(previous.progress)) {
-      if (sectionIds.has(sectionId)) progress[sectionId] = entry;
+    for (const [id, entry] of Object.entries(previous.progress)) {
+      if (unitIds.has(id)) progress[id] = entry;
     }
   }
   const course: StoredUdemyCourse = {
@@ -136,21 +188,23 @@ function saveFetchedCourse(
   return course;
 }
 
-function markCourseSectionComplete(
+function markCourseUnitComplete(
   rootPath: string,
   courseUrl: string,
-  sectionId: string,
+  targetUnitId: string,
   lessonId: string,
   completedAt: string,
 ): void {
   const state = readCoursesState(rootPath);
   const course = state.courses[courseUrl];
   if (!course) throw new Error('Udemy course state was not found.');
+  const validIds = new Set(listCourseUnits(course).map((unit) => unit.id));
   const progress: Record<string, UdemyCourseProgressEntry> = {};
   for (const [key, entry] of Object.entries(course.progress)) {
+    if (!validIds.has(key)) continue;
     if (entry.lessonId !== lessonId) progress[key] = entry;
   }
-  progress[sectionId] = { lessonId, completedAt };
+  progress[targetUnitId] = { lessonId, completedAt };
   state.courses[courseUrl] = { ...course, progress, updatedAt: completedAt };
   writeCoursesState(rootPath, state);
 }
@@ -160,9 +214,9 @@ export function clearCourseProgressForLesson(rootPath: string, lessonId: string)
   let changed = false;
   for (const [url, course] of Object.entries(state.courses)) {
     const progress: Record<string, UdemyCourseProgressEntry> = {};
-    for (const [sectionId, entry] of Object.entries(course.progress)) {
+    for (const [id, entry] of Object.entries(course.progress)) {
       if (entry.lessonId === lessonId) changed = true;
-      else progress[sectionId] = entry;
+      else progress[id] = entry;
     }
     if (Object.keys(progress).length !== Object.keys(course.progress).length) {
       state.courses[url] = { ...course, progress };
@@ -183,22 +237,22 @@ export function getStoredCourse(rootPath: string, courseUrl: string): StoredUdem
   return readCoursesState(rootPath).courses[courseUrl] ?? null;
 }
 
-export function findNextUnfinishedSection(
+export function findNextUnfinishedLesson(
   course: StoredUdemyCourse,
-  skippedSectionIds: ReadonlySet<string> = new Set(),
-): { section: UdemySection; sectionIndex: number } | null {
-  const sectionIndex = course.sections.findIndex(
-    (section) => !course.progress[section.id] && !skippedSectionIds.has(section.id),
+  skippedLessonIds: ReadonlySet<string> = new Set(),
+): CourseLessonUnit | null {
+  return (
+    listCourseUnits(course).find(
+      (unit) => !course.progress[unit.id] && !skippedLessonIds.has(unit.id),
+    ) ?? null
   );
-  if (sectionIndex === -1) return null;
-  return { section: course.sections[sectionIndex]!, sectionIndex };
 }
 
 export function courseCompleteError(course: Pick<UdemyCourseOutline, 'title' | 'url'>): AppError {
   return new AppError(
     409,
     'COURSE_COMPLETE',
-    `All sections in "${course.title}" already have lessons. Clear a lesson or generate without the course link to continue another topic.`,
+    `All lessons in "${course.title}" are already generated. Delete a lesson or generate without the course link to continue another topic.`,
     { courseUrl: course.url },
   );
 }
@@ -255,7 +309,7 @@ export async function resolveCourseLessonSelection(
   workspaceId: string,
   rootPath: string,
   rawUrl: string,
-  sectionId?: string,
+  requestedUnitId?: string,
 ): Promise<CourseLessonSelection> {
   const normalized = parseCourseUrlOrThrow(rawUrl);
   await ensureStoredCourse(services, workspaceId, rootPath, normalized.url);
@@ -265,18 +319,18 @@ export async function resolveCourseLessonSelection(
       courseUrl: normalized.url,
     });
   }
-  if (sectionId) {
-    const sectionIndex = latest.sections.findIndex((section) => section.id === sectionId);
-    if (sectionIndex === -1) {
+  if (requestedUnitId) {
+    const unit = listCourseUnits(latest).find((candidate) => candidate.id === requestedUnitId);
+    if (!unit) {
       throw new AppError(502, 'COURSE_FETCH_FAILED', COURSE_FETCH_FAILED_MESSAGE, {
         courseUrl: normalized.url,
       });
     }
-    return { course: latest, section: latest.sections[sectionIndex]!, sectionIndex };
+    return { course: latest, unit };
   }
-  const next = findNextUnfinishedSection(latest);
+  const next = findNextUnfinishedLesson(latest);
   if (!next) throw courseCompleteError(latest);
-  return { course: latest, section: next.section, sectionIndex: next.sectionIndex };
+  return { course: latest, unit: next };
 }
 
 export function recordCourseLessonProgress(
@@ -285,17 +339,19 @@ export function recordCourseLessonProgress(
   lessonId: string,
   completedAt: string,
 ): void {
-  markCourseSectionComplete(
+  markCourseUnitComplete(
     rootPath,
     selection.course.url,
-    selection.section.id,
+    selection.unit.id,
     lessonId,
     completedAt,
   );
 }
 
 function formatCourseForPrompt(selection: CourseLessonSelection): string {
-  const { course, section, sectionIndex } = selection;
+  const { course, unit } = selection;
+  const { section } = unit;
+  const totalUnits = listCourseUnits(course).length;
   const lines: string[] = [
     `Course title: ${course.title}`,
     `Course link: ${course.url}`,
@@ -304,25 +360,38 @@ function formatCourseForPrompt(selection: CourseLessonSelection): string {
   if (course.outcomes.length > 0) {
     lines.push(`What the course covers:\n${course.outcomes.map((item) => `- ${item}`).join('\n')}`);
   }
-  lines.push(`Section ${sectionIndex + 1} of ${course.sections.length}: ${section.title}`);
+  lines.push(`Section ${unit.sectionIndex + 1} of ${course.sections.length}: ${section.title}`);
   if (section.description) lines.push(`Section description: ${section.description}`);
-  if (section.lectures.length > 0) {
+  if (unit.lecture && unit.lectureIndex !== null) {
     lines.push(
-      `Lectures in this section:\n${section.lectures
-        .map((lecture, index) => `${index + 1}. ${lecture.title}${lecture.summary ? `: ${lecture.summary}` : ''}`)
-        .join('\n')}`,
+      `Lesson focus: subsection ${unit.number} of ${totalUnits} (subsection ${unit.lectureIndex + 1} of ${section.lectures.length} in this section): ${unit.title}`,
+    );
+    if (unit.summary) lines.push(`Subsection summary: ${unit.summary}`);
+    const siblings = section.lectures.map(
+      (lecture, index) =>
+        `${index + 1}. ${index === unit.lectureIndex ? '[FOCUS] ' : ''}${lecture.title}${lecture.summary ? `: ${lecture.summary}` : ''}`,
+    );
+    lines.push(
+      `All subsections in this section (teach only the focused subsection; use the others as context):\n${siblings.join('\n')}`,
+    );
+  } else {
+    lines.push(
+      `Lesson focus: section ${unit.sectionIndex + 1} of ${course.sections.length} (this section has no subsections listed): ${unit.title}`,
     );
   }
   return truncate(lines.join('\n'), 12000);
 }
 
 export function formatCoursePromptBlock(selection: CourseLessonSelection): string {
-  return untrustedBlock('Udemy course section (public outline)', formatCourseForPrompt(selection));
+  return untrustedBlock('Udemy course lesson (public outline)', formatCourseForPrompt(selection));
 }
 
 export function courseSourceNote(selection: CourseLessonSelection): string {
-  return truncate(
-    `Udemy course outline · Section ${selection.sectionIndex + 1} of ${selection.course.sections.length}: ${selection.section.title}`,
-    500,
-  );
+  const { course, unit } = selection;
+  const sectionNote = `Udemy course outline · Section ${unit.sectionIndex + 1} of ${course.sections.length}: ${unit.section.title}`;
+  const note =
+    unit.lecture && unit.lectureIndex !== null
+      ? `${sectionNote} · Subsection ${unit.lectureIndex + 1} of ${unit.section.lectures.length}: ${unit.title}`
+      : sectionNote;
+  return truncate(note, 500);
 }

@@ -18,18 +18,18 @@ export function useCourseRun(workspaceId: string | undefined) {
     },
   });
 
-  const completedSections = query.data?.run?.completedSections;
+  const completedLessons = query.data?.run?.completedLessons;
   const previous = useRef<{ workspaceId: string; completed: number } | null>(null);
   useEffect(() => {
-    if (completedSections === undefined || !workspaceId) return;
+    if (completedLessons === undefined || !workspaceId) return;
     const last = previous.current;
-    previous.current = { workspaceId, completed: completedSections };
+    previous.current = { workspaceId, completed: completedLessons };
     if (!last || last.workspaceId !== workspaceId) return;
-    if (last.completed === completedSections) return;
+    if (last.completed === completedLessons) return;
     void queryClient.invalidateQueries({ queryKey: lessonsKeys.list(workspaceId) });
     void queryClient.invalidateQueries({ queryKey: dashboardKeys.all(workspaceId) });
     void queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
-  }, [completedSections, queryClient, workspaceId]);
+  }, [completedLessons, queryClient, workspaceId]);
 
   return query;
 }

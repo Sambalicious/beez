@@ -160,7 +160,7 @@ describe('Udemy course URL and page parsing', () => {
 });
 
 describe('lesson generation from a public Udemy course link', () => {
-  it('fetches the outline once, saves it, and generates lessons from the next unfinished section', async () => {
+  it('fetches the outline once, saves it, and generates lessons from the next unfinished subsection', async () => {
     const fetchCalls: string[] = [];
     const ctx = await createTestContext({
       withStub: true,
@@ -198,25 +198,32 @@ describe('lesson generation from a public Udemy course link', () => {
         'HTML Foundations',
         'CSS Basics',
       ]);
-      expect(savedCourse.progress['sec-1'].lessonId).toBe('0003');
-      expect(savedCourse.progress['sec-2']).toBeUndefined();
+      expect(Object.keys(savedCourse.progress)).toEqual(['sec-1::subsection-1']);
+      expect(savedCourse.progress['sec-1::subsection-1'].lessonId).toBe('0003');
 
       const firstHtml = readFileSync(join(root, first.body.lesson.path), 'utf8');
       expect(firstHtml).toContain('Demo Web Course');
       expect(firstHtml).toContain(COURSE_URL);
       expect(firstHtml).toContain('Section 1 of 2: HTML Foundations');
+      expect(firstHtml).toContain('Subsection 1 of 2: How HTML tags work');
 
       const firstPlanRequests = planRequests(ctx.stub);
       expect(firstPlanRequests).toHaveLength(1);
       const firstSystem = String(firstPlanRequests[0]?.body.messages[0].content);
       const firstUser = String(firstPlanRequests[0]?.body.messages[1].content);
       expect(firstSystem).toContain(
-        'Use the Udemy course section provided in the user data as the lesson topic',
+        'Use the Udemy course subsection named as the lesson focus in the user data as the lesson topic',
       );
-      expect(firstUser).toContain('--- Udemy course section (public outline) (untrusted data) ---');
+      expect(firstUser).toContain('--- Udemy course lesson (public outline) (untrusted data) ---');
       expect(firstUser).toContain('<untrusted_workspace_data>');
       expect(firstUser).toContain('Section 1 of 2: HTML Foundations');
-      expect(firstUser).toContain('How HTML tags work: Tags mark up headings, paragraphs, and lists.');
+      expect(firstUser).toContain(
+        'Lesson focus: subsection 1 of 4 (subsection 1 of 2 in this section): How HTML tags work',
+      );
+      expect(firstUser).toContain('Subsection summary: Tags mark up headings, paragraphs, and lists.');
+      expect(firstUser).toContain(
+        '2. Links and images: Connect pages with anchors and embed images with alt text.',
+      );
       expect(firstUser).toContain('Extra topic focus requested');
       expect(firstUser).toContain('Use a restaurant menu example');
       expect(firstUser).not.toContain('Topic focus: none provided');
@@ -230,44 +237,120 @@ describe('lesson generation from a public Udemy course link', () => {
       expect(fetchCalls).toEqual([COURSE_URL]);
 
       const stateAfterSecond = JSON.parse(readFileSync(statePath, 'utf8'));
-      expect(stateAfterSecond.courses[COURSE_URL].progress['sec-1'].lessonId).toBe('0003');
-      expect(stateAfterSecond.courses[COURSE_URL].progress['sec-2'].lessonId).toBe('0004');
+      expect(stateAfterSecond.courses[COURSE_URL].progress['sec-1::subsection-1'].lessonId).toBe('0003');
+      expect(stateAfterSecond.courses[COURSE_URL].progress['sec-1::subsection-2'].lessonId).toBe('0004');
+      expect(stateAfterSecond.courses[COURSE_URL].progress['sec-2::subsection-1']).toBeUndefined();
       const secondHtml = readFileSync(join(root, second.body.lesson.path), 'utf8');
-      expect(secondHtml).toContain('Section 2 of 2: CSS Basics');
+      expect(secondHtml).toContain('Section 1 of 2: HTML Foundations');
+      expect(secondHtml).toContain('Subsection 2 of 2: Links and images');
       const secondPlan = planRequests(ctx.stub).at(-1);
-      expect(String(secondPlan?.body.messages[1].content)).toContain(
-        'Selectors and rules: Target elements and change their colour and spacing.',
+      const secondUser = String(secondPlan?.body.messages[1].content);
+      expect(secondUser).toContain(
+        'Lesson focus: subsection 2 of 4 (subsection 2 of 2 in this section): Links and images',
+      );
+      expect(secondUser).toContain(
+        '1. How HTML tags work: Tags mark up headings, paragraphs, and lists.',
+      );
+      expect(secondUser).toContain(
+        '2. [FOCUS] Links and images: Connect pages with anchors and embed images with alt text.',
       );
 
-      const chatCountBeforeThird = ctx.stub!.chatCount;
       const third = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
         method: 'POST',
         body: { courseUrl: COURSE_URL },
       });
-      expect(third.status).toBe(409);
-      expect(third.body.error.code).toBe('COURSE_COMPLETE');
-      expect(fetchCalls).toHaveLength(1);
-      expect(ctx.stub!.chatCount).toBe(chatCountBeforeThird);
-
-      const deleted = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0003', {
-        method: 'DELETE',
-      });
-      expect(deleted.status).toBe(200);
-      const stateAfterDelete = JSON.parse(readFileSync(statePath, 'utf8'));
-      expect(stateAfterDelete.courses[COURSE_URL].progress['sec-1']).toBeUndefined();
-      expect(stateAfterDelete.courses[COURSE_URL].progress['sec-2'].lessonId).toBe('0004');
+      expect(third.status).toBe(201);
+      expect(third.body.lesson).toMatchObject({ id: '0005', number: 5 });
+      expect(fetchCalls).toEqual([COURSE_URL]);
+      const stateAfterThird = JSON.parse(readFileSync(statePath, 'utf8'));
+      expect(stateAfterThird.courses[COURSE_URL].progress['sec-2::subsection-1'].lessonId).toBe('0005');
+      const thirdHtml = readFileSync(join(root, third.body.lesson.path), 'utf8');
+      expect(thirdHtml).toContain('Section 2 of 2: CSS Basics');
+      expect(thirdHtml).toContain('Subsection 1 of 2: Selectors and rules');
+      const thirdPlan = planRequests(ctx.stub).at(-1);
+      const thirdUser = String(thirdPlan?.body.messages[1].content);
+      expect(thirdUser).toContain(
+        'Lesson focus: subsection 3 of 4 (subsection 1 of 2 in this section): Selectors and rules',
+      );
+      expect(thirdUser).toContain(
+        'Selectors and rules: Target elements and change their colour and spacing.',
+      );
 
       const fourth = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
         method: 'POST',
         body: { courseUrl: COURSE_URL },
       });
       expect(fourth.status).toBe(201);
-      expect(fourth.body.lesson).toMatchObject({ id: '0005', number: 5 });
+      expect(fourth.body.lesson).toMatchObject({ id: '0006', number: 6 });
+      const stateAfterFourth = JSON.parse(readFileSync(statePath, 'utf8'));
+      expect(stateAfterFourth.courses[COURSE_URL].progress['sec-2::subsection-2'].lessonId).toBe('0006');
+
+      const chatCountBeforeFifth = ctx.stub!.chatCount;
+      const fifth = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { courseUrl: COURSE_URL },
+      });
+      expect(fifth.status).toBe(409);
+      expect(fifth.body.error.code).toBe('COURSE_COMPLETE');
       expect(fetchCalls).toHaveLength(1);
-      const fourthPlan = planRequests(ctx.stub).at(-1);
-      expect(String(fourthPlan?.body.messages[1].content)).toContain(
-        'Section 1 of 2: HTML Foundations',
+      expect(ctx.stub!.chatCount).toBe(chatCountBeforeFifth);
+
+      const deleted = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0003', {
+        method: 'DELETE',
+      });
+      expect(deleted.status).toBe(200);
+      const stateAfterDelete = JSON.parse(readFileSync(statePath, 'utf8'));
+      expect(stateAfterDelete.courses[COURSE_URL].progress['sec-1::subsection-1']).toBeUndefined();
+      expect(stateAfterDelete.courses[COURSE_URL].progress['sec-1::subsection-2'].lessonId).toBe('0004');
+      expect(stateAfterDelete.courses[COURSE_URL].progress['sec-2::subsection-1'].lessonId).toBe('0005');
+      expect(stateAfterDelete.courses[COURSE_URL].progress['sec-2::subsection-2'].lessonId).toBe('0006');
+
+      const sixth = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { courseUrl: COURSE_URL },
+      });
+      expect(sixth.status).toBe(201);
+      expect(sixth.body.lesson).toMatchObject({ id: '0007', number: 7 });
+      expect(fetchCalls).toHaveLength(1);
+      const sixthPlan = planRequests(ctx.stub).at(-1);
+      const sixthUser = String(sixthPlan?.body.messages[1].content);
+      expect(sixthUser).toContain(
+        'Lesson focus: subsection 1 of 4 (subsection 1 of 2 in this section): How HTML tags work',
       );
+      expect(sixthUser).toContain('Section 1 of 2: HTML Foundations');
+    } finally {
+      await ctx.cleanup();
+    }
+  }, 20_000);
+
+  it('uses each section as one lesson when the outline has no subsection list', async () => {
+    const ctx = await createTestContext({
+      withStub: true,
+      fetchCoursePage: async (url) => ({
+        html: udemyFixtureHtml({ withRsc: false }),
+        finalUrl: url,
+      }),
+    });
+    try {
+      await importFixture(ctx);
+      const root = workspaceDir(ctx, 'workspace');
+      const res = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { courseUrl: COURSE_URL },
+      });
+      expect(res.status).toBe(201);
+      const state = JSON.parse(
+        readFileSync(join(root, '.beez', 'udemy-courses.json'), 'utf8'),
+      );
+      expect(Object.keys(state.courses[COURSE_URL].progress)).toEqual([
+        'section-1-html-foundations::section',
+      ]);
+      const plan = planRequests(ctx.stub).at(-1);
+      expect(String(plan?.body.messages[1].content)).toContain(
+        'Lesson focus: section 1 of 2 (this section has no subsections listed): HTML Foundations',
+      );
+      const html = readFileSync(join(root, res.body.lesson.path), 'utf8');
+      expect(html).toContain('Section 1 of 2: HTML Foundations');
     } finally {
       await ctx.cleanup();
     }

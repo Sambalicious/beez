@@ -250,8 +250,8 @@ describe('lesson library and generator', () => {
             run: courseRun({
               id: 'run-live',
               status: 'completed',
-              completedSections: 2,
-              currentSection: null,
+              completedLessons: 2,
+              currentLesson: null,
             }),
           });
         }
@@ -287,7 +287,7 @@ describe('lesson library and generator', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Running')).toBeInTheDocument();
     expect(screen.getByText('0 of 2 lessons generated')).toBeInTheDocument();
-    expect(screen.getByText('Section 1 of 2: HTML Foundations')).toBeInTheDocument();
+    expect(screen.getByText('Lesson 1 of 2: HTML Foundations')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stop run' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generate whole course' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Generate lesson' })).toBeDisabled();
@@ -297,7 +297,7 @@ describe('lesson library and generator', () => {
     );
 
     expect(
-      await screen.findByText('All 2 sections in this course now have lessons.', {}, { timeout: 5000 }),
+      await screen.findByText('All 2 lessons in this course are generated.', {}, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('2 of 2 lessons generated')).toBeInTheDocument();
     expect(screen.getAllByText('Complete').length).toBeGreaterThan(0);
@@ -312,7 +312,7 @@ describe('lesson library and generator', () => {
 
   it('pauses on failure, retries the section, then continues to the next section and reports skipped work', async () => {
     const user = userEvent.setup();
-    const firstSection = { id: 'sec-1', number: 1, title: 'HTML Foundations' };
+    const firstLesson = { id: 'sec-1::subsection-1', number: 1, title: 'HTML Foundations', sectionTitle: null };
     const failure = {
       code: 'AI_UNAVAILABLE',
       message: 'Ollama is not running. Start Ollama and try again.',
@@ -321,8 +321,8 @@ describe('lesson library and generator', () => {
       courseRun({
         id: 'run-paused',
         status: 'paused',
-        completedSections: 0,
-        currentSection: firstSection,
+        completedLessons: 0,
+        currentLesson: firstLesson,
         lastError: failure,
       });
     let phase: 'paused' | 'retryRunning' | 'pausedAgain' | 'continued' = 'paused';
@@ -347,8 +347,8 @@ describe('lesson library and generator', () => {
               run: courseRun({
                 id: 'run-paused',
                 status: 'running',
-                completedSections: 0,
-                currentSection: firstSection,
+                completedLessons: 0,
+                currentLesson: firstLesson,
                 lastError: null,
               }),
             },
@@ -361,9 +361,9 @@ describe('lesson library and generator', () => {
             run: courseRun({
               id: 'run-paused',
               status: 'completed',
-              completedSections: 1,
-              skippedSections: [firstSection],
-              currentSection: null,
+              completedLessons: 1,
+              skippedLessons: [firstLesson],
+              currentLesson: null,
             }),
           },
           { status: 202 },
@@ -374,39 +374,39 @@ describe('lesson library and generator', () => {
 
     await screen.findByRole('link', { name: /0010/ });
     expect(await screen.findByText('Paused')).toBeInTheDocument();
-    expect(screen.getByText('Paused at section 1 of 2: HTML Foundations')).toBeInTheDocument();
+    expect(screen.getByText('Paused at lesson 1 of 2: HTML Foundations')).toBeInTheDocument();
     expect(screen.getByText(failure.message)).toBeInTheDocument();
-    const retryButton = screen.getByRole('button', { name: 'Retry section' });
-    const continueButton = screen.getByRole('button', { name: 'Continue to next section' });
+    const retryButton = screen.getByRole('button', { name: 'Retry lesson' });
+    const continueButton = screen.getByRole('button', { name: 'Continue to next lesson' });
     expect(continueButton).toBeInTheDocument();
 
     await user.click(retryButton);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Retry section' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Retry lesson' })).toBeEnabled(),
     );
     expect(resumeBodies[0]).toEqual({ mode: 'retry' });
 
     await waitFor(
       () =>
-        expect(screen.getByRole('button', { name: 'Continue to next section' })).toBeEnabled(),
+        expect(screen.getByRole('button', { name: 'Continue to next lesson' })).toBeEnabled(),
       { timeout: 5000 },
     );
-    await user.click(screen.getByRole('button', { name: 'Continue to next section' }));
+    await user.click(screen.getByRole('button', { name: 'Continue to next lesson' }));
 
-    expect(await screen.findByText('1 of 2 lessons generated. 1 section skipped.')).toBeInTheDocument();
-    expect(screen.getByText('1 of 2 lessons generated, 1 section skipped')).toBeInTheDocument();
+    expect(await screen.findByText('1 of 2 lessons generated. 1 lesson skipped.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2 lessons generated, 1 lesson skipped')).toBeInTheDocument();
     expect(resumeBodies).toEqual([{ mode: 'retry' }, { mode: 'continue' }]);
-    expect(screen.queryByRole('button', { name: 'Retry section' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry lesson' })).not.toBeInTheDocument();
   });
 
   it('offers Resume for an interrupted run, stops a running run, and offers Resume again', async () => {
     const user = userEvent.setup();
-    const secondSection = { id: 'sec-2', number: 2, title: 'CSS Basics' };
+    const secondLesson = { id: 'sec-2::subsection-1', number: 2, title: 'CSS Basics', sectionTitle: null };
     const interrupted = courseRun({
       id: 'run-interrupted',
       status: 'interrupted',
-      completedSections: 1,
-      currentSection: secondSection,
+      completedLessons: 1,
+      currentLesson: secondLesson,
     });
     let currentRun = interrupted;
     let stopCalls = 0;
@@ -421,8 +421,8 @@ describe('lesson library and generator', () => {
             currentRun = courseRun({
               id: 'run-interrupted',
               status: 'stopped',
-              completedSections: 1,
-              currentSection: secondSection,
+              completedLessons: 1,
+              currentLesson: secondLesson,
             });
           }
         }
@@ -433,8 +433,8 @@ describe('lesson library and generator', () => {
         currentRun = courseRun({
           id: 'run-interrupted',
           status: 'running',
-          completedSections: 1,
-          currentSection: secondSection,
+          completedLessons: 1,
+          currentLesson: secondLesson,
         });
         return HttpResponse.json({ run: currentRun }, { status: 202 });
       }),
@@ -443,8 +443,8 @@ describe('lesson library and generator', () => {
         currentRun = courseRun({
           id: 'run-interrupted',
           status: 'running',
-          completedSections: 1,
-          currentSection: secondSection,
+          completedLessons: 1,
+          currentLesson: secondLesson,
           stopRequested: true,
         });
         return HttpResponse.json({ run: currentRun });
@@ -456,7 +456,7 @@ describe('lesson library and generator', () => {
     expect(await screen.findByText('Interrupted')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Beez closed before this run finished. Resume to continue from section 2 of 2: CSS Basics.',
+        'Beez closed before this run finished. Resume to continue from lesson 2 of 2: CSS Basics.',
       ),
     ).toBeInTheDocument();
 
@@ -474,7 +474,7 @@ describe('lesson library and generator', () => {
 
     expect(
       await screen.findByText(
-        'Run stopped. Resume to continue from section 2 of 2: CSS Basics.',
+        'Run stopped. Resume to continue from lesson 2 of 2: CSS Basics.',
         {},
         { timeout: 5000 },
       ),

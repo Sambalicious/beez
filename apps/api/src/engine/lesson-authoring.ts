@@ -131,7 +131,7 @@ export function buildLessonPlanSystem(
   const depth = options.depth ?? 'standard';
   const topics = courseMode ? [] : requestedLessonTopics(focus);
   const topicRule = courseMode
-    ? 'Use the Udemy course section provided in the user data as the lesson topic. Teach that exact section and its lecture list; do not drift to a different topic.'
+    ? 'Use the Udemy course subsection named as the lesson focus in the user data as the lesson topic. Teach that exact subsection, using its parent section title and description as context; do not drift to a different topic.'
     : focus
       ? 'Use the learner-provided topic focus from the user data as the lesson topic.'
       : 'Choose the next best Zone of Proximal Development topic from the mission, learning records, notes, and resources.';
@@ -146,7 +146,7 @@ export function buildLessonPlanSystem(
       ? `The learner asked for these ${topics.length} topics, in this order: ${topics.map((topic) => `"${topic}"`).join(', ')}. Explain every one of them inside one running scenario. Use exactly these headings for "concepts", in this order: ${topics.map((topic) => `"${topic}"`).join(', ')}. Each "brief" must tell the writer exactly what to explain about that topic in the scenario.`
       : `${conceptCountRule} Give each a short concrete heading (2 to 6 words, never "Introduction to...", "Overview", or "Key Concepts") and a "brief" saying exactly what to explain about it in the running scenario.`;
   const courseRule = courseMode
-    ? 'The Udemy course outline in the user data is the syllabus source. Use its section title, section description, and lecture list as the scope; explain those real topics in simple English. If the user data includes an extra topic focus, fold it into this section instead of changing the topic. Use the Udemy course title, link, and section name for primarySource. Do not copy marketing promises or claim the learner will master a tool.'
+    ? 'The Udemy course outline in the user data is the syllabus source. The user data names one subsection as the lesson focus, with its parent section title, section description, and sibling subsection titles as context. Teach only the focused subsection in simple English; do not try to cover the whole section at once. If the outline lists a section without subsections, treat that section as the focus. If the user data includes an extra topic focus, fold it into this subsection instead of changing the topic. Use the Udemy course title, link, and focused subsection title for primarySource. Do not copy marketing promises or claim the learner will master a tool.'
     : '';
 
   return [
