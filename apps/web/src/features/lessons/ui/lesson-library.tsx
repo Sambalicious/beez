@@ -11,6 +11,7 @@ import { StatusChip } from '../../../shared/ui/status-chip';
 import {
   DEFAULT_LESSON_FILTERS,
   filterAndSortLessons,
+  groupLessonsByCourse,
   lessonTopics,
   unquizzedTimeSummary,
   type LessonSort,
@@ -51,6 +52,11 @@ export function LessonLibrary({ workspaceId, lessons, onDelete }: LessonLibraryP
       }),
     [budgetMinutes, effectiveTopic, keyword, lessons, sort, status],
   );
+  const grouped = useMemo(() => {
+    if (sort !== 'number') return null;
+    const result = groupLessonsByCourse(filtered);
+    return result && result.sections.length > 0 ? result : null;
+  }, [filtered, sort]);
   const timeSummary = useMemo(() => unquizzedTimeSummary(lessons), [lessons]);
   const hasFilters = keyword.trim().length > 0 || status !== 'all' || effectiveTopic !== 'all' || budget !== 'any';
 
@@ -146,6 +152,65 @@ export function LessonLibrary({ workspaceId, lessons, onDelete }: LessonLibraryP
             </Button>
           }
         />
+      ) : grouped ? (
+        <div className="flex flex-col gap-8">
+          {grouped.sections.map((section, index) => {
+            const headingId = `course-section-${index}`;
+            return (
+              <section
+                key={section.key}
+                aria-labelledby={headingId}
+                className="flex flex-col gap-3"
+              >
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="type-label m-0 text-muted">
+                    {copy('lessons.library.sectionHeading', { number: section.sectionNumber })}
+                  </p>
+                  <h3 id={headingId} className="type-h1 m-0 break-words text-[22px]">
+                    {section.sectionTitle}
+                  </h3>
+                </div>
+                {section.overview ? (
+                  <LessonRow
+                    workspaceId={workspaceId}
+                    lesson={section.overview}
+                    onDelete={onDelete}
+                    variant="overview"
+                  />
+                ) : null}
+                {section.subsections.length > 0 ? (
+                  <div className="grid gap-4 border-l-2 border-line pl-3 md:grid-cols-2 md:pl-4">
+                    {section.subsections.map((lesson) => (
+                      <LessonRow
+                        key={lesson.id}
+                        workspaceId={workspaceId}
+                        lesson={lesson}
+                        onDelete={onDelete}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })}
+          {grouped.other.length > 0 ? (
+            <section aria-labelledby="other-lessons-heading" className="flex flex-col gap-3">
+              <h3 id="other-lessons-heading" className="type-h1 m-0 text-[22px]">
+                {copy('lessons.library.otherHeading')}
+              </h3>
+              <div className="grid gap-5 md:grid-cols-2">
+                {grouped.other.map((lesson) => (
+                  <LessonRow
+                    key={lesson.id}
+                    workspaceId={workspaceId}
+                    lesson={lesson}
+                    onDelete={onDelete}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {filtered.map((lesson) => (
@@ -161,14 +226,23 @@ function LessonRow({
   workspaceId,
   lesson,
   onDelete,
+  variant = 'default',
 }: {
   workspaceId: string;
   lesson: LessonSummary;
   onDelete: (lesson: LessonSummary) => void;
+  variant?: 'default' | 'overview';
 }) {
   const quizzed = lesson.status === 'quizzed';
+  const course = lesson.course;
   return (
-    <article className="card card-interactive group relative flex min-w-0 flex-col gap-3 p-5">
+    <article
+      className={
+        variant === 'overview'
+          ? 'card card-interactive group relative flex min-w-0 flex-col gap-3 border-accent/35 p-5'
+          : 'card card-interactive group relative flex min-w-0 flex-col gap-3 p-5'
+      }
+    >
       <Link
         to={`/w/${workspaceId}/lessons/${lesson.id}`}
         className="flex min-w-0 flex-col gap-3 after:absolute after:inset-0 after:rounded-[var(--radius-md)] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
@@ -189,6 +263,19 @@ function LessonRow({
             </span>
           </div>
         </div>
+        {course?.role === 'overview' ? (
+          <p className="type-label m-0 text-muted">{copy('lessons.library.sectionOverview')}</p>
+        ) : null}
+        {course?.role === 'subsection' &&
+        course.subsectionNumber !== null &&
+        course.subsectionTitle ? (
+          <p className="type-label m-0 break-words text-muted">
+            {copy('lessons.library.subsectionMeta', {
+              number: course.subsectionNumber,
+              title: course.subsectionTitle,
+            })}
+          </p>
+        ) : null}
         <h2 className="type-h1 m-0 line-clamp-2 text-[20px] [overflow-wrap:anywhere]">{lesson.title}</h2>
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

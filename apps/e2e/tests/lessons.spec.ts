@@ -324,6 +324,10 @@ test('generates every unfinished subsection of a saved public Udemy outline and 
   for (const id of ['0011', '0012', '0013', '0014']) {
     await expect(page.getByRole('link', { name: new RegExp(`${id} GitHub Actions CI`) })).toBeVisible();
   }
+  await expect(page.getByRole('heading', { level: 3, name: 'HTML Foundations' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'CSS Basics' })).toBeVisible();
+  await expect(page.getByText('Udemy subsection 1 · How HTML tags work')).toBeVisible();
+  await expect(page.getByText('Udemy subsection 2 · The box model')).toBeVisible();
 
   const lessonIds = (await listLessons(ws.id)).map((lesson) => lesson.id);
   expect(lessonIds).toEqual(expect.arrayContaining(['0011', '0012', '0013', '0014']));

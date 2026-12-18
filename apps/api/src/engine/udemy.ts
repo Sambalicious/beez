@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { LessonCoursePlacement } from '@beez/contracts';
 import { AppError, diskWriteError, validationError } from '../errors';
 import { atomicWriteFileSync, ensureDirSync } from '../fs-utils';
 import { nowIso, type Services } from '../context';
@@ -161,6 +162,113 @@ export function listCourseUnits(course: Pick<UdemyCourseOutline, 'sections'>): C
     }
   }
   return units;
+}
+
+export interface LessonFileRef {
+  lessonId: string;
+  path: string;
+}
+
+/**
+ * Maps saved lesson files to their position in a stored Udemy outline. Subsection lessons are
+ * tracked through course progress. Older section-level lessons saved before subsection
+ * generation are recognized by their Udemy primary-source note so they stay as section overviews.
+ */
+export function getCourseLessonPlacements(
+  rootPath: string,
+  lessons: readonly LessonFileRef[],
+): Map<string, LessonCoursePlacement> {
+  const placements = new Map<string, LessonCoursePlacement>();
+  const state = readCoursesState(rootPath);
+  if (lessons.length === 0 || Object.keys(state.courses).length === 0) return placements;
+  const lessonIds = new Set(lessons.map((lesson) => lesson.lessonId));
+
+  const overviewPlacement = (
+    course: UdemyCourseOutline,
+    section: UdemySection,
+    sectionIndex: number,
+    lessonId: string,
+  ): LessonCoursePlacement => ({
+    courseUrl: course.url,
+    courseTitle: course.title,
+    sectionId: section.id,
+    sectionNumber: sectionIndex + 1,
+    sectionTitle: section.title,
+    role: 'overview',
+    subsectionNumber: null,
+    subsectionTitle: null,
+    overviewLessonId: lessonId,
+  });
+
+  for (const course of Object.values(state.courses)) {
+    const units = listCourseUnits(course);
+    const mappedLessonIds = new Set<string>();
+    const overviewBySection = new Map<number, string>();
+
+    for (const unit of units) {
+      const entry = course.progress[unit.id];
+      if (!entry || !lessonIds.has(entry.lessonId)) continue;
+      mappedLessonIds.add(entry.lessonId);
+      if (unit.lecture && unit.lectureIndex !== null) {
+        placements.set(entry.lessonId, {
+          courseUrl: course.url,
+          courseTitle: course.title,
+          sectionId: unit.section.id,
+          sectionNumber: unit.sectionIndex + 1,
+          sectionTitle: unit.section.title,
+          role: 'subsection',
+          subsectionNumber: unit.lectureIndex + 1,
+          subsectionTitle: unit.title,
+          overviewLessonId: null,
+        });
+      } else {
+        overviewBySection.set(unit.sectionIndex, entry.lessonId);
+        placements.set(
+          entry.lessonId,
+          overviewPlacement(course, unit.section, unit.sectionIndex, entry.lessonId),
+        );
+      }
+    }
+
+    for (const lesson of lessons) {
+      if (mappedLessonIds.has(lesson.lessonId) || placements.has(lesson.lessonId)) continue;
+      let raw: string;
+      try {
+        raw = readFileSync(join(rootPath, lesson.path), 'utf8');
+      } catch {
+        continue;
+      }
+      const sourceBlock =
+        raw.match(/<section class="source">([\s\S]*?)<\/section>/)?.[1] ?? '';
+      if (!sourceBlock.includes(course.url) || sourceBlock.includes('· Subsection ')) continue;
+      const match = sourceBlock.match(/Udemy course outline · Section (\d+) of (\d+):/);
+      if (!match) continue;
+      const sectionIndex = Number(match[1]) - 1;
+      const section = course.sections[sectionIndex];
+      if (!section) continue;
+      overviewBySection.set(sectionIndex, lesson.lessonId);
+      placements.set(
+        lesson.lessonId,
+        overviewPlacement(course, section, sectionIndex, lesson.lessonId),
+      );
+    }
+
+    for (const unit of units) {
+      if (!unit.lecture) continue;
+      const entry = course.progress[unit.id];
+      if (!entry) continue;
+      const placement = placements.get(entry.lessonId);
+      if (
+        placement &&
+        placement.role === 'subsection' &&
+        placement.courseUrl === course.url
+      ) {
+        placement.overviewLessonId = overviewBySection.get(unit.sectionIndex) ?? null;
+      }
+    }
+  }
+
+  return placements;
 }
 
 function saveFetchedCourse(

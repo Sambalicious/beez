@@ -35,9 +35,14 @@ export function filterAndSortLessons(
     if (filters.topic !== 'all' && lesson.topicTag !== filters.topic) return false;
     if (filters.budgetMinutes !== null && lesson.estimatedMinutes > filters.budgetMinutes) return false;
     if (!keyword) return true;
-    return [lesson.title, lesson.topicTag, lesson.filename, lesson.numberPadded].some((value) =>
-      value.toLowerCase().includes(keyword),
-    );
+    return [
+      lesson.title,
+      lesson.topicTag,
+      lesson.filename,
+      lesson.numberPadded,
+      lesson.course?.sectionTitle ?? '',
+      lesson.course?.subsectionTitle ?? '',
+    ].some((value) => value.toLowerCase().includes(keyword));
   });
   if (filters.sort === 'shortest') {
     return filtered.sort((a, b) => a.estimatedMinutes - b.estimatedMinutes || a.number - b.number);
@@ -46,6 +51,71 @@ export function filterAndSortLessons(
     return filtered.sort((a, b) => b.estimatedMinutes - a.estimatedMinutes || a.number - b.number);
   }
   return filtered.sort((a, b) => a.number - b.number);
+}
+
+export interface CourseLessonSectionGroup {
+  key: string;
+  courseUrl: string;
+  courseTitle: string;
+  sectionNumber: number;
+  sectionTitle: string;
+  overview: LessonSummary | null;
+  subsections: LessonSummary[];
+}
+
+export interface GroupedCourseLessons {
+  sections: CourseLessonSectionGroup[];
+  other: LessonSummary[];
+}
+
+/**
+ * Groups Udemy-linked lessons as they appear on the course page: each section overview followed
+ * by its subsections in outline order. Returns null when no lesson carries course placement.
+ */
+export function groupLessonsByCourse(lessons: LessonSummary[]): GroupedCourseLessons | null {
+  if (!lessons.some((lesson) => lesson.course)) return null;
+  const groups = new Map<string, CourseLessonSectionGroup>();
+  const other: LessonSummary[] = [];
+  for (const lesson of lessons) {
+    const course = lesson.course;
+    if (!course) {
+      other.push(lesson);
+      continue;
+    }
+    const key = `${course.courseUrl}\u0000${course.sectionId}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        key,
+        courseUrl: course.courseUrl,
+        courseTitle: course.courseTitle,
+        sectionNumber: course.sectionNumber,
+        sectionTitle: course.sectionTitle,
+        overview: null,
+        subsections: [],
+      };
+      groups.set(key, group);
+    }
+    if (course.role === 'overview') {
+      if (!group.overview) group.overview = lesson;
+    } else {
+      group.subsections.push(lesson);
+    }
+  }
+  const sections = [...groups.values()]
+    .map((group) => ({
+      ...group,
+      subsections: [...group.subsections].sort(
+        (a, b) =>
+          (a.course?.subsectionNumber ?? Number.MAX_SAFE_INTEGER) -
+            (b.course?.subsectionNumber ?? Number.MAX_SAFE_INTEGER) || a.number - b.number,
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        a.courseTitle.localeCompare(b.courseTitle) || a.sectionNumber - b.sectionNumber,
+    );
+  return { sections, other };
 }
 
 export function unquizzedTimeSummary(lessons: LessonSummary[]): { minutes: number; count: number } {

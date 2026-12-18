@@ -16,6 +16,21 @@ export const LessonRelatedLinkSchema = z.object({
   href: z.string(),
 });
 
+export const LESSON_COURSE_ROLES = ['overview', 'subsection'] as const;
+
+/** Where a generated lesson sits in a saved public Udemy outline. */
+export const LessonCoursePlacementSchema = z.object({
+  courseUrl: z.string(),
+  courseTitle: z.string(),
+  sectionId: z.string(),
+  sectionNumber: z.number().int().positive(),
+  sectionTitle: z.string(),
+  role: z.enum(LESSON_COURSE_ROLES),
+  subsectionNumber: z.number().int().positive().nullable(),
+  subsectionTitle: z.string().nullable(),
+  overviewLessonId: z.string().nullable(),
+});
+
 export const LessonSummarySchema = z.object({
   id: LessonIdSchema,
   number: z.number().int().positive(),
@@ -29,6 +44,7 @@ export const LessonSummarySchema = z.object({
   mtimeIso: IsoDateTimeSchema,
   sizeBytes: z.number().int().nonnegative(),
   estimatedMinutes: z.number().int().positive(),
+  course: LessonCoursePlacementSchema.nullable().optional(),
 });
 
 export const ListLessonsResponseSchema = z.object({
@@ -159,6 +175,8 @@ export const LessonQaNotesResponseSchema = z.object({
 });
 
 export type LessonStatus = z.infer<typeof LessonStatusSchema>;
+export type LessonCourseRole = z.infer<typeof LessonCoursePlacementSchema>['role'];
+export type LessonCoursePlacement = z.infer<typeof LessonCoursePlacementSchema>;
 export type LessonPrimarySource = z.infer<typeof LessonPrimarySourceSchema>;
 export type LessonRelatedLink = z.infer<typeof LessonRelatedLinkSchema>;
 export type LessonSummary = z.infer<typeof LessonSummarySchema>;

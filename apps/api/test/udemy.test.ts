@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { normalizeUdemyCourseUrl, parseUdemyCoursePage } from '../src/parsers/udemy';
@@ -351,6 +351,72 @@ describe('lesson generation from a public Udemy course link', () => {
       );
       const html = readFileSync(join(root, res.body.lesson.path), 'utf8');
       expect(html).toContain('Section 1 of 2: HTML Foundations');
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('maps generated subsections to their parent section overview for grouped ordering', async () => {
+    const ctx = await createTestContext({
+      withStub: true,
+      fetchCoursePage: async (url) => ({ html: udemyFixtureHtml(), finalUrl: url }),
+    });
+    try {
+      await importFixture(ctx);
+      const root = workspaceDir(ctx, 'workspace');
+      const first = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { courseUrl: COURSE_URL },
+      });
+      expect(first.status).toBe(201);
+      const second = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/generate', {
+        method: 'POST',
+        body: { courseUrl: COURSE_URL },
+      });
+      expect(second.status).toBe(201);
+
+      const firstHtml = readFileSync(join(root, first.body.lesson.path), 'utf8');
+      const overviewHtml = firstHtml
+        .replace('Lesson 0003', 'Lesson 0005')
+        .replace(
+          'Section 1 of 2: HTML Foundations · Subsection 1 of 2: How HTML tags work',
+          'Section 1 of 2: HTML Foundations',
+        );
+      writeFileSync(join(root, 'lessons', '0005-html-foundations-overview.html'), overviewHtml);
+
+      const list = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons');
+      expect(list.status).toBe(200);
+      const byId = new Map<string, any>(
+        list.body.lessons.map((lesson: any) => [lesson.id, lesson]),
+      );
+      expect(byId.get('0003').course).toMatchObject({
+        courseUrl: COURSE_URL,
+        courseTitle: 'Demo Web Course',
+        sectionId: 'sec-1',
+        sectionNumber: 1,
+        sectionTitle: 'HTML Foundations',
+        role: 'subsection',
+        subsectionNumber: 1,
+        subsectionTitle: 'How HTML tags work',
+        overviewLessonId: '0005',
+      });
+      expect(byId.get('0004').course).toMatchObject({
+        sectionNumber: 1,
+        role: 'subsection',
+        subsectionNumber: 2,
+        subsectionTitle: 'Links and images',
+        overviewLessonId: '0005',
+      });
+      expect(byId.get('0005').course).toMatchObject({
+        courseUrl: COURSE_URL,
+        sectionNumber: 1,
+        sectionTitle: 'HTML Foundations',
+        role: 'overview',
+        subsectionNumber: null,
+        subsectionTitle: null,
+        overviewLessonId: '0005',
+      });
+      expect(byId.get('0001').course).toBeUndefined();
     } finally {
       await ctx.cleanup();
     }

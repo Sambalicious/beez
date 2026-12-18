@@ -33,6 +33,92 @@ describe('lesson library and generator', () => {
     ).toHaveLength(1);
   });
 
+  it('groups Udemy subsections under their section overviews in course order', async () => {
+    const placement = (
+      id: string,
+      sectionNumber: number,
+      sectionTitle: string,
+      role: 'overview' | 'subsection',
+      subsectionNumber: number | null,
+      subsectionTitle: string | null,
+    ) => ({
+      courseUrl: 'https://www.udemy.com/course/demo-course/',
+      courseTitle: 'Demo Course',
+      sectionId: `sec-${sectionNumber}`,
+      sectionNumber,
+      sectionTitle,
+      role,
+      subsectionNumber,
+      subsectionTitle,
+      overviewLessonId: `000${sectionNumber}`,
+    });
+    const lessons = [
+      lessonSummary({
+        id: '0001',
+        number: 1,
+        numberPadded: '0001',
+        filename: '0001-section-1-overview.html',
+        path: 'lessons/0001-section-1-overview.html',
+        title: 'Section One Overview',
+        course: placement('0001', 1, 'Introduction', 'overview', null, null),
+      }),
+      lessonSummary({
+        id: '0002',
+        number: 2,
+        numberPadded: '0002',
+        filename: '0002-section-2-overview.html',
+        path: 'lessons/0002-section-2-overview.html',
+        title: 'Section Two Overview',
+        course: placement('0002', 2, 'Backend Patterns', 'overview', null, null),
+      }),
+      lessonSummary({
+        id: '0009',
+        number: 9,
+        numberPadded: '0009',
+        filename: '0009-welcome.html',
+        path: 'lessons/0009-welcome.html',
+        title: 'Getting Started',
+        course: placement('0009', 1, 'Introduction', 'subsection', 1, 'Welcome'),
+      }),
+      lessonSummary({
+        id: '0010',
+        number: 10,
+        numberPadded: '0010',
+        filename: '0010-audience.html',
+        path: 'lessons/0010-audience.html',
+        title: 'Who This Is For',
+        course: placement('0010', 1, 'Introduction', 'subsection', 2, 'Who is this course for?'),
+      }),
+      lessonSummary({
+        id: '0014',
+        number: 14,
+        numberPadded: '0014',
+        filename: '0014-patterns.html',
+        path: 'lessons/0014-patterns.html',
+        title: 'Patterns Intro',
+        course: placement('0014', 2, 'Backend Patterns', 'subsection', 1, 'Backend Communication Design Patterns Intro'),
+      }),
+    ];
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons })),
+    );
+    renderApp(LESSONS_PATH);
+
+    expect(await screen.findByRole('heading', { level: 3, name: 'Introduction' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Backend Patterns' })).toBeInTheDocument();
+    const rowLinks = screen.getAllByRole('link', { name: /^00\d\d / });
+    expect(rowLinks.map((link) => link.getAttribute('href'))).toEqual([
+      '/w/road-to-devops/lessons/0001',
+      '/w/road-to-devops/lessons/0009',
+      '/w/road-to-devops/lessons/0010',
+      '/w/road-to-devops/lessons/0002',
+      '/w/road-to-devops/lessons/0014',
+    ]);
+    expect(screen.getAllByText('Section overview')).toHaveLength(2);
+    expect(screen.getByText('Udemy subsection 1 · Welcome')).toBeInTheDocument();
+    expect(screen.getByText('Udemy subsection 1 · Backend Communication Design Patterns Intro')).toBeInTheDocument();
+  });
+
   it('generates the first lesson from the empty state action with the topic focus (S03_010, S03_018)', async () => {
     const user = userEvent.setup();
     const first = lessonSummary({

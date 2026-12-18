@@ -62,6 +62,7 @@ import {
   clearCourseProgressForLesson,
   courseSourceNote,
   formatCoursePromptBlock,
+  getCourseLessonPlacements,
   recordCourseLessonProgress,
   resolveCourseLessonSelection,
   type CourseLessonSelection,
@@ -131,7 +132,20 @@ export function listLessons(services: Services, workspaceId: string): ListLesson
   const workspace = requireWorkspace(services, workspaceId);
   reindexWorkspace(services.db, workspaceId, { touch: false });
   const rows = getLessonDbRows(services.db, workspace.id);
-  return { lessons: rows.map(lessonSummaryFromRow) };
+  const placements = getCourseLessonPlacements(
+    workspace.rootPath,
+    rows.map((row) => ({
+      lessonId: String(row.number_padded),
+      path: String(row.path),
+    })),
+  );
+  return {
+    lessons: rows.map((row) => {
+      const summary = lessonSummaryFromRow(row);
+      const placement = placements.get(summary.id);
+      return placement ? { ...summary, course: placement } : summary;
+    }),
+  };
 }
 
 interface LessonFileInfo {
