@@ -115,8 +115,9 @@ describe('lesson library and generator', () => {
       '/w/road-to-devops/lessons/0014',
     ]);
     expect(screen.getAllByText('Section overview')).toHaveLength(2);
-    expect(screen.getByText('Udemy subsection 1 · Welcome')).toBeInTheDocument();
-    expect(screen.getByText('Udemy subsection 1 · Backend Communication Design Patterns Intro')).toBeInTheDocument();
+    expect(screen.getByText('Udemy subsection 1.1 · Welcome')).toBeInTheDocument();
+    expect(screen.getByText('Udemy subsection 1.2 · Who is this course for?')).toBeInTheDocument();
+    expect(screen.getByText('Udemy subsection 2.1 · Backend Communication Design Patterns Intro')).toBeInTheDocument();
   });
 
   it('generates the first lesson from the empty state action with the topic focus (S03_010, S03_018)', async () => {

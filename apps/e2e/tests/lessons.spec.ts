@@ -326,8 +326,16 @@ test('generates every unfinished subsection of a saved public Udemy outline and 
   }
   await expect(page.getByRole('heading', { level: 3, name: 'HTML Foundations' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'CSS Basics' })).toBeVisible();
-  await expect(page.getByText('Udemy subsection 1 · How HTML tags work')).toBeVisible();
-  await expect(page.getByText('Udemy subsection 2 · The box model')).toBeVisible();
+  await expect(page.getByText('Udemy subsection 1.1 · How HTML tags work')).toBeVisible();
+  await expect(page.getByText('Udemy subsection 1.2 · Links and images')).toBeVisible();
+  await expect(page.getByText('Udemy subsection 2.1 · Selectors and rules')).toBeVisible();
+  await expect(page.getByText('Udemy subsection 2.2 · The box model')).toBeVisible();
+  const firstSubBox = await page.getByRole('link', { name: /0011 GitHub Actions CI/ }).boundingBox();
+  const secondSubBox = await page.getByRole('link', { name: /0012 GitHub Actions CI/ }).boundingBox();
+  expect(firstSubBox).not.toBeNull();
+  expect(secondSubBox).not.toBeNull();
+  expect(secondSubBox!.y).toBeGreaterThan(firstSubBox!.y);
+  expect(Math.abs(secondSubBox!.x - firstSubBox!.x)).toBeLessThan(2);
 
   const lessonIds = (await listLessons(ws.id)).map((lesson) => lesson.id);
   expect(lessonIds).toEqual(expect.arrayContaining(['0011', '0012', '0013', '0014']));

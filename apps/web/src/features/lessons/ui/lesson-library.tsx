@@ -179,7 +179,7 @@ export function LessonLibrary({ workspaceId, lessons, onDelete }: LessonLibraryP
                   />
                 ) : null}
                 {section.subsections.length > 0 ? (
-                  <div className="grid gap-4 border-l-2 border-line pl-3 md:grid-cols-2 md:pl-4">
+                  <div className="flex flex-col gap-4 border-l-2 border-line pl-3 md:pl-4">
                     {section.subsections.map((lesson) => (
                       <LessonRow
                         key={lesson.id}
@@ -271,6 +271,7 @@ function LessonRow({
         course.subsectionTitle ? (
           <p className="type-label m-0 break-words text-muted">
             {copy('lessons.library.subsectionMeta', {
+              section: course.sectionNumber,
               number: course.subsectionNumber,
               title: course.subsectionTitle,
             })}

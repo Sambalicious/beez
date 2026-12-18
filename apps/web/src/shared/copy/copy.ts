@@ -231,7 +231,7 @@ export const COPY = {
   'lessons.library.clear': 'Clear filters',
   'lessons.library.sectionHeading': 'Section {number}',
   'lessons.library.sectionOverview': 'Section overview',
-  'lessons.library.subsectionMeta': 'Udemy subsection {number} · {title}',
+  'lessons.library.subsectionMeta': 'Udemy subsection {section}.{number} · {title}',
   'lessons.library.otherHeading': 'Other lessons',
   'today.nextUp': 'Next up',
   'today.nextUp.action': 'Open lesson',
