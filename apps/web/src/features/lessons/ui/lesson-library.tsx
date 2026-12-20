@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { LessonSummary } from '@beez/contracts';
+import { groupLessonsByCourse, type LessonSummary } from '@beez/contracts';
 import { ArrowUpRight, BookOpen, CheckCircle2, Clock, Trash2 } from 'lucide-react';
 import { copy, LABEL } from '../../../shared/copy/copy';
 import { formatDate } from '../../../shared/format';
@@ -11,7 +11,6 @@ import { StatusChip } from '../../../shared/ui/status-chip';
 import {
   DEFAULT_LESSON_FILTERS,
   filterAndSortLessons,
-  groupLessonsByCourse,
   lessonTopics,
   unquizzedTimeSummary,
   type LessonSort,
@@ -235,6 +234,13 @@ function LessonRow({
 }) {
   const quizzed = lesson.status === 'quizzed';
   const course = lesson.course;
+  const udemyTitle =
+    course?.role === 'subsection' && course.subsectionNumber !== null && course.subsectionTitle
+      ? course.subsectionTitle
+      : null;
+  const displayTitle = udemyTitle ?? lesson.title;
+  const generatedTitle =
+    udemyTitle && udemyTitle !== lesson.title ? lesson.title : null;
   return (
     <article
       className={
@@ -246,7 +252,7 @@ function LessonRow({
       <Link
         to={`/w/${workspaceId}/lessons/${lesson.id}`}
         className="flex min-w-0 flex-col gap-3 after:absolute after:inset-0 after:rounded-[var(--radius-md)] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
-        aria-label={`${lesson.numberPadded} ${lesson.title}`}
+        aria-label={`${lesson.numberPadded} ${displayTitle}`}
       >
         <div className="flex items-center justify-between gap-2">
           <span className="type-mono inline-flex items-center gap-1.5 rounded-full bg-fill px-2.5 py-1 text-ink">
@@ -264,20 +270,24 @@ function LessonRow({
           </div>
         </div>
         {course?.role === 'overview' ? (
-          <p className="type-label m-0 text-muted">{copy('lessons.library.sectionOverview')}</p>
+          <p className="type-label m-0 text-muted">
+            {copy('lessons.library.sectionOverview', { number: course.sectionNumber })}
+          </p>
         ) : null}
-        {course?.role === 'subsection' &&
-        course.subsectionNumber !== null &&
-        course.subsectionTitle ? (
+        {course?.role === 'subsection' && course.subsectionNumber !== null ? (
           <p className="type-label m-0 break-words text-muted">
-            {copy('lessons.library.subsectionMeta', {
+            {copy('lessons.library.subsectionLabel', {
               section: course.sectionNumber,
               number: course.subsectionNumber,
-              title: course.subsectionTitle,
             })}
           </p>
         ) : null}
-        <h2 className="type-h1 m-0 line-clamp-2 text-[20px] [overflow-wrap:anywhere]">{lesson.title}</h2>
+        <h2 className="type-h1 m-0 line-clamp-2 text-[20px] [overflow-wrap:anywhere]">{displayTitle}</h2>
+        {generatedTitle ? (
+          <p className="type-label m-0 break-words text-muted">
+            {copy('lessons.library.generatedTitle', { title: generatedTitle })}
+          </p>
+        ) : null}
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 type-label text-muted">

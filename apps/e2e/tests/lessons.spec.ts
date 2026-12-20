@@ -321,17 +321,26 @@ test('generates every unfinished subsection of a saved public Udemy outline and 
   await expect(
     page.getByText('All 4 lessons in this course are generated.'),
   ).toBeVisible({ timeout: 30_000 });
-  for (const id of ['0011', '0012', '0013', '0014']) {
-    await expect(page.getByRole('link', { name: new RegExp(`${id} GitHub Actions CI`) })).toBeVisible();
+  const udemyLessons = [
+    ['0011', 'How HTML tags work'],
+    ['0012', 'Links and images'],
+    ['0013', 'Selectors and rules'],
+    ['0014', 'The box model'],
+  ] as const;
+  for (const [id, title] of udemyLessons) {
+    await expect(page.getByRole('link', { name: `${id} ${title}`, exact: true })).toBeVisible();
   }
   await expect(page.getByRole('heading', { level: 3, name: 'HTML Foundations' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'CSS Basics' })).toBeVisible();
-  await expect(page.getByText('Udemy subsection 1.1 · How HTML tags work')).toBeVisible();
-  await expect(page.getByText('Udemy subsection 1.2 · Links and images')).toBeVisible();
-  await expect(page.getByText('Udemy subsection 2.1 · Selectors and rules')).toBeVisible();
-  await expect(page.getByText('Udemy subsection 2.2 · The box model')).toBeVisible();
-  const firstSubBox = await page.getByRole('link', { name: /0011 GitHub Actions CI/ }).boundingBox();
-  const secondSubBox = await page.getByRole('link', { name: /0012 GitHub Actions CI/ }).boundingBox();
+  for (const [id, title] of udemyLessons) {
+    await expect(page.getByRole('link', { name: `${id} ${title}`, exact: true })).toContainText(title);
+  }
+  await expect(page.getByText('Udemy subsection 1.1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Udemy subsection 1.2', { exact: true })).toBeVisible();
+  await expect(page.getByText('Udemy subsection 2.1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Udemy subsection 2.2', { exact: true })).toBeVisible();
+  const firstSubBox = await page.getByRole('link', { name: '0011 How HTML tags work', exact: true }).boundingBox();
+  const secondSubBox = await page.getByRole('link', { name: '0012 Links and images', exact: true }).boundingBox();
   expect(firstSubBox).not.toBeNull();
   expect(secondSubBox).not.toBeNull();
   expect(secondSubBox!.y).toBeGreaterThan(firstSubBox!.y);

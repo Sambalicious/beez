@@ -114,10 +114,25 @@ describe('lesson library and generator', () => {
       '/w/road-to-devops/lessons/0002',
       '/w/road-to-devops/lessons/0014',
     ]);
-    expect(screen.getAllByText('Section overview')).toHaveLength(2);
-    expect(screen.getByText('Udemy subsection 1.1 · Welcome')).toBeInTheDocument();
-    expect(screen.getByText('Udemy subsection 1.2 · Who is this course for?')).toBeInTheDocument();
-    expect(screen.getByText('Udemy subsection 2.1 · Backend Communication Design Patterns Intro')).toBeInTheDocument();
+    expect(screen.getByText('Section 1 overview')).toBeInTheDocument();
+    expect(screen.getByText('Section 2 overview')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Welcome' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Who is this course for?' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Backend Communication Design Patterns Intro' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Udemy subsection 1.1')).toBeInTheDocument();
+    expect(screen.getByText('Udemy subsection 1.2')).toBeInTheDocument();
+    expect(screen.getByText('Udemy subsection 2.1')).toBeInTheDocument();
+    expect(screen.getByText('Generated lesson: Getting Started')).toBeInTheDocument();
+    expect(screen.getByText('Generated lesson: Patterns Intro')).toBeInTheDocument();
+    expect(rowLinks.map((link) => link.getAttribute('aria-label'))).toEqual([
+      '0001 Section One Overview',
+      '0009 Welcome',
+      '0010 Who is this course for?',
+      '0002 Section Two Overview',
+      '0014 Backend Communication Design Patterns Intro',
+    ]);
   });
 
   it('generates the first lesson from the empty state action with the topic focus (S03_010, S03_018)', async () => {

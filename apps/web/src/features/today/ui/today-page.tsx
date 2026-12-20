@@ -290,6 +290,20 @@ function TodayContent({
                     <p className="type-h2 m-0 mt-1 break-words font-semibold">
                       {data.nextLesson.numberPadded} · {data.nextLesson.title}
                     </p>
+                    {data.nextLesson.course ? (
+                      <p className="type-label m-0 mt-1 break-words text-muted">
+                        {data.nextLesson.course.role === 'overview'
+                          ? copy('lessons.reader.overviewContext', {
+                              section: data.nextLesson.course.sectionNumber,
+                              title: data.nextLesson.course.sectionTitle,
+                            })
+                          : copy('lessons.reader.subsectionContext', {
+                              section: data.nextLesson.course.sectionNumber,
+                              number: data.nextLesson.course.subsectionNumber ?? '',
+                              title: data.nextLesson.course.subsectionTitle ?? '',
+                            })}
+                      </p>
+                    ) : null}
                     <p className="type-label m-0 mt-1.5 text-muted tabular">
                       {copy('today.nextUp.meta', {
                         topic: data.nextLesson.topicTag || LABEL.savedStatus,

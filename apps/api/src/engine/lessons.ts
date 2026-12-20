@@ -32,6 +32,7 @@ import {
   listCompletedLessonCheckIds,
   readTopicsOverrides,
   reindexWorkspace,
+  type WorkspaceRecord,
 } from '../db';
 import { localDateFromIsoDateTime } from '../dates';
 import { localDateNow, nowIso, requireWorkspace, type Services } from '../context';
@@ -128,24 +129,25 @@ export function lessonSummaryFromRow(row: Record<string, unknown>): LessonSummar
   };
 }
 
+export function withCoursePlacements(
+  workspace: Pick<WorkspaceRecord, 'rootPath'>,
+  summaries: readonly LessonSummary[],
+): LessonSummary[] {
+  const placements = getCourseLessonPlacements(
+    workspace.rootPath,
+    summaries.map((summary) => ({ lessonId: summary.id, path: summary.path })),
+  );
+  return summaries.map((summary) => {
+    const placement = placements.get(summary.id);
+    return placement ? { ...summary, course: placement } : summary;
+  });
+}
+
 export function listLessons(services: Services, workspaceId: string): ListLessonsResponse {
   const workspace = requireWorkspace(services, workspaceId);
   reindexWorkspace(services.db, workspaceId, { touch: false });
-  const rows = getLessonDbRows(services.db, workspace.id);
-  const placements = getCourseLessonPlacements(
-    workspace.rootPath,
-    rows.map((row) => ({
-      lessonId: String(row.number_padded),
-      path: String(row.path),
-    })),
-  );
-  return {
-    lessons: rows.map((row) => {
-      const summary = lessonSummaryFromRow(row);
-      const placement = placements.get(summary.id);
-      return placement ? { ...summary, course: placement } : summary;
-    }),
-  };
+  const summaries = getLessonDbRows(services.db, workspace.id).map(lessonSummaryFromRow);
+  return { lessons: withCoursePlacements(workspace, summaries) };
 }
 
 interface LessonFileInfo {
@@ -293,8 +295,9 @@ export function getLesson(services: Services, workspaceId: string, lessonId: str
     estimatedMinutes: estimateLessonMinutes(file.raw),
   };
   const resources = readTextFileIfExists(join(workspace.rootPath, 'RESOURCES.md'));
+  const placedSummary = withCoursePlacements(workspace, [summary])[0] ?? summary;
   const detail: LessonDetail = {
-    ...summary,
+    ...placedSummary,
     primarySource: extractPrimarySource(file.raw, resources),
     relatedLinks: extractRelatedLinks(file.raw),
     sanitizedHtml: sanitizeLessonHtml(file.raw),

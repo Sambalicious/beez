@@ -171,6 +171,18 @@ describe('whole-course Udemy runs', () => {
       expect(runUserTexts[1]).toContain('Section 3 of 3: JavaScript Basics');
       expect(runUserTexts.every((text) => text.includes('Use a restaurant menu example'))).toBe(true);
 
+      const today = await requestJson(ctx.app, '/v1/workspaces/workspace/today');
+      expect(today.status).toBe(200);
+      expect(today.body.nextLesson).toMatchObject({
+        id: '0003',
+        course: {
+          sectionNumber: 1,
+          role: 'subsection',
+          subsectionNumber: 1,
+          subsectionTitle: 'Start with HTML Foundations',
+        },
+      });
+
       const chatCount = ctx.stub!.chatCount;
       const again = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/course-run/start', {
         method: 'POST',

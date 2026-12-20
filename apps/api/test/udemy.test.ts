@@ -417,6 +417,16 @@ describe('lesson generation from a public Udemy course link', () => {
         overviewLessonId: '0005',
       });
       expect(byId.get('0001').course).toBeUndefined();
+
+      const detail = await requestJson(ctx.app, '/v1/workspaces/workspace/lessons/0003');
+      expect(detail.status).toBe(200);
+      expect(detail.body.lesson.course).toMatchObject({
+        courseUrl: COURSE_URL,
+        sectionNumber: 1,
+        role: 'subsection',
+        subsectionNumber: 1,
+        subsectionTitle: 'How HTML tags work',
+      });
     } finally {
       await ctx.cleanup();
     }

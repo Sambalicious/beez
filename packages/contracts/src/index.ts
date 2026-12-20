@@ -3,6 +3,7 @@ export * from './workspaces';
 export * from './today';
 export * from './quizzes';
 export * from './lessons';
+export * from './lesson-order';
 export * from './files';
 export * from './search';
 export * from './dashboard';

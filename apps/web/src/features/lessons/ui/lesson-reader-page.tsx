@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { LessonDepth, LessonQaMessage } from '@beez/contracts';
+import { orderLessonsByCourse, type LessonDepth, type LessonQaMessage } from '@beez/contracts';
 import {
   ArrowLeft,
   BookOpen,
@@ -345,7 +345,7 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
     SuccessStateView: ({ data }) => {
       const lesson = data.lesson;
       const quizzed = lesson.status === 'quizzed';
-      const sortedLessons = [...(lessonsQuery.data?.lessons ?? [])].sort((a, b) => a.number - b.number);
+      const sortedLessons = orderLessonsByCourse(lessonsQuery.data?.lessons ?? []);
       const currentIndex = sortedLessons.findIndex((item) => item.id === lessonId);
       const previousLesson = currentIndex > 0 ? sortedLessons[currentIndex - 1] ?? null : null;
       const nextLesson =
@@ -451,6 +451,20 @@ function LessonReaderSession({ workspaceId, lessonId }: { workspaceId: string; l
                 <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
                 {LABEL.lessonsBack}
               </Button>
+              {lesson.course ? (
+                <p className="type-label m-0 mt-2 break-words text-muted">
+                  {lesson.course.role === 'overview'
+                    ? copy('lessons.reader.overviewContext', {
+                        section: lesson.course.sectionNumber,
+                        title: lesson.course.sectionTitle,
+                      })
+                    : copy('lessons.reader.subsectionContext', {
+                        section: lesson.course.sectionNumber,
+                        number: lesson.course.subsectionNumber ?? '',
+                        title: lesson.course.subsectionTitle ?? '',
+                      })}
+                </p>
+              ) : null}
               <h1 tabIndex={-1} className="type-h1 m-0 mt-1.5 break-words text-[26px]">
                 {lesson.numberPadded} · {lesson.title}
               </h1>

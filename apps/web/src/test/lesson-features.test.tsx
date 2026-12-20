@@ -299,6 +299,97 @@ describe('persistent lesson Q&A, selection actions, and regeneration', () => {
     );
   });
 
+  it('navigates previous and next lessons in Udemy outline order', async () => {
+    const placement = (
+      sectionNumber: number,
+      sectionTitle: string,
+      role: 'overview' | 'subsection',
+      subsectionNumber: number | null,
+      subsectionTitle: string | null,
+    ) => ({
+      courseUrl: 'https://www.udemy.com/course/demo-course/',
+      courseTitle: 'Demo Course',
+      sectionId: `sec-${sectionNumber}`,
+      sectionNumber,
+      sectionTitle,
+      role,
+      subsectionNumber,
+      subsectionTitle,
+      overviewLessonId: `000${sectionNumber}`,
+    });
+    const current = lessonDetail({
+      id: '0010',
+      number: 10,
+      numberPadded: '0010',
+      filename: '0010-docker-compose-fundamentals.html',
+      path: 'lessons/0010-docker-compose-fundamentals.html',
+      course: placement(1, 'Introduction', 'subsection', 2, 'Request Response'),
+    });
+    const lessons = [
+      lessonSummary({
+        id: '0001',
+        number: 1,
+        numberPadded: '0001',
+        title: 'Section One Overview',
+        filename: '0001-section-one-overview.html',
+        path: 'lessons/0001-section-one-overview.html',
+        course: placement(1, 'Introduction', 'overview', null, null),
+      }),
+      lessonSummary({
+        id: '0002',
+        number: 2,
+        numberPadded: '0002',
+        title: 'Section Two Overview',
+        filename: '0002-section-two-overview.html',
+        path: 'lessons/0002-section-two-overview.html',
+        course: placement(2, 'Backend Patterns', 'overview', null, null),
+      }),
+      lessonSummary({
+        id: '0009',
+        number: 9,
+        numberPadded: '0009',
+        title: 'Welcome',
+        filename: '0009-welcome.html',
+        path: 'lessons/0009-welcome.html',
+        course: placement(1, 'Introduction', 'subsection', 1, 'Welcome'),
+      }),
+      lessonSummary({
+        id: '0010',
+        number: 10,
+        numberPadded: '0010',
+        title: 'Docker Compose Fundamentals',
+        filename: '0010-docker-compose-fundamentals.html',
+        path: 'lessons/0010-docker-compose-fundamentals.html',
+        course: placement(1, 'Introduction', 'subsection', 2, 'Request Response'),
+      }),
+      lessonSummary({
+        id: '0014',
+        number: 14,
+        numberPadded: '0014',
+        title: 'Patterns Intro',
+        filename: '0014-patterns-intro.html',
+        path: 'lessons/0014-patterns-intro.html',
+        course: placement(2, 'Backend Patterns', 'subsection', 1, 'Backend Intro'),
+      }),
+    ];
+    server.use(
+      http.get('*/v1/workspaces/road-to-devops/lessons/0010', () => HttpResponse.json({ lesson: current })),
+      http.get('*/v1/workspaces/road-to-devops/lessons', () => HttpResponse.json({ lessons })),
+    );
+    renderApp(READER_PATH);
+
+    await screen.findByTitle('Lesson content');
+    expect(await screen.findByText('Udemy subsection 1.2 · Request Response')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Previous lesson: 0009 Welcome' })).toHaveAttribute(
+      'href',
+      '/w/road-to-devops/lessons/0009',
+    );
+    expect(screen.getByRole('link', { name: 'Next lesson: 0002 Section Two Overview' })).toHaveAttribute(
+      'href',
+      '/w/road-to-devops/lessons/0002',
+    );
+  });
+
   it('regenerates the lesson in place with a depth preset and refinement note', async () => {
     mockReader();
     const user = userEvent.setup();

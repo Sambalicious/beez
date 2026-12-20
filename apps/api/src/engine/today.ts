@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  DueReviewPreview,
-  Stage1State,
-  Stage2State,
-  Stage3State,
-  TodaySessionResponse,
+import {
+  orderLessonsByCourse,
+  type DueReviewPreview,
+  type Stage1State,
+  type Stage2State,
+  type Stage3State,
+  type TodaySessionResponse,
 } from '@beez/contracts';
 import {
   getLessonDbRows,
@@ -18,7 +19,7 @@ import { localDateFromIsoDateTime } from '../dates';
 import { requireWorkspace, localDateNow, nowIso, type Services } from '../context';
 import { withWorkspaceLock } from '../lock';
 import { parseNotesSessionLog } from '../parsers/notes';
-import { lessonSummaryFromRow } from './lessons';
+import { lessonSummaryFromRow, withCoursePlacements } from './lessons';
 import {
   findInProgressQuiz,
   listQuizzes,
@@ -192,10 +193,12 @@ export async function computeToday(
     stage1.status !== 'active' &&
     stage2.status !== 'active' &&
     (stage1.status === 'completed' || stage2.status === 'completed');
-  const nextLessonRow = getLessonDbRows(services.db, workspace.id).find(
-    (row) => row.status !== 'quizzed',
+  const lessons = withCoursePlacements(
+    workspace,
+    getLessonDbRows(services.db, workspace.id).map(lessonSummaryFromRow),
   );
-  const nextLesson = nextLessonRow ? lessonSummaryFromRow(nextLessonRow) : null;
+  const nextLesson =
+    orderLessonsByCourse(lessons).find((lesson) => lesson.status !== 'quizzed') ?? null;
 
   return {
     workspaceId: workspace.id,
