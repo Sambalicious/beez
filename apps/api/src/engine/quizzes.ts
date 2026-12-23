@@ -171,12 +171,36 @@ export function mcqQuestionIssues(question: GeneratedQuestionAi, index: number):
   return issues;
 }
 
+const META_QUESTION_PATTERN =
+  /\b(?:question\s*#?\d+|#\d+\s+(?:was\s+)?(?:missed|nailed)|review session|recall session|session log|status of (?:the )?question)\b/i;
+
+export function metaQuestionIssues(question: GeneratedQuestionAi, index: number): string[] {
+  return META_QUESTION_PATTERN.test(question.prompt)
+    ? [`question ${index + 1} asks about quiz bookkeeping instead of a concept`]
+    : [];
+}
+
+const BOOKKEEPING_LINE_PATTERN =
+  /^\s*[-*]?\s*(?:daily recall of|review\s*\(|lesson check|#\d+\s+(?:missed|nailed)|\d+\s+of\s+\d+\s+nailed)/i;
+
+export function stripSessionBookkeeping(body: string): string {
+  return body
+    .split('\n')
+    .filter((line) => !BOOKKEEPING_LINE_PATTERN.test(line))
+    .join('\n')
+    .trim();
+}
+
 function generatedQuizIssues(value: GeneratedQuizAi): string[] {
-  return value.questions.flatMap((question, index) => mcqQuestionIssues(question, index));
+  return value.questions.flatMap((question, index) => [
+    ...mcqQuestionIssues(question, index),
+    ...metaQuestionIssues(question, index),
+  ]);
 }
 
 function fallbackQuiz(value: GeneratedQuizAi): GeneratedQuizAi {
-  const questions = value.questions.map((question) => {
+  const concepts = value.questions.filter((question, index) => metaQuestionIssues(question, index).length === 0);
+  const questions = (concepts.length > 0 ? concepts : value.questions).map((question) => {
     if (question.kind !== 'mcq') return question;
     const issues = mcqQuestionIssues(question, 0);
     if (issues.length === 0) return question;
@@ -310,13 +334,14 @@ export async function createQuiz(
       const notes = readTextFileIfExists(join(rootPath, 'NOTES.md'));
       const entries = parseNotesSessionLog(notes);
       const sourceEntry = entries.find((item) => item.date === newest);
-      const sourceText = sourceEntry
-        ? `Session ${newest}\n${sourceEntry.body}`
+      const learnedBody = sourceEntry ? stripSessionBookkeeping(sourceEntry.body) : '';
+      const sourceText = learnedBody
+        ? `Session ${newest}\n${learnedBody}`
         : `Session ${newest} (no detailed session log body found)`;
 
       const system = [
         'Create 3 retrieval questions for daily recall of the previous session.',
-        'Cover the logged topics in that session log. Use a mix of free_text and mcq questions. Keep questions concise and no-hints.',
+        'Cover the logged topics in that session log. Ask only about subject-matter concepts, never about quiz scores, question numbers, or review results. Use a mix of free_text and mcq questions. Keep questions concise and no-hints.',
         'For mcq questions provide 3 to 5 options of nearly equal character length (within 15% of the mean), with no bold, italic, or numbering hints, and a zero-based correctOptionIndex.',
         'Return JSON shape: {"questions":[{"id":string,"kind":"free_text"|"mcq","prompt":string,"expectedConcepts":string[],"options"?:string[],"correctOptionIndex"?:number,"sourceRef":string}]}.',
       ].join('\n');
